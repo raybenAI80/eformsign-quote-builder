@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>견적서 디자인 시안 비교</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Malgun Gothic",sans-serif;background:#f3f4f6;padding:16px;word-break:keep-all;overflow-wrap:break-word;line-break:strict}
+h1{font-size:18px;margin-bottom:12px}
+.g{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.c{background:#fff;border:1px solid #d1d5db;overflow:hidden}
+.c h2{font-size:14px;padding:8px 12px;border-bottom:1px solid #e5e7eb}
+.f{width:100%;height:calc(var(--w,700px)*1.3);position:relative;overflow:hidden}
+iframe{border:0;width:794px;height:1123px;transform-origin:0 0}
+</style></head><body>
+<h1>견적서 디자인 시안 (A4, 같은 샘플 데이터)</h1>
+<div class="g">
+ <div class="c"><h2>A. 현재(기준)</h2><div class="f"><iframe src="mock-a-current.html"></iframe></div></div>
+ <div class="c"><h2>B. 엑셀형</h2><div class="f"><iframe src="mock-b-excel.html"></iframe></div></div>
+ <div class="c"><h2>C. 전통 기업 양식</h2><div class="f"><iframe src="mock-c-traditional.html"></iframe></div></div>
+ <div class="c"><h2>D. 차분한 비즈니스</h2><div class="f"><iframe src="mock-d-business.html"></iframe></div></div>
+</div>
+<script>
+function fit(){document.querySelectorAll('.f').forEach(function(f){var s=f.clientWidth/794;f.style.height=(1123*s)+'px';f.firstElementChild.style.transform='scale('+s+')';});}
+addEventListener('resize',fit);fit();
+</script>
+</body></html>
