@@ -9,20 +9,19 @@ const mocks = vi.hoisted(() => ({
   logUsage: vi.fn(),
   html2canvas: vi.fn(),
   download: vi.fn(),
-  saveAs: vi.fn(),
-  reactPdfToBlob: vi.fn(),
 }));
 
 vi.mock('./usageLog', () => ({ logUsage: mocks.logUsage }));
 vi.mock('html2canvas', () => ({ default: mocks.html2canvas }));
 vi.mock('downloadjs', () => ({ default: mocks.download }));
-vi.mock('file-saver', () => ({ saveAs: mocks.saveAs }));
 vi.mock('sonner', () => ({
   toast: { loading: vi.fn(), success: vi.fn(), error: vi.fn() },
 }));
 vi.mock('./fontLoader', () => ({
-  loadNanumSquareFonts: vi.fn(async () => undefined),
-  registerNanumSquareFont: vi.fn(),
+  loadPdfFonts: vi.fn(async () => undefined),
+  loadScreenFonts: vi.fn(async () => undefined),
+  registerPdfFonts: vi.fn(),
+  resolvePdfFont: vi.fn(() => ({ family: 'Pretendard', style: 'normal' })),
 }));
 vi.mock('./textExtractor', () => ({ extractTextElements: vi.fn(() => []) }));
 vi.mock('./html2canvasMetrics', () => ({ installFontMetricsFix: vi.fn(() => () => undefined) }));
@@ -42,16 +41,10 @@ vi.mock('jspdf', () => {
   }
   return { default: FakeJsPdf };
 });
-vi.mock('@react-pdf/renderer', () => ({
-  pdf: () => ({ toBlob: mocks.reactPdfToBlob }),
-}));
-vi.mock('../components/QuotePDFDocument', () => ({ QuotePDFDocument: () => null }));
 
 import { exportToImage, exportToPdf, exportMergedPdf } from './exportPdf';
-import { exportToCSV, exportToJSON, exportQuoteCsv } from './exportUtils';
-import { downloadQuotePdf } from './downloadPdf';
 import { useSavedQuotes } from '../hooks/useSavedQuotes';
-import type { QuoteItem, QuoteMeta, CalculationResult } from '../types';
+import type { QuoteItem, QuoteMeta } from '../types';
 
 const items = [{ section: 'A', item: 'x', qty: 1, unitPrice: 100 }] as unknown as QuoteItem[];
 const meta = { quoteNo: 'Q1', customerName: '고객' } as unknown as QuoteMeta;
@@ -148,52 +141,6 @@ describe('PDF export (merged)', () => {
   });
 });
 
-describe('PDF export (react-pdf, downloadQuotePdf)', () => {
-  it('성공하면 pdf_export 를 한 번 기록한다', async () => {
-    mocks.reactPdfToBlob.mockResolvedValue(new Blob(['%PDF']));
-    await downloadQuotePdf(meta, {} as CalculationResult, 'f');
-    expect(mocks.saveAs).toHaveBeenCalledTimes(1);
-    expect(mocks.logUsage).toHaveBeenCalledTimes(1);
-    expect(mocks.logUsage).toHaveBeenCalledWith('pdf_export', { kind: 'react_pdf' });
-  });
-
-  it('생성이 실패하면 기록하지 않는다', async () => {
-    mocks.reactPdfToBlob.mockRejectedValue(new Error('render failed'));
-    await downloadQuotePdf(meta, {} as CalculationResult, 'f');
-    expect(mocks.logUsage).not.toHaveBeenCalled();
-  });
-});
-
-describe('CSV / JSON export', () => {
-  it('exportQuoteCsv(화면 CSV) 성공 시 csv_export 를 한 번 기록한다', () => {
-    exportQuoteCsv(items, 'q.csv');
-    expect(mocks.logUsage).toHaveBeenCalledTimes(1);
-    expect(mocks.logUsage).toHaveBeenCalledWith('csv_export', { item_count: 1 });
-  });
-
-  it('exportToCSV 성공 시 csv_export 를 한 번 기록한다', () => {
-    exportToCSV(items, 'Q1');
-    expect(mocks.logUsage).toHaveBeenCalledTimes(1);
-    expect(mocks.logUsage).toHaveBeenCalledWith('csv_export', { item_count: 1 });
-  });
-
-  it('exportToJSON 성공 시 json_export 를 한 번 기록한다', () => {
-    exportToJSON(items, meta);
-    expect(mocks.logUsage).toHaveBeenCalledTimes(1);
-    expect(mocks.logUsage).toHaveBeenCalledWith('json_export', { item_count: 1 });
-  });
-
-  it('파일 생성이 실패하면 CSV·JSON 모두 기록하지 않는다', () => {
-    URL.createObjectURL = vi.fn(() => {
-      throw new Error('blob failed');
-    });
-    expect(() => exportQuoteCsv(items, 'q.csv')).toThrow();
-    expect(() => exportToCSV(items, 'Q1')).toThrow();
-    expect(() => exportToJSON(items, meta)).toThrow();
-    expect(mocks.logUsage).not.toHaveBeenCalled();
-  });
-});
-
 describe('저장 견적(useSavedQuotes.saveQuote)', () => {
   it('저장할 때 quote_save 를 한 번 기록한다(견적 내용은 보내지 않는다)', () => {
     localStorage.clear();
@@ -210,7 +157,8 @@ describe('저장 견적(useSavedQuotes.saveQuote)', () => {
     const { result } = renderHook(() => useSavedQuotes());
     let id = '';
     act(() => {
-      id = result.current.saveQuote('이름', meta, items) ?? '';
+      const r = result.current.saveQuote('이름', meta, items);
+      id = r.ok ? r.id : '';
     });
     mocks.logUsage.mockClear();
     act(() => {

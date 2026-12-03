@@ -1,10 +1,15 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { Toaster, toast } from 'sonner';
 
-import { useQuote, calculateQuote, getLocalToday } from './hooks/useQuote';
+import { useQuote, calculateQuote, getLocalToday, normalizeItems } from './hooks/useQuote';
 import { useSavedQuotes } from './hooks/useSavedQuotes';
-import { exportToImage, exportToPdf, exportMergedPdf } from './utils/exportPdf';
-import { exportQuoteCsv } from './utils/exportUtils';
+import { SAVE_FULL_MESSAGE, SAVE_STORAGE_FAIL_MESSAGE, MUTATE_STORAGE_FAIL_MESSAGE, shortenName } from './utils/savedQuotesStorage';
+import type { CategoryLabel } from './constants';
+import { exportToImage, exportToPdf, exportMergedPdf, estimatePdfFitScale } from './utils/exportPdf';
+import { readPdfLayout, writePdfLayout, type PdfLayout } from './utils/pdfLayoutPref';
+import { measureFlowPaper, paginate } from './components/preview/pagination';
+import type { PdfLayoutInfo } from './components/PdfSaveMenu';
+import { buildPdfTitle, buildPdfKeywords } from './utils/pdfMetadata';
 import { logUsage } from './utils/usageLog';
 import { UsageNotice } from './components/common/UsageNotice';
 
@@ -20,6 +25,8 @@ import { ItemEditor } from './components/editors/ItemEditor';
 import { OptionEditor } from './components/editors/OptionEditor';
 import { HistoryEditor } from './components/editors/HistoryEditor';
 import { ConfirmModal } from './components/ConfirmModal';
+import { NotesMismatchModal } from './components/NotesMismatchModal';
+import { detectPlanType, findMismatchedNotes } from './utils/planType';
 import { OnboardingTour, hasCompletedOnboarding, resetOnboarding } from './components/OnboardingTour';
 
 // Auth
@@ -35,8 +42,10 @@ function QuoteBuilder() {
   const [showPreview, setShowPreview] = useState(true);
   const [previewSnapshot, setPreviewSnapshot] = useState<QuoteSnapshot | null>(null);
   const [showSavedPanel, setShowSavedPanel] = useState(false);
-  const [mergeRenderData, setMergeRenderData] = useState<{ meta: QuoteMeta; items: QuoteItem[] } | null>(null);
+  const [mergeRenderData, setMergeRenderData] = useState<{ meta: QuoteMeta; items: QuoteItem[]; categoryLabels?: CategoryLabel[] } | null>(null);
   const [isMerging, setIsMerging] = useState(false);
+  // PDF 저장 방식: 마지막으로 고른 방식을 사용자 기기에 기억한다 (기본 = A4 한 장에 맞춤)
+  const [pdfLayout, setPdfLayout] = useState<PdfLayout>(readPdfLayout);
 
   // Onboarding Tour State
   const [runTour, setRunTour] = useState(false);
@@ -156,24 +165,124 @@ function QuoteBuilder() {
     return false;
   }, [validation]);
 
-  const handleExportCSV = () => {
-    if (!ensureValid()) return;
-    exportQuoteCsv(items, `견적서_${meta.customerName || 'draft'}_${getLocalToday()}.csv`);
-    toast.success('CSV 파일로 내보냈습니다.');
-  };
+  // PDF·PNG 저장 직전 확인: 참고사항에 요금제와 맞지 않는 문장이 있으면 한 번 묻는다 (저장을 막지 않는다).
+  const planType = useMemo(() => detectPlanType(items), [items]);
+  const notesMismatches = useMemo(() => findMismatchedNotes(meta.referenceNotes, planType), [meta.referenceNotes, planType]);
+  const [pendingExport, setPendingExport] = useState<(() => void | Promise<void>) | null>(null);
 
-  const handleExportImage = async () => {
-    if (!ensureValid()) return;
-    await exportToImage('preview-panel', `견적서_${meta.customerName || 'draft'}`);
-  };
+  const withNotesCheck = useCallback(
+    (run: () => void | Promise<void>) => {
+      // 필수 항목이 비어 있으면 원래대로 오류 안내가 먼저 나가도록 곧바로 실행한다
+      if (notesMismatches.length === 0 || !validation.ok) return run();
+      setPendingExport(() => run);
+    },
+    [notesMismatches, validation.ok]
+  );
 
-  const handleExportPdf = async () => {
-    if (!ensureValid()) return;
+  const handleNotesModalFix = useCallback(() => {
+    setPendingExport(null);
+    setActiveTab('basic');
+    // 참고사항 칸은 '기본' 탭에 있다. 탭이 그려진 뒤 그 카드로 이동하고 포커스를 둔다.
+    const go = (tries: number) => {
+      const card = document.getElementById('reference-notes-card');
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        card.focus({ preventScroll: true });
+      } else if (tries > 0) {
+        setTimeout(() => go(tries - 1), 50);
+      }
+    };
+    requestAnimationFrame(() => go(10));
+  }, []);
+
+  const handleNotesModalSaveAnyway = useCallback(() => {
+    const run = pendingExport;
+    setPendingExport(null);
+    if (run) void run();
+  }, [pendingExport]);
+
+  // 브라우저 인쇄(Ctrl+P): index.css 의 @media print 가 화면 밖 견적서 사본을 A4 세로로 줄여 찍는다.
+  // "한 장" 저장 방식에서 내용이 A4 한 쪽보다 길면 PDF 저장과 같이 한 쪽에 들어가도록 줄임 비율을 더 낮춘다.
+  useEffect(() => {
+    const PX_PER_MM = 96 / 25.4;
+    const root = document.documentElement;
+    const onBeforePrint = () => {
+      const paper = document.querySelector<HTMLElement>('#pdf-preview-panel .qd-paper');
+      const paged = !!document.getElementById('pdf-pages-panel');
+      if (!paper || paged) { root.style.removeProperty('--qd-print-zoom'); return; }
+      const widthMm = paper.offsetWidth / PX_PER_MM;
+      const heightMm = paper.offsetHeight / PX_PER_MM;
+      const zoom = Math.min(210 / widthMm, 297 / heightMm) * 0.999;
+      root.style.setProperty('--qd-print-zoom', String(zoom));
+    };
+    const onAfterPrint = () => root.style.removeProperty('--qd-print-zoom');
+    window.addEventListener('beforeprint', onBeforePrint);
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => {
+      window.removeEventListener('beforeprint', onBeforePrint);
+      window.removeEventListener('afterprint', onAfterPrint);
+    };
+  }, []);
+
+  // PDF·PNG 저장이 같은 파일 이름(확장자 제외)을 쓴다.
+  const buildExportFilename = () => {
     const sanitize = (str: string) => str.replace(/[\/\\:*?"<>|]/g, '_').trim();
     const typeLabel = meta.brandingMode === 'public' ? '공공용' : '일반용';
-    const filename = `이폼사인_${typeLabel} 견적서_${sanitize(meta.customerName)}_${sanitize(meta.quoteDate)}_${sanitize(meta.contactName)}`;
-    await exportToPdf('pdf-preview-panel', filename);
+    return `이폼사인_${typeLabel} 견적서_${sanitize(meta.customerName)}_${sanitize(meta.quoteDate)}_${sanitize(meta.contactName)}`;
   };
+
+  const exportImageNow = async () => {
+    if (!ensureValid()) return;
+    // PNG 는 PDF 저장 방식과 무관하게 항상 한 장 이미지다. 여러 쪽 미리보기에는 #preview-panel 이 없으므로 PDF 용 화면 밖 한 장 사본이 잡힌다.
+    // 미리보기를 끄면 #preview-panel 이 display:none 이라 캡처할 수 없다 — PDF 용 화면 밖 사본(같은 내용, 같은 297mm 폭)을 쓴다.
+    const visible = (document.getElementById('preview-panel')?.offsetWidth ?? 0) > 0;
+    await exportToImage(visible ? 'preview-panel' : 'pdf-preview-panel', buildExportFilename());
+  };
+
+  const runPdfExport = async (layout: PdfLayout) => {
+    if (!ensureValid()) return;
+    const filename = buildExportFilename();
+    await exportToPdf(
+      layout === 'paged' ? 'pdf-pages-panel' : 'pdf-preview-panel',
+      filename,
+      { title: buildPdfTitle(meta), keywords: buildPdfKeywords(meta) },
+      layout
+    );
+  };
+
+  // PDF 본 버튼: 기억된 방식으로 저장
+  const handleExportPdf = () => withNotesCheck(() => runPdfExport(pdfLayout));
+
+  // 저장 방식 메뉴 항목: 그 방식으로 저장하고 기본값으로 기억
+  const exportPdfAsNow = async (layout: PdfLayout) => {
+    const changed = layout !== pdfLayout;
+    setPdfLayout(layout);
+    writePdfLayout(layout);
+    if (changed && layout === 'paged') {
+      // 여러 쪽 렌더(숨김 패널)가 그려지고 쪽 나눔 측정이 끝날 때까지 기다린다 (프레임 2번, 안전 상한 400ms)
+      await Promise.race([
+        new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+        new Promise<void>(resolve => setTimeout(resolve, 400)),
+      ]);
+    }
+    await runPdfExport(layout);
+  };
+
+  const handleExportImage = () => withNotesCheck(exportImageNow);
+  const handleExportPdfAs = (layout: PdfLayout) => withNotesCheck(() => exportPdfAsNow(layout));
+
+  // 메뉴를 열 때 숨김 한 장 용지를 재서 쪽 수·글자 비율을 구한다
+  const getPdfLayoutInfo = useCallback((): PdfLayoutInfo | null => {
+    const paper = document.querySelector<HTMLElement>('#pdf-preview-panel .qd-paper');
+    if (!paper) return null;
+    const m = measureFlowPaper(paper);
+    if (!m) return null;
+    return {
+      itemCount: m.rows.filter(r => r.kind === 'item').length,
+      fitPct: Math.round(estimatePdfFitScale(paper.offsetWidth, paper.offsetHeight) * 100),
+      pagedPages: paginate(m).length,
+    };
+  }, []);
 
   const handleSaveCurrentQuote = useCallback(
     (name: string) => {
@@ -182,17 +291,23 @@ function QuoteBuilder() {
         offerSum: calculation.offerSum,
         grand: calculation.grand,
       };
-      if (saveQuote(name, meta, items, summary) === null) {
-        toast.error(
-          '브라우저 저장 공간이 가득 차서 견적을 저장하지 못했습니다. 직인 이미지가 크면 공간을 많이 씁니다. 쓰지 않는 저장 견적을 삭제한 뒤 다시 저장해 주세요.',
-          { duration: 10000, style: { wordBreak: 'keep-all', overflowWrap: 'break-word' } }
-        );
+      const result = saveQuote(name, meta, items, summary, categoryLabels);
+      if (!result.ok) {
+        toast.error(result.reason === 'full' ? SAVE_FULL_MESSAGE : SAVE_STORAGE_FAIL_MESSAGE);
         return false;
       }
-      toast.success(`"${name}" 견적서가 저장되었습니다.`);
+      toast.success(`"${shortenName(result.name)}" 견적서가 저장되었습니다.`);
       return true;
     },
-    [meta, items, calculation, saveQuote]
+    [meta, items, calculation, categoryLabels, saveQuote]
+  );
+
+  const handleDeleteSavedQuote = useCallback(
+    (id: string) => {
+      const result = removeSavedQuote(id);
+      if (!result.ok) toast.error(MUTATE_STORAGE_FAIL_MESSAGE);
+    },
+    [removeSavedQuote]
   );
 
   const handleLoadSavedQuote = useCallback(
@@ -203,9 +318,11 @@ function QuoteBuilder() {
         referenceNotes:
           restoreCustomerPlaceholders(quote.meta.referenceNotes, quote.meta.customerName) ?? quote.meta.referenceNotes,
       }));
-      actions.setItems(quote.items);
+      actions.setItems(normalizeItems(quote.items));
+      // 저장 당시의 구분 이름을 되돌린다. 이 필드가 없는 옛 저장본은 현재 화면의 구분 이름을 그대로 둔다.
+      if (quote.categoryLabels) actions.setCategoryLabels(quote.categoryLabels.map(l => ({ ...l })));
       setShowSavedPanel(false);
-      toast.success(`"${quote.name}" 견적서를 불러왔습니다. 미리보기가 업데이트되었습니다.`);
+      toast.success(`"${shortenName(quote.name)}" 견적서를 불러왔습니다. 미리보기가 업데이트되었습니다.`);
     },
     [actions]
   );
@@ -217,9 +334,11 @@ function QuoteBuilder() {
         const dateStr = getLocalToday();
         const filename = `이폼사인_병합견적서_${selected.length}건_${dateStr}`;
         const ok = await exportMergedPdf(
-          selected.map(q => ({ name: q.name, meta: q.meta, items: q.items })),
+          selected.map(q => ({ name: q.name, meta: q.meta, items: q.items, categoryLabels: q.categoryLabels })),
           filename,
-          setMergeRenderData
+          setMergeRenderData,
+          'pdf-merge-panel',
+          pdfLayout
         );
         if (ok) setShowSavedPanel(false);
         return ok;
@@ -227,7 +346,7 @@ function QuoteBuilder() {
         setIsMerging(false);
       }
     },
-    []
+    [pdfLayout]
   );
 
   const handleTempSave = () => {
@@ -261,7 +380,7 @@ function QuoteBuilder() {
   const renderWorkspace = () => {
     switch (activeTab) {
       case 'basic':
-        return <BasicInfoEditor meta={meta} setMeta={actions.setMeta} isEditing={true} />;
+        return <BasicInfoEditor meta={meta} items={items} setMeta={actions.setMeta} isEditing={true} />;
       case 'items':
         return (
           <ItemEditor
@@ -316,9 +435,11 @@ function QuoteBuilder() {
         sidebar={null}
         header={
           <Header
-            onExportCSV={handleExportCSV}
             onExportImage={handleExportImage}
             onExportPdf={handleExportPdf}
+            onExportPdfAs={handleExportPdfAs}
+            pdfLayout={pdfLayout}
+            getPdfLayoutInfo={getPdfLayoutInfo}
             onReset={handleReset}
             showPreview={showPreview}
             onTogglePreview={() => setShowPreview(!showPreview)}
@@ -354,6 +475,7 @@ function QuoteBuilder() {
               }
               categoryLabels={categoryLabels}
               showPolicies={true}
+              pageMode={pdfLayout}
             />
           </div>
         }
@@ -391,6 +513,23 @@ function QuoteBuilder() {
             showPolicies={true}
           />
         </div>
+        {/* 여러 쪽 저장용: 쪽 용지(.qd-page)를 쪽마다 캡처한다. 저장 방식이 '여러 쪽'일 때만 그린다 */}
+        {pdfLayout === 'paged' && (
+          <div id="pdf-pages-panel" style={{ width: '297mm' }}>
+            <PreviewPanel
+              meta={previewSnapshot ? previewSnapshot.meta : meta}
+              calculation={
+                previewSnapshot
+                  ? calculateQuote(previewSnapshot.items, previewSnapshot.meta.vatRate, { sector: previewSnapshot.meta.sector, subsidyRate: previewSnapshot.meta.subsidyRate, roundingUnit: previewSnapshot.meta.roundingUnit })
+                  : calculation
+              }
+              categoryLabels={categoryLabels}
+              showPolicies={true}
+              pageMode="paged"
+              forExport
+            />
+          </div>
+        )}
       </div>
 
       {/* Saved Quotes Panel */}
@@ -399,10 +538,11 @@ function QuoteBuilder() {
           savedQuotes={savedQuotes}
           onSaveCurrent={handleSaveCurrentQuote}
           onLoad={handleLoadSavedQuote}
-          onDelete={removeSavedQuote}
+          onDelete={handleDeleteSavedQuote}
           onMergeExport={handleMergeExport}
           onClose={() => setShowSavedPanel(false)}
           isMerging={isMerging}
+          pdfLayout={pdfLayout}
         />
       )}
 
@@ -423,8 +563,11 @@ function QuoteBuilder() {
             <PreviewPanel
               meta={mergeRenderData.meta}
               calculation={calculateQuote(mergeRenderData.items, mergeRenderData.meta.vatRate, { sector: mergeRenderData.meta.sector, subsidyRate: mergeRenderData.meta.subsidyRate, roundingUnit: mergeRenderData.meta.roundingUnit })}
-              categoryLabels={categoryLabels}
+              // 저장 당시의 구분 이름으로 그린다. 옛 저장본(필드 없음)은 현재 화면의 구분 이름으로 대신한다.
+              categoryLabels={mergeRenderData.categoryLabels ?? categoryLabels}
               showPolicies={true}
+              pageMode={pdfLayout}
+              forExport
             />
           </div>
         </div>
@@ -437,6 +580,15 @@ function QuoteBuilder() {
         onConfirm={confirmModal.onConfirm}
         onCancel={closeConfirmModal}
         isDestructive={confirmModal.isDestructive}
+      />
+
+      <NotesMismatchModal
+        isOpen={pendingExport !== null}
+        planType={planType}
+        mismatches={notesMismatches}
+        onFix={handleNotesModalFix}
+        onSaveAnyway={handleNotesModalSaveAnyway}
+        onClose={() => setPendingExport(null)}
       />
     </>
   );

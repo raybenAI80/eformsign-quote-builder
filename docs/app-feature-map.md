@@ -3,6 +3,8 @@
 작성일 2026-10-23. 소스 전수 조사(근거 `파일:줄`)와 실제 화면 확인(dev 서버 3001, `?bypass-auth`, 1440×1000)으로 만들었다.
 스크린샷은 `docs/app-feature-map/*.png`. 이 문서는 모든 작업의 출발점이다. 출력물(미리보기·PDF)을 건드리는 작업은 17절 체크리스트를 먼저 본다.
 
+> 2026-12-03 main 병합 메모: 이 문서는 2026-10-23 기준 조사이고, 그 뒤 main 에 들어온 변경(PR #1~#24 — 출력 디자인 교체, PDF 저장 방식 선택, 헤더 PNG 버튼, 참고사항 불일치 확인창, 천 단위 입력칸, 저장된 견적서 검증·검색, 죽은 코드 삭제 등)은 아래 표의 `파일:줄` 에 반영되지 않았다. 줄 번호는 참고만 하고 실제 소스를 먼저 확인한다. 이 병합에서 직접 바뀐 항목(저장 견적 50건 한도, CSV·react-pdf 코드 삭제, PNG 버튼)만 고쳐 두었다.
+
 경로 약칭: `src/` 아래 파일은 `src/` 를 생략하고 쓴다. 예) `hooks/useQuote.ts:268` = `src/hooks/useQuote.ts` 268줄.
 
 ## 목차
@@ -33,7 +35,7 @@
 |---|---|
 | 편집 탭 | 4 (옵션 설정, 기본 정보, 항목, 기록) |
 | 모달·패널·오버레이 | 6 (멀티 견적 패널, 확인 모달, 템플릿 불러오기 방식 모달, 항목 라벨 편집 모달, 사용 가이드 투어, 로그인 화면) |
-| 출력 형태 | 화면 미리보기 1, PDF 1, 병합 PDF 1, 브라우저 인쇄 1. 이미지·CSV 코드는 있으나 UI 진입점이 없다 |
+| 출력 형태 | 화면 미리보기 1, PDF 1, 병합 PDF 1, PNG 1(헤더 버튼), 브라우저 인쇄 1. CSV 코드는 2026-11 main 에서 삭제됐다 |
 | 편집 입력(`QuoteMeta`) | 입력칸 13 (견적일자, 견적 기한 버튼, 이니셜, 순번, 고객사 4, 영업 담당자 5 = 이름·직책·이메일·휴대전화·직통), 참조사항 N줄, 링크 2. 설정 토글·선택: 브랜딩 3, 섹터 3, 지원율 1, 할인열 1, 절사 4, 직인 모드 3 + 이미지·크기·가로·세로 4 |
 | 품목 입력(`QuoteItem`) | 편집 가능 7 (구분, 항목명, 수량, 단가, 할인단가, 할인율, 비고) + 코드로만 정해지는 3 (category, unitLabel, id) |
 | 견적 유형 축 | 3개 축: 섹터(general·public·subsidy) × 브랜딩(ai·default·public) × 할인열 표시(on·off) + 끝전 절사 4단계 |
@@ -367,7 +369,7 @@
 | 키 | 내용 | 읽는 곳 | 쓰는 곳 | 비고 |
 |---|---|---|---|---|
 | `eformsign_quote_simple_contacts_v2_ascii` (`DATA_KEY`) | `{meta, items, presets, history, categoryLabels}` 자동 저장본. 직인 이미지 base64 포함 | `useQuote.ts:386-399`(앱 로드) | `:401-417`(변경 300ms 후), 삭제 `:496` | 구 키 `eformsign_quote_simple`도 읽는다. 초기화가 키를 지워도 같은 틱 뒤 effect가 다시 쓴다 |
-| `eq_saved_quotes` | 저장 견적(멀티 견적) 배열, 최대 50건 | `hooks/useSavedQuotes.ts:15-24` | `:26-35`(`saveToStorage`가 성공 여부를 돌려준다), `:42-47`(`commit`) | 저장소에 먼저 쓰고 성공했을 때만 화면 목록을 바꾼다. 용량 초과(`QuotaExceededError`)로 쓰기가 실패하면 목록이 그대로이고 `saveQuote`가 `null`을 돌려주며 `quote_save` 사용 기록도 남기지 않는다. `App.tsx:185-191`이 오류 토스트(10초)로 「브라우저 저장 공간이 가득 차서…」를 띄우고, 패널은 입력한 이름을 지우지 않는다. 이름 변경·삭제도 쓰기 실패 시 `false`를 돌려주고 목록을 바꾸지 않는다(알림 없음). 직인 이미지(base64, 최대 약 667KB)가 저장 견적마다 복사되므로 공간을 많이 쓴다 |
+| `eq_saved_quotes` | 저장 견적(멀티 견적) 배열, 최대 50건(`SAVED_QUOTES_LIMIT`) | `utils/savedQuotesStorage.ts` `loadFromStorage`(형식 검증 통과분만) | `commitSavedQuotes`(쓰기 직전 저장소를 다시 읽고, 쓰기에 성공했을 때만 `ok`), 훅은 `hooks/useSavedQuotes.ts` | 저장소에 먼저 쓰고 성공했을 때만 화면 목록을 바꾼다. 50건이 차면 가장 오래된 것을 지우지 않고 `saveQuote`가 `{ ok: false, reason: 'full' }`을 돌려주며, 용량 초과(`QuotaExceededError`)면 `reason: 'storage'`다. 두 경우 모두 목록이 그대로이고 `quote_save` 사용 기록도 남기지 않는다. `App.tsx` `handleSaveCurrentQuote`가 `SAVE_FULL_MESSAGE`·`SAVE_STORAGE_FAIL_MESSAGE` 오류 토스트를 띄우고 `false`를 돌려주며, 패널은 입력한 이름을 지우지 않는다. 이름 변경·삭제도 쓰기 실패 시 `{ ok: false }`를 돌려주고 목록을 바꾸지 않는다. 다른 탭의 변경은 `storage` 이벤트로 따라간다. 직인 이미지(base64, 최대 약 667KB)가 저장 견적마다 복사되므로 공간을 많이 쓴다 |
 | `eformsign_quote_onboarding_completed` | `'true'`면 투어 자동 시작 안 함 | `OnboardingTour.tsx:229-231` | `:169` | `사용가이드` 버튼이 지우고 다시 시작 |
 | `eformsign_custom_reference_notes` | 사용자 지정 참조사항 기본값 배열 | `BasicInfoEditor.tsx:445` | `:463` | |
 | `eformsign_quote_temp_save` | 임시저장 `{meta, items, categoryLabels, savedAt}` | 없음 | `App.tsx:253` | 읽는 코드가 없다. 쓰기 전용이라 `임시저장`은 복구 경로가 없다 |
@@ -425,10 +427,9 @@
 | PDF 단일 | 헤더 `PDF` 버튼 | `App.tsx:189-195` → `utils/exportPdf.ts:250-446` `exportToPdf` | 사용 중 |
 | 병합 PDF | 헤더 `멀티 견적` → 패널 `N개 병합 PDF` | `App.tsx:225-243` → `exportPdf.ts:559-629` `exportMergedPdf` | 사용 중 |
 | 브라우저 인쇄 | `Ctrl+P` | `index.css:57-120` | 버튼 없음, 단축키만 |
-| 이미지(PNG) | 없음 | `App.tsx:184-187` → `exportPdf.ts:225-248` `exportToImage` | 핸들러는 있으나 `Header`가 prop을 받고도 버튼을 렌더하지 않는다. UI 진입 불가 |
-| CSV | 없음 | `App.tsx:156-182` `handleExportCSV` | 같음. UI 진입 불가 |
-| react-pdf PDF | 없음 | `utils/downloadPdf.ts`, `components/QuotePDFDocument.tsx` | 참조되는 곳이 없는 죽은 코드. 한글 폰트가 없는 Helvetica 기반 |
-| CSV/JSON 유틸 | 없음 | `utils/exportUtils.ts` | 죽은 코드 |
+| 이미지(PNG) | 헤더 `PNG` 버튼(main PR #4) | `App.tsx` → `exportPdf.ts` `exportToImage` | 사용 중. 성공하면 `png_export` 사용 기록 |
+| CSV | 없음 | — | UI 진입점이 없어 main PR #14 에서 삭제(`handleExportCSV`·`SummaryBar`·`exportUtils.ts`) |
+| react-pdf PDF | 없음 | — | 참조되는 곳이 없어 main 에서 삭제(`downloadPdf.ts`·`QuotePDFDocument.tsx`·`@react-pdf/renderer`) |
 
 ### 9-2. 단일 PDF (`exportPdf.ts:250-446`)
 
@@ -455,7 +456,7 @@
 
 ![멀티 견적 패널](app-feature-map/05-modal-saved-quotes.png)
 
-### 9-4. 이미지·CSV(진입점 없음)
+### 9-4. 이미지·CSV(2026-12-03 갱신: PNG 는 헤더 버튼이 생겼고 CSV 코드는 삭제됐다. 아래는 2026-10-23 당시 기록)
 
 - 이미지: `#preview-panel`을 `html2canvas` scale 2로 찍어 PNG. 파일명 `견적서_{고객사|draft}.png`.
 - CSV: BOM 포함 UTF-8, 열 `섹션, 항목명, 수량, 단가, 금액, 할인율, 제안가, 비고`. 파일명 `견적서_{고객사|draft}_{YYYY-MM-DD}.csv`. 비고에 HTML 태그가 그대로 들어간다. 지원사업용 모드의 지원금·절사는 반영하지 않는다.
@@ -677,6 +678,8 @@
 ---
 
 ## 19. 죽은 코드와 구버전 폴더
+
+2026-12-03 갱신: 아래 목록 중 `Sidebar.tsx`·`SummaryBar.tsx`·`Field.tsx`·`Icon.tsx`·`AiIcon.tsx`·`QuotePDFDocument.tsx`·`downloadPdf.ts`·`exportUtils.ts`·`pasteParser.ts`와 `@react-pdf/renderer`는 main 에서 삭제됐다. 아래는 2026-10-23 당시 기록이다.
 
 참조 없음(소스 grep): `components/layout/Sidebar.tsx`(`MainLayout`은 `sidebar={null}`을 받는다), `components/SummaryBar.tsx`, `components/common/Field.tsx`, `components/Icon.tsx`, `components/icons/AiIcon.tsx`, `components/QuotePDFDocument.tsx`와 `utils/downloadPdf.ts`(react-pdf), `utils/exportUtils.ts`, `utils/pasteParser.ts`, `constants.ts`의 `UI_KEY`. 의존성 `@react-pdf/renderer`, `buffer`(`index.tsx`의 Buffer 폴리필)는 이 죽은 경로 때문에 남아 있다.
 

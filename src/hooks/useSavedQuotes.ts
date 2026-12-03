@@ -1,9 +1,16 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { SavedQuote, QuoteMeta, QuoteItem } from '../types';
+import type { CategoryLabel } from '../constants';
+import {
+  SAVED_QUOTES_KEY,
+  addSavedQuoteEntry,
+  loadFromStorage,
+  removeSavedQuoteEntry,
+  renameSavedQuoteEntry,
+  type MutateResult,
+  type SaveResult,
+} from '../utils/savedQuotesStorage';
 import { logUsage } from '../utils/usageLog';
-
-const SAVED_QUOTES_KEY = 'eq_saved_quotes';
-const SAVED_QUOTES_LIMIT = 50;
 
 const generateId = (): string => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -12,76 +19,58 @@ const generateId = (): string => {
   return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 };
 
-function loadFromStorage(): SavedQuote[] {
-  try {
-    const raw = localStorage.getItem(SAVED_QUOTES_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as SavedQuote[];
-  } catch {
-    return [];
-  }
-}
-
-/** Returns false when the browser refused the write (usually QuotaExceededError). */
-function saveToStorage(quotes: SavedQuote[]): boolean {
-  try {
-    localStorage.setItem(SAVED_QUOTES_KEY, JSON.stringify(quotes));
-    return true;
-  } catch (err) {
-    console.warn('[useSavedQuotes] localStorage write failed', err);
-    return false;
-  }
-}
-
 export function useSavedQuotes() {
   const [savedQuotes, setSavedQuotes] = useState<SavedQuote[]>(() => loadFromStorage());
-  // Latest list, readable synchronously so the write result is known before setState.
-  const quotesRef = useRef<SavedQuote[]>(savedQuotes);
 
-  // Write first; update state only if the write succeeded so state always matches storage.
-  const commit = useCallback((next: SavedQuote[]): boolean => {
-    if (!saveToStorage(next)) return false;
-    quotesRef.current = next;
-    setSavedQuotes(next);
-    return true;
+  // 다른 탭에서 저장·삭제하면 이 탭의 목록도 따라간다.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== SAVED_QUOTES_KEY) return;
+      setSavedQuotes(loadFromStorage());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  /** Returns the new quote id, or null when the browser storage is full and nothing was saved. */
   const saveQuote = useCallback(
     (
       name: string,
       meta: QuoteMeta,
       items: QuoteItem[],
-      summary?: { msrpSum: number; offerSum: number; grand: number }
-    ): string | null => {
+      summary?: { msrpSum: number; offerSum: number; grand: number },
+      categoryLabels?: CategoryLabel[]
+    ): SaveResult => {
+      const now = new Date();
       const entry: SavedQuote = {
         id: generateId(),
-        name: name.trim() || `견적서 ${new Date().toLocaleDateString('ko-KR')} ${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`,
+        name: name.trim() || `견적서 ${now.toLocaleDateString('ko-KR')} ${now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`,
         meta: JSON.parse(JSON.stringify(meta)),
         items: JSON.parse(JSON.stringify(items)),
-        savedAt: new Date().toISOString(),
+        savedAt: now.toISOString(),
         summary,
+        categoryLabels: categoryLabels ? JSON.parse(JSON.stringify(categoryLabels)) : undefined,
       };
-      const next = [entry, ...quotesRef.current].slice(0, SAVED_QUOTES_LIMIT);
-      if (!commit(next)) return null;
+      const r = addSavedQuoteEntry(entry);
+      setSavedQuotes(r.list);
+      if ('reason' in r) return { ok: false, reason: r.reason === 'full' ? 'full' : 'storage' };
       void logUsage('quote_save', { item_count: items.length });
-      return entry.id;
+      return { ok: true, id: entry.id, name: entry.name };
     },
-    [commit]
+    []
   );
 
-  /** Returns false when the write failed; the list then stays unchanged. */
-  const removeSavedQuote = useCallback(
-    (id: string): boolean => commit(quotesRef.current.filter(q => q.id !== id)),
-    [commit]
-  );
+  const removeSavedQuote = useCallback((id: string): MutateResult => {
+    const r = removeSavedQuoteEntry(id);
+    setSavedQuotes(r.list);
+    return 'reason' in r ? { ok: false, reason: 'storage' } : { ok: true };
+  }, []);
 
-  /** Returns false when the write failed; the list then stays unchanged. */
-  const renameSavedQuote = useCallback(
-    (id: string, name: string): boolean =>
-      commit(quotesRef.current.map(q => (q.id === id ? { ...q, name: name.trim() || q.name } : q))),
-    [commit]
-  );
+  const renameSavedQuote = useCallback((id: string, name: string): MutateResult => {
+    const r = renameSavedQuoteEntry(id, name);
+    setSavedQuotes(r.list);
+    if ('reason' in r) return { ok: false, reason: r.reason === 'missing' ? 'missing' : 'storage' };
+    return { ok: true };
+  }, []);
 
   const getSavedQuote = useCallback(
     (id: string): SavedQuote | undefined => {

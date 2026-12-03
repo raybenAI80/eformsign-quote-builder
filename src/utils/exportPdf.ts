@@ -2,11 +2,15 @@ import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { toast } from 'sonner';
 import download from 'downloadjs';
-import { loadNanumSquareFonts, registerNanumSquareFont } from './fontLoader';
+import { loadPdfFonts, registerPdfFonts, loadScreenFonts, resolvePdfFont } from './fontLoader';
 import { extractTextElements, TextElement } from './textExtractor';
 import { installFontMetricsFix } from './html2canvasMetrics';
+import { prepareClonedDocument } from './captureStyles';
+import { applyPdfMetadata, buildMergedPdfTitle, MERGED_PDF_KEYWORDS, type PdfInfo } from './pdfMetadata';
+import type { PdfLayout } from './pdfLayoutPref';
 import { QuoteMeta, QuoteItem } from '../types';
 import { logUsage } from './usageLog';
+import type { CategoryLabel } from '../constants';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 공용 PDF 레이아웃 / 텍스트 레이어 헬퍼
@@ -20,6 +24,15 @@ const A4_WIDTH_MM = 210;
 const A4_HEIGHT_MM = 297;
 const PAGE_MARGIN_X_MM = 2; // Reduced from 5mm to prevent grid collapse
 const PAGE_MARGIN_Y_MM = 2; // Reduced from 5mm
+
+/**
+ * PDF 래스터 화질. 단일 견적(exportToPdf)과 병합 견적(capturePageIntoPdf)이 같은 값을 쓴다.
+ * 캡처 배율 3 · JPEG 0.9 는 배율 2 · JPEG 0.95 보다 글자가 선명하다(품목 3개 견적 기준 PDF 0.87MB → 1.05MB).
+ * 이 값에 의존하는 좌표 계산은 없다: 이미지 배치(pxToMm)는 canvas.width 로, 텍스트 레이어는
+ * 요소 CSS 크기로 구한다. PNG 내보내기(exportToImage)는 별도로 배율 2 를 유지한다.
+ */
+const PDF_CAPTURE_SCALE = 3;
+const PDF_JPEG_QUALITY = 0.9;
 
 /** DEBUG MODE - Set to true to see text placement (red text visible) */
 const DEBUG_OCR = false;
@@ -77,6 +90,16 @@ function computePageImageLayout(elementWidth: number, elementHeight: number): Pa
     };
 }
 
+/**
+ * 한 장에 맞춰 저장할 때 글자가 어느 비율로 줄어드는지(1 = 그대로). 용지 폭에 맞췄을 때의 이미지 폭 대비,
+ * 높이에 맞추느라 줄어든 이미지 폭의 비율이다. 저장 방식 메뉴의 "글자 약 N%" 문구가 이 값을 쓴다.
+ */
+export function estimatePdfFitScale(elementWidth: number, elementHeight: number): number {
+    if (!elementWidth || !elementHeight) return 1;
+    const { imgWidth } = computePageImageLayout(elementWidth, elementHeight);
+    return Math.min(1, imgWidth / (A4_WIDTH_MM - PAGE_MARGIN_X_MM * 2));
+}
+
 /** jsPDF GState(불투명도) 설정. 타입 정의에 없어서 안전하게 감싼다. */
 function setPdfOpacity(pdf: jsPDF, opacity: number): void {
     try {
@@ -112,7 +135,6 @@ function drawInvisibleTextLayer(
         }
 
         pdf.setPage(pageNumber);
-        pdf.setFont('NanumSquare', 'normal');
 
         const debugOcr = isDebugOcr();
         if (debugOcr) {
@@ -139,7 +161,9 @@ function drawInvisibleTextLayer(
                 if (finalX < 0 || finalX > a4Width) continue;
 
                 pdf.setFontSize(textEl.fontSize);
-                pdf.setFont('NanumSquare', textEl.isBold ? 'bold' : 'normal');
+                // 화면 요소와 같은 글꼴을 고른다 (Paperlogy·Pretendard)
+                const pdfFont = resolvePdfFont(textEl.fontFamily, textEl.fontWeight);
+                pdf.setFont(pdfFont.family, pdfFont.style);
 
                 pdf.text(textEl.text, finalX, finalY);
                 drawn++;
@@ -223,6 +247,27 @@ function drawLinkAnnotations(
     return drawn;
 }
 
+/**
+ * 미리보기를 줄여 보여 주는 조상 요소의 CSS scale 을 캡처 동안 1 로 되돌리고, 복원 함수를 돌려준다.
+ * 줄어든 상태로 캡처하면 html2canvas 가 줄 위치는 축소 좌표로, 글자 크기는 원래 크기로 그려
+ * 글자가 겹치고 아래로 밀린다. PDF 경로(exportToPdf)가 같은 방식으로 되돌린다.
+ */
+function resetAncestorScale(element: HTMLElement): () => void {
+    let wrapper: HTMLElement | null = element.parentElement;
+    while (wrapper) {
+        if (wrapper.style.transform && wrapper.style.transform.includes('scale')) {
+            const original = wrapper.style.transform;
+            wrapper.style.transform = 'scale(1)';
+            void wrapper.offsetHeight; // 레이아웃 강제 갱신
+            return () => {
+                wrapper!.style.transform = original;
+            };
+        }
+        wrapper = wrapper.parentElement;
+    }
+    return () => {};
+}
+
 export const exportToImage = async (elementId: string, fileName: string) => {
     const element = document.getElementById(elementId);
     if (!element) {
@@ -231,25 +276,61 @@ export const exportToImage = async (elementId: string, fileName: string) => {
     }
 
     try {
-        const canvas = await html2canvas(element, {
-            scale: 2,
-            useCORS: true,
-            backgroundColor: '#ffffff',
-        });
+        toast.loading('이미지 생성 중...', { id: 'png-export' });
+        // 화면 글꼴이 로드 전이면 대체 글꼴로 찍히므로 먼저 기다린다
+        await loadScreenFonts();
 
+        // PDF 경로와 같이 baseline 탐침 보정을 캡처 구간 동안만 건다 (html2canvasMetrics.ts 주석 참고).
+        // 보정이 없으면 html2canvas 가 모든 글자를 약 0.46em 아래에 그린다.
+        const restoreScale = resetAncestorScale(element);
+        const uninstallMetricsFix = installFontMetricsFix();
+        let canvas: HTMLCanvasElement;
+        try {
+            canvas = await html2canvas(element, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                onclone: cloned => prepareClonedDocument(cloned),
+            });
+        } finally {
+            uninstallMetricsFix();
+            restoreScale();
+        }
+
+        // PDF 저장과 같이 파일 이름의 ( ) / \ : * ? " < > | 는 '_' 로 바꾼다
+        const safeFileName = fileName.replace(/[()/\\:*?"<>|]/g, '_').trim() + '.png';
         canvas.toBlob((blob) => {
             if (blob) {
-                download(blob, `${fileName}.png`, 'image/png');
+                download(blob, safeFileName, 'image/png');
+                toast.success('PNG 이미지로 저장했습니다.', { id: 'png-export' });
                 void logUsage('png_export');
+            } else {
+                toast.error('이미지 저장 중 오류가 발생했습니다.', { id: 'png-export' });
             }
-        });
+        }, 'image/png');
     } catch (error) {
         console.error('Error exporting to image:', error);
-        toast.error('이미지 저장 중 오류가 발생했습니다.');
+        toast.error('이미지 저장 중 오류가 발생했습니다.', { id: 'png-export' });
     }
 };
 
-export const exportToPdf = async (elementId: string, fileName: string) => {
+/**
+ * @param info PDF 문서 정보(제목·키워드). 생략하면 파일 이름을 제목으로 쓴다.
+ */
+export type { PdfLayout };
+
+/** 캡처 대상 요소 목록. 여러 쪽 모드는 쪽 용지(.qd-page)마다, 한 장 모드는 요소 하나. */
+function collectPageElements(root: HTMLElement, layout: PdfLayout): HTMLElement[] {
+    if (layout !== 'paged') return [root];
+    return Array.from(root.querySelectorAll<HTMLElement>('.qd-page'));
+}
+
+/**
+ * @param elementId 한 장 모드는 용지 하나를 담은 패널, 여러 쪽 모드는 쪽 용지들을 담은 패널의 id
+ * @param info PDF 문서 정보(제목·키워드). 생략하면 파일 이름을 제목으로 쓴다.
+ * @param layout 'fit' = A4 한 장에 맞춤(기본), 'paged' = 쪽마다 용지 하나씩 여러 쪽
+ */
+export const exportToPdf = async (elementId: string, fileName: string, info?: PdfInfo, layout: PdfLayout = 'fit') => {
     const element = document.getElementById(elementId);
     if (!element) {
         console.error(`Element with id ${elementId} not found`);
@@ -282,123 +363,14 @@ export const exportToPdf = async (elementId: string, fileName: string) => {
 
         toast.loading('PDF 생성 중... (폰트 로딩)', { id: 'pdf-export' });
 
-        // 0. Load Korean font first
-        await loadNanumSquareFonts();
+        // 0. Load Korean fonts first (Paperlogy·Pretendard)
+        await loadPdfFonts();
+        // 화면 글꼴(woff2)도 캡처 전에 로드를 끝낸다 — 아니면 첫 내보내기가 대체 글꼴로 찍힌다
+        await loadScreenFonts();
 
-        toast.loading('PDF 생성 중... (이미지 캡처)', { id: 'pdf-export' });
-
-        // Reset CSS scale on ancestor element for accurate capture
-        // Find the ancestor with scale transform
-        let scaleWrapper: HTMLElement | null = element.parentElement;
-        let originalTransform = '';
-        while (scaleWrapper) {
-            if (scaleWrapper.style.transform && scaleWrapper.style.transform.includes('scale')) {
-                originalTransform = scaleWrapper.style.transform;
-                scaleWrapper.style.transform = 'scale(1)';
-                // Force reflow to apply the style change
-                void scaleWrapper.offsetHeight;
-                break;
-            }
-            scaleWrapper = scaleWrapper.parentElement;
-        }
-
-        // 1. Get original element dimensions using offsetWidth/Height
-        // These are NOT affected by CSS transforms, unlike getBoundingClientRect
-        const elementWidth = element.offsetWidth;
-        const elementHeight = element.offsetHeight;
-        console.log('Element dimensions (offset):', elementWidth, 'x', elementHeight);
-
-        if (elementWidth === 0 || elementHeight === 0) {
-            throw new Error('요소가 화면에 표시되지 않습니다. (width 또는 height가 0)');
-        }
-
-        // Pre-calculate PDF dimensions before html2canvas
-        // This allows us to pass the correct pxToMm to extractTextElements
-        const a4Width = A4_WIDTH_MM;
-        const a4Height = A4_HEIGHT_MM;
-
-        const {
-            imgWidth: preImgWidth,
-            imgHeight: preImgHeight,
-            offsetX: preOffsetX,
-            offsetY: preOffsetY,
-        } = computePageImageLayout(elementWidth, elementHeight);
-
-        // pxToMm for text extraction (based on original element dimensions)
-        const prePxToMm = preImgWidth / elementWidth;
-
-        console.log('Pre-calculated PDF dimensions:', {
-            preImgWidth, preImgHeight, preOffsetX, preOffsetY, prePxToMm
-        });
-
-        // ★ 텍스트 추출과 이미지 캡처는 반드시 같은 CSS 상태에서 일어나야 한다.
-        //   installFontMetricsFix()는 html2canvas의 baseline 탐침이 Tailwind preflight
-        //   (img{display:block})에 오염되는 것을 캡처 구간 동안만 막는다.
-        //   자세한 근거는 html2canvasMetrics.ts 주석 참고.
-        const uninstallMetricsFix = installFontMetricsFix();
-        let textElements: TextElement[];
-        let canvas: HTMLCanvasElement;
-        try {
-            // Create a rect-like object for extractTextElements
-            const elementBounds = element.getBoundingClientRect();
-            textElements = extractTextElements(
-                element,
-                elementBounds,
-                prePxToMm,
-                0
-            );
-            console.log(`Extracted ${textElements.length} text elements from ORIGINAL DOM`);
-
-            canvas = await html2canvas(element, {
-                scale: 2,
-                useCORS: true,
-                backgroundColor: '#ffffff',
-                logging: false,
-                windowWidth: element.scrollWidth,
-                windowHeight: element.scrollHeight,
-                x: 0,
-                y: 0,
-                scrollX: 0,
-                scrollY: 0,
-            });
-        } finally {
-            uninstallMetricsFix();
-        }
-
-        // Validate canvas
-        console.log('Canvas dimensions:', canvas.width, 'x', canvas.height);
-        if (!canvas.width || !canvas.height) {
-            throw new Error('html2canvas가 빈 캔버스를 반환했습니다.');
-        }
-
-        // Restore original CSS scale after capture
-        if (scaleWrapper && originalTransform) {
-            scaleWrapper.style.transform = originalTransform;
-        }
-
-        toast.loading('PDF 생성 중... (PDF 변환)', { id: 'pdf-export' });
-
-        // Use JPEG quality 0.95
-        const imgData = canvas.toDataURL('image/jpeg', 0.95);
-
-        // Use pre-calculated dimensions (already computed before html2canvas)
-        // The values are identical since element dimensions don't change
-        const imgWidth = preImgWidth;
-        const imgHeight = preImgHeight;
-        const offsetX = preOffsetX;
-        const offsetY = preOffsetY;
-
-        // pxToMm for image placement (uses scaled canvas dimensions)
-        const pxToMm = imgWidth / canvas.width;
-
-        console.log('PDF dimensions:', {
-            a4Width, a4Height, imgWidth, imgHeight, pxToMm, offsetX, offsetY,
-            canvasWidth: canvas.width,
-            elementWidth: elementWidth
-        });
-
-        if (!isFinite(pxToMm) || !isFinite(imgHeight)) {
-            throw new Error('PDF 크기 계산 오류');
+        const pageElements = collectPageElements(element, layout);
+        if (pageElements.length === 0) {
+            throw new Error('저장할 쪽을 찾을 수 없습니다. (여러 쪽 렌더링이 아직 끝나지 않았습니다)');
         }
 
         const pdf = new jsPDF({
@@ -409,24 +381,24 @@ export const exportToPdf = async (elementId: string, fileName: string) => {
         });
 
         // Register Korean font
-        registerNanumSquareFont(pdf);
+        registerPdfFonts(pdf);
+        applyPdfMetadata(pdf, info ?? { title: fileName, keywords: '' });
 
-        // 2. Add image (centered on A4 portrait page)
-        pdf.addImage(imgData, 'JPEG', offsetX, offsetY, imgWidth, imgHeight);
+        // 쪽마다 이미지 + 투명 텍스트 레이어 + 링크를 올린다 (한 장 모드는 쪽이 하나)
+        for (let i = 0; i < pageElements.length; i++) {
+            toast.loading(
+                pageElements.length > 1
+                    ? `PDF 생성 중... (${i + 1}/${pageElements.length}쪽 캡처)`
+                    : 'PDF 생성 중... (이미지 캡처)',
+                { id: 'pdf-export' }
+            );
+            await capturePageIntoPdf(pdf, pageElements[i], i === 0);
+        }
 
-        console.log('Generated single page A4 Portrait PDF');
+        console.log(`Generated ${pageElements.length}-page A4 Portrait PDF (${layout})`);
 
-        // 3. Link Overlay
-        const linkBoxes = extractLinkBoxes(element, imgWidth, offsetX, offsetY);
-        drawLinkAnnotations(pdf, linkBoxes, a4Height, 1);
-
-        // 4. OCR Text Layer - Using positions extracted from ORIGINAL DOM
-        // ★ FIX: Now using original element coordinates which match pxToMm calculation
-        toast.loading('PDF 생성 중... (텍스트 레이어)', { id: 'pdf-export' });
-
-        drawInvisibleTextLayer(pdf, textElements, offsetX, offsetY, a4Width, a4Height, 1);
-
-        // 5. Save PDF using the fileHandle obtained earlier (or fallback to download)
+        // Save PDF using the fileHandle obtained earlier (or fallback to download)
+        toast.loading('PDF 생성 중... (저장)', { id: 'pdf-export' });
         const blob = pdf.output('blob');
 
         if (fileHandle) {
@@ -449,7 +421,7 @@ export const exportToPdf = async (elementId: string, fileName: string) => {
 };
 
 /**
- * Capture one page from the hidden merge panel into the jsPDF document.
+ * 요소 하나(한 장 용지 또는 여러 쪽 모드의 쪽 용지 하나)를 PDF 한 쪽으로 올린다. 한 장 저장·여러 쪽 저장·병합 저장이 모두 이 함수를 쓴다.
  *
  * 단일 견적(exportToPdf)과 동일하게 이미지 + 투명 텍스트 레이어 + 링크 annotation을
  * 모두 올린다. 그래야 병합 PDF도 검색/복사가 된다.
@@ -459,6 +431,9 @@ async function capturePageIntoPdf(
     element: HTMLElement,
     isFirstPage: boolean
 ): Promise<void> {
+    // 화면 글꼴이 이 페이지 렌더에 맞게 로드돼 있는지 확인 (이미 로드됐으면 즉시 끝난다)
+    await loadScreenFonts();
+
     // Reset scale transform for accurate capture
     let scaleWrapper: HTMLElement | null = element.parentElement;
     let originalTransform = '';
@@ -480,7 +455,7 @@ async function capturePageIntoPdf(
         if (scaleWrapper && originalTransform) {
             scaleWrapper.style.transform = originalTransform;
         }
-        throw new Error('병합 렌더링 패널이 화면에 표시되지 않습니다. (width 또는 height가 0)');
+        throw new Error('렌더링 패널이 화면에 표시되지 않습니다. (width 또는 height가 0)');
     }
 
     const a4Width = A4_WIDTH_MM;
@@ -508,9 +483,11 @@ async function capturePageIntoPdf(
         linkBoxes = extractLinkBoxes(element, imgWidth, offsetX, offsetY);
 
         canvas = await html2canvas(element, {
-            scale: 2,
+            scale: PDF_CAPTURE_SCALE,
             useCORS: true,
             backgroundColor: '#ffffff',
+            // 복제본이 CSS 파일을 다시 받다 실패하면 서식 없이 찍힌다 — 화면에 로드된 규칙을 직접 넣는다 (captureStyles.ts)
+            onclone: cloned => prepareClonedDocument(cloned),
             logging: false,
             windowWidth: element.scrollWidth,
             windowHeight: element.scrollHeight,
@@ -539,14 +516,14 @@ async function capturePageIntoPdf(
     const pageNumber = pdf.getNumberOfPages();
     pdf.setPage(pageNumber);
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+    const imgData = canvas.toDataURL('image/jpeg', PDF_JPEG_QUALITY);
     pdf.addImage(imgData, 'JPEG', offsetX, offsetY, imgWidth, imgHeight);
 
     const linksDrawn = drawLinkAnnotations(pdf, linkBoxes, a4Height, pageNumber);
     const textDrawn = drawInvisibleTextLayer(pdf, textElements, offsetX, offsetY, a4Width, a4Height, pageNumber);
 
     console.log(
-        `Merged page ${pageNumber}: element ${elementWidth}x${elementHeight}px → ${imgWidth.toFixed(2)}x${imgHeight.toFixed(2)}mm, ` +
+        `PDF page ${pageNumber}: element ${elementWidth}x${elementHeight}px → ${imgWidth.toFixed(2)}x${imgHeight.toFixed(2)}mm, ` +
         `pxToMm=${pxToMmForText}, text ${textDrawn}/${textElements.length}, links ${linksDrawn}/${linkBoxes.length}`
     );
 }
@@ -554,16 +531,18 @@ async function capturePageIntoPdf(
 /**
  * Render multiple quotes into a single multi-page PDF.
  *
- * @param quotes        Array of quote data to merge (each becomes one A4 page)
+ * @param quotes        Array of quote data to merge (한 장 모드는 견적 1건 = 1쪽, 여러 쪽 모드는 견적 1건 = 쪽 N개)
  * @param fileName      Output filename (without .pdf)
  * @param setRenderData Setter that swaps the hidden merge panel's data; pass null to clean up
  * @param elementId     DOM id of the hidden render panel (default: 'pdf-merge-panel')
+ * @param layout        'fit' = 견적마다 한 장에 맞춤, 'paged' = 견적마다 여러 쪽(쪽 번호는 견적별)
  */
 export const exportMergedPdf = async (
-    quotes: Array<{ name: string; meta: QuoteMeta; items: QuoteItem[] }>,
+    quotes: Array<{ name: string; meta: QuoteMeta; items: QuoteItem[]; categoryLabels?: CategoryLabel[] }>,
     fileName: string,
-    setRenderData: (data: { meta: QuoteMeta; items: QuoteItem[] } | null) => void,
-    elementId: string = 'pdf-merge-panel'
+    setRenderData: (data: { meta: QuoteMeta; items: QuoteItem[]; categoryLabels?: CategoryLabel[] } | null) => void,
+    elementId: string = 'pdf-merge-panel',
+    layout: PdfLayout = 'fit'
 ): Promise<boolean> => {
     if (quotes.length === 0) {
         toast.error('병합할 견적서를 선택해주세요.');
@@ -589,16 +568,19 @@ export const exportMergedPdf = async (
     toast.loading(`병합 PDF 생성 중... (0/${quotes.length})`, { id: 'pdf-merge' });
 
     try {
-        await loadNanumSquareFonts();
+        await loadPdfFonts();
+        await loadScreenFonts();
 
         const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4', compress: true });
-        registerNanumSquareFont(pdf);
+        registerPdfFonts(pdf);
+        applyPdfMetadata(pdf, { title: buildMergedPdfTitle(quotes.length), keywords: MERGED_PDF_KEYWORDS });
 
+        let addedPages = 0;
         for (let i = 0; i < quotes.length; i++) {
             toast.loading(`병합 PDF 생성 중... (${i + 1}/${quotes.length})`, { id: 'pdf-merge' });
 
             // Swap data in the hidden panel
-            setRenderData({ meta: quotes[i].meta, items: quotes[i].items });
+            setRenderData({ meta: quotes[i].meta, items: quotes[i].items, categoryLabels: quotes[i].categoryLabels });
 
             // Wait for React to re-render (two animation frames = reliable render)
             await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -608,7 +590,12 @@ export const exportMergedPdf = async (
             const element = document.getElementById(elementId);
             if (!element) throw new Error(`병합 렌더링 패널(#${elementId})을 찾을 수 없습니다.`);
 
-            await capturePageIntoPdf(pdf, element, i === 0);
+            const pageElements = collectPageElements(element, layout);
+            if (pageElements.length === 0) throw new Error(`견적 ${i + 1}의 쪽을 찾을 수 없습니다.`);
+            for (const pageElement of pageElements) {
+                await capturePageIntoPdf(pdf, pageElement, addedPages === 0);
+                addedPages++;
+            }
         }
 
         const blob = pdf.output('blob');

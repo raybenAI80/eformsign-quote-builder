@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { calculateQuote, buildQuoteNo, formatSequence, createDefaultMeta, buildResetMeta, getLocalToday, normalizeRestoredMeta, parseLocalDate, addDaysLocal, addMonthsLocal } from './useQuote';
+import { calculateQuote, buildQuoteNo, formatSequence, createDefaultMeta, buildResetMeta, getLocalToday, normalizeRestoredMeta, parseLocalDate, addDaysLocal, addMonthsLocal, addValidityEndLocal, normalizeItems } from './useQuote';
 import { QuoteItem } from '../types';
+import { DEFAULT_REFERENCE_NOTES } from '../constants';
 
 describe('formatSequence', () => {
     it('숫자만 남기고 제거', () => {
@@ -368,6 +369,74 @@ describe('calculateQuote', () => {
             }
         });
     });
+
+    describe('요약 할인율 - 크레딧 행 제외', () => {
+        // 실례: Enterprise 문서 4,000건, 정가 3,200,000 → 제안가 2,000,000 (37.5%, 화면 표기 38%)
+        const enterprise: QuoteItem = {
+            id: 'ent',
+            section: 'SaaS',
+            category: '문서',
+            item: '이폼사인 Enterprise 4,000건',
+            unitLabel: '건',
+            qty: 4000,
+            unitPrice: 800,
+            discountPct: 37.5,
+            offerUnitPrice: 500,
+            notes: '',
+        };
+        const credit = (amount: number): QuoteItem => ({
+            id: `credit-${amount}`,
+            section: 'Credit',
+            category: '추가 옵션',
+            item: '유료 옵션 활용 가능',
+            unitLabel: '-',
+            qty: 1,
+            unitPrice: amount,
+            discountPct: 0,
+            notes: '',
+        });
+
+        it('크레딧 0원 / 10,000원 / 100,000원 모두 품목 줄 할인율(38%)과 같다', () => {
+            for (const amount of [0, 10000, 100000]) {
+                const r = calculateQuote([enterprise, credit(amount)], 10);
+                expect(r.totalDiscountPct).toBeCloseTo(37.5, 5);
+                expect(Math.round(r.totalDiscountPct)).toBe(38);
+                // 금액은 크레딧을 포함한 그대로
+                expect(r.discountAmount).toBe(1200000);
+                expect(r.msrpSum).toBe(3200000 + amount);
+                expect(r.offerSum).toBe(2000000 + amount);
+            }
+        });
+
+        it('크레딧 행만 있으면 할인율 0', () => {
+            const r = calculateQuote([credit(100000)], 10);
+            expect(r.totalDiscountPct).toBe(0);
+            expect(r.msrpSum).toBe(100000);
+        });
+
+        it('0% 할인 일반 상품 행은 분모에 남는다', () => {
+            const setup: QuoteItem = {
+                id: 'svc',
+                section: 'Service',
+                category: '프리미엄 서비스',
+                item: '문서 세팅',
+                unitLabel: '건',
+                qty: 1,
+                unitPrice: 800000,
+                discountPct: 0,
+                notes: '',
+            };
+            const r = calculateQuote([enterprise, setup, credit(100000)], 10);
+            // 정가 3,200,000 + 800,000 = 4,000,000, 제안가 2,000,000 + 800,000 = 2,800,000 → 30%
+            expect(r.totalDiscountPct).toBeCloseTo(30, 5);
+            expect(r.discountAmount).toBe(1200000);
+        });
+
+        it('지원사업용은 크레딧이 있어도 지원율 그대로', () => {
+            const r = calculateQuote([enterprise, credit(100000)], 10, { sector: 'subsidy', subsidyRate: 70 });
+            expect(r.totalDiscountPct).toBe(70);
+        });
+    });
 });
 
 describe('createDefaultMeta', () => {
@@ -377,8 +446,8 @@ describe('createDefaultMeta', () => {
         expect(meta.supplier).toBe('㈜포시에스');
         expect(meta.vatRate).toBe(10);
         expect(meta.validityDays).toBe(30);
-        expect(meta.brandingMode).toBe('ai');
-        expect(meta.sealMode).toBe('omitted');
+        expect(meta.brandingMode).toBe('default');
+        expect(meta.sealMode).toBe('hidden');
         expect(meta.quoteDate).toMatch(/^\d{4}-\d{2}-\d{2}$/); // YYYY-MM-DD 형식
     });
 
@@ -387,6 +456,15 @@ describe('createDefaultMeta', () => {
 
         expect(meta.referenceNotes.length).toBeGreaterThan(0);
         expect(meta.referenceNotes[0]).toContain('eformsign');
+    });
+
+    it('참고사항 기본값은 constants 의 충전형 세트 하나만 쓴다 (첫 실행 초기값)', () => {
+        expect(createDefaultMeta().referenceNotes).toEqual([...DEFAULT_REFERENCE_NOTES]);
+    });
+
+    it('저장된 meta 에 참고사항이 비어 있으면 같은 충전형 세트로 채운다', () => {
+        const restored = normalizeRestoredMeta({ ...createDefaultMeta(), referenceNotes: [] });
+        expect(restored.referenceNotes).toEqual([...DEFAULT_REFERENCE_NOTES]);
     });
 });
 
@@ -417,6 +495,10 @@ describe('buildResetMeta (새 견적서 초기화)', () => {
         salesEmail: 'legacy@forcs.com',
         salesContact: '02-000-0000',
     };
+
+    it('직인 표시는 직전 선택과 무관하게 기본값(숨김)으로 돌아간다', () => {
+        expect(buildResetMeta({ ...prev, sealMode: 'stamped' }).sealMode).toBe('hidden');
+    });
 
     it('견적일자는 오늘(로컬)로 바뀐다', () => {
         expect(buildResetMeta(prev).quoteDate).toBe(getLocalToday());
@@ -490,6 +572,18 @@ describe('local date helpers', () => {
         expect(addMonthsLocal('2026-03-15', 2)).toBe('2026-05-15');
     });
 
+    it('addValidityEndLocal includes the quote date itself in the period', () => {
+        expect(addValidityEndLocal('2026-10-01', 1)).toBe('2026-10-31');
+        expect(addValidityEndLocal('2026-03-15', 2)).toBe('2026-05-14');
+        expect(addValidityEndLocal('2026-01-31', 1)).toBe('2026-02-28');
+        expect(addValidityEndLocal('2026-01-29', 1)).toBe('2026-02-28');
+        expect(addValidityEndLocal('2026-01-28', 1)).toBe('2026-02-27');
+        expect(addValidityEndLocal('2028-01-30', 1)).toBe('2028-02-29');
+        expect(addValidityEndLocal('2026-12-01', 1)).toBe('2026-12-31');
+        expect(addValidityEndLocal('2026-12-15', 1)).toBe('2027-01-14');
+        expect(addValidityEndLocal('2026-10-01', 12)).toBe('2027-09-30');
+    });
+
     it('getLocalToday uses local date just after local midnight (not UTC)', () => {
         // 00:30 local on 2026-02-01 — in KST this is still 2026-01-31 in UTC
         const justAfterMidnight = new Date(2026, 1, 1, 0, 30);
@@ -512,5 +606,25 @@ describe('normalizeRestoredMeta 참조사항 자리표시자 구제', () => {
         expect(restored.customerName).toBe('');
         expect(restored.referenceNotes[0]).toBe('본 견적은 『{고객사명}의 전자계약 플랫폼 eformsign 도입』에 한하여 적용되는 견적입니다. (수정)');
         expect(restored.referenceNotes[1]).toBe('계약기간');
+    });
+});
+
+describe('깨진 단가 문자열 정리', () => {
+    const base = { id: 'a', section: 'Service', category: '컨설팅', item: '교육', unitLabel: '회', qty: 2, unitPrice: 0, discountPct: 0 } as QuoteItem;
+
+    it('복원 경로(normalizeItems)가 "2,00000" 을 숫자 200000 으로 바꾼다', () => {
+        const [fixed] = normalizeItems([{ ...base, unitPrice: '2,00000' }]);
+        expect(fixed.unitPrice).toBe(200000);
+    });
+
+    it('글자 단가는 그대로 둔다', () => {
+        const [kept] = normalizeItems([{ ...base, unitPrice: '별도 협의' }]);
+        expect(kept.unitPrice).toBe('별도 협의');
+    });
+
+    it('calculateQuote 는 깨진 문자열 단가도 올바르게 계산한다', () => {
+        const calc = calculateQuote([{ ...base, unitPrice: '2,00000' }], 10);
+        expect(calc.rows[0].unitPrice).toBe(200000);
+        expect(calc.rows[0].msrp).toBe(400000);
     });
 });

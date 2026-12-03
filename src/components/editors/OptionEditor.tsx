@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { QuoteMeta, QuotePreset } from '../../types';
 import { toast } from 'sonner';
+import { nf } from '../../utils/formatters';
 
 interface OptionEditorProps {
   meta: QuoteMeta;
@@ -23,9 +24,9 @@ const BRANDING_OPTIONS: Array<{
   desc: string;
   icon: string;
 }> = [
-    { id: 'ai', label: 'AI 견적서', desc: 'AI 초거대 지원과제', icon: '🤖' },
     { id: 'default', label: '일반 견적서', desc: '이폼사인 SaaS', icon: '📄' },
     { id: 'public', label: '공공 견적서', desc: '이폼사인 CSAP', icon: '🏛️' },
+    { id: 'ai', label: 'AI 견적서', desc: 'AI 초거대 지원과제', icon: '🤖' },
   ];
 
 export const OptionEditor: React.FC<OptionEditorProps> = ({
@@ -166,9 +167,9 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
             </div>
             <div className="flex gap-2 mt-2">
               {([
-                { id: 'stamped' as const, label: '직인 표시', icon: '🔴' },
-                { id: 'omitted' as const, label: '직인 생략', icon: '📝' },
                 { id: 'hidden' as const, label: '숨김', icon: '👁️‍🗨️' },
+                { id: 'omitted' as const, label: '직인 생략', icon: '📝' },
+                { id: 'stamped' as const, label: '직인 표시', icon: '🔴' },
               ]).map(opt => (
                 <button
                   key={opt.id}
@@ -302,7 +303,7 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
                         {preset.name}
                       </span>
                       <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500">
-                        {new Date(preset.createdAt).toLocaleDateString()}
+                        {new Date(preset.createdAt).toLocaleDateString('ko-KR')}
                       </span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-[color:var(--forcs-text-muted)]">
@@ -310,7 +311,7 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
                       <span className="w-px h-3 bg-gray-300"></span>
                       <span>
                         {preset.summary
-                          ? `${preset.summary.grand.toLocaleString()}원`
+                          ? `${nf.format(preset.summary.grand)}원`
                           : '금액 정보 없음'}
                       </span>
                       <span className="w-px h-3 bg-gray-300"></span>

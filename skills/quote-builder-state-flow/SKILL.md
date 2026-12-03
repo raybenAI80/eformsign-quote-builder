@@ -1,6 +1,6 @@
 ---
 name: quote-builder-state-flow
-description: 견적서 빌더의 견적 상태 흐름(새 견적·초기화·앱 로드 복원·템플릿 불러오기)을 바꾸거나 필드를 추가할 때 사용한다. 경로별로 어떤 필드를 유지하고 비우는지, 필드 분류 상수, 완료 전 브라우저 검증 시나리오, 함정을 다룬다. 트리거 - 초기화, 복원, 새 견적, 견적일자, 담당자 유지, 고객사 비움, localStorage, resetQuote, normalizeRestoredMeta, buildResetMeta, RESET_PRESERVED_META_KEYS, RESET_CUSTOMER_META_KEYS, getLocalToday, 참조사항, 자리표시자, 고객사명 연동, placeholder, referenceNotes, renderReferenceNote, restoreCustomerPlaceholder.
+description: 견적서 빌더의 견적 상태 흐름(새 견적·초기화·앱 로드 복원·템플릿 불러오기)을 바꾸거나 필드를 추가할 때 사용한다. 경로별로 어떤 필드를 유지하고 비우는지, 필드 분류 상수, 완료 전 브라우저 검증 시나리오, 함정을 다룬다. 트리거 - 요금제 유형, 충전형, 구독형, 참고사항 불일치, 초기화, 복원, 새 견적, 견적일자, 담당자 유지, 고객사 비움, localStorage, resetQuote, normalizeRestoredMeta, buildResetMeta, RESET_PRESERVED_META_KEYS, RESET_CUSTOMER_META_KEYS, getLocalToday, 참조사항, 자리표시자, 고객사명 연동, placeholder, referenceNotes, renderReferenceNote, restoreCustomerPlaceholder, PDF 저장, PNG 저장, 화질, 쪽 나눔, 여러 쪽, 한 장에 맞춤, 결제 정보, 직인 표시, PDF 메뉴, 운영 배포 확인, verify:export, 출력 파이프라인.
 ---
 
 # 견적서 빌더 상태 흐름
@@ -8,7 +8,7 @@ description: 견적서 빌더의 견적 상태 흐름(새 견적·초기화·앱
 > 작업 시작 전 반드시 [`docs/app-feature-map.md`](../../docs/app-feature-map.md) 를 먼저 읽는다. 앱 전체 기능, 저장 경로, 출력물 영향 매트릭스(17절)가 거기 있다.
 
 정본 코드는 `src/hooks/useQuote.ts` 다. 테스트는 `src/hooks/useQuote.test.ts` 에 있다.
-배경 커밋은 `8ba89e4`(초기화 시 담당자 유지·견적일자 오늘), `9ec3624`(앱 로드 복원 시 고객사 비움), `46050ca`(참조사항 자리표시자 보존)다. 참조사항 자리표시자 규칙은 5절에 있다.
+배경 커밋은 `8ba89e4`(초기화 시 담당자 유지·견적일자 오늘), `9ec3624`(앱 로드 복원 시 고객사 비움), `46050ca`(참조사항 자리표시자 보존)다. 참조사항 자리표시자 규칙은 5절, 요금제 유형별 참고사항은 5-1절에 있다.
 게이트는 `C:/Users/FORCS/.agent-harness/gates/gates.json` 의 `R25-ui-state-flow-browser-verify` 이고, 완료 전에 리시트 `ui-state-flow-browser-scenario` 가 필요하다.
 
 ## 1. 경로별 상태 흐름
@@ -59,7 +59,8 @@ vitest 통과와 배포 번들 grep 은 완료 근거가 아니다. 아래를 �
 ## 4. 함정
 
 - **「~할 때」 해석**: "견적서 만들 때 고객사 비움" 같은 시점 표현은 그 상태에 이르는 **모든 경로**를 뜻한다. 초기화 버튼, 앱 로드 복원, 새로고침, 템플릿 새로 작성이 모두 포함된다. 2026-10-02 에는 이 요구를 초기화 버튼으로만 해석해 복원 경로를 빠뜨렸고, 사용자가 "고객정보가 그대로 남아있는데?"라고 지적했다.
-- **toISOString 하루 어긋남**: `new Date().toISOString().slice(0,10)` 은 UTC 기준이다. KST 자정부터 09시까지는 어제 날짜가 나온다. 견적일자는 반드시 `getLocalToday()` 를 쓴다. `PreviewPanel.tsx`·`QuotePDFDocument.tsx` 의 납기일 계산과 `App.tsx` 의 파일명도 `3915d43` 에서 로컬 날짜로 바꿨다.
+- **toISOString 하루 어긋남**: `new Date().toISOString().slice(0,10)` 은 UTC 기준이다. KST 자정부터 09시까지는 어제 날짜가 나온다. 견적일자는 반드시 `getLocalToday()` 를 쓴다. `PreviewPanel.tsx` 의 납기일 계산과 `App.tsx` 의 파일명도 `3915d43` 에서 로컬 날짜로 바꿨다(당시 함께 고친 `QuotePDFDocument.tsx` 는 호출처가 없어 2026-10-29 삭제).
+- **견적 기한 만료일**: 견적일 당일을 포함해 센다. 만료일은 `addValidityEndLocal` 로 계산한다(2026-10-01 + 1개월 = 2026-10-31, 01-31 + 1개월 = 02-28). `addMonthsLocal` 을 만료일에 쓰면 하루가 넘친다(2026-10-29 사용자 지적, `fccc055`).
 - **bypass-auth**: 쿼리 `?bypass-auth` 는 `import.meta.env.DEV` 에서만 동작한다. 배포본에서는 로그인이 필요하다.
 - **1024px 편집기 숨김**: `MainLayout.tsx` 는 `innerWidth < 1024` 이면 편집기 패널을 숨긴다. mobile 프리셋에서는 입력란이 보이지 않는다.
 - **온보딩 모달**: 첫 방문 시 투어가 화면을 가린다. 「건너뛰기」를 누르면 `localStorage` 에 완료 표시가 저장된다.
@@ -91,3 +92,53 @@ vitest 통과와 배포 번들 grep 은 완료 근거가 아니다. 아래를 �
   3. 편집 입력의 value 는 원문이다. 치환 결과는 힌트·미리보기에만 쓴다.
   4. 저장 데이터에 이미 굳은 값이 있을 수 있으면 구제 함수와 적용 경로 3곳을 함께 갱신한다. 구제는 확실히 기본 문구에서 온 값만 대상으로 한다.
   5. `referenceNotes.test.ts` 에 다중 치환·빈 값·구제·비구제(다른 회사명) 케이스를 추가하고, 3절의 참조사항 브라우저 시나리오를 수행한다.
+
+## 5-1. 참고사항과 요금제 유형 (2026-10-30)
+
+영업 요청: 충전형과 구독형은 참고사항 문구가 달라야 하는데 그대로 송부되는 일이 있어 제약 장치가 필요했다. 정본 코드는 `src/utils/planType.ts`, `src/utils/referenceNoteSets.ts`, `src/components/NotesMismatchModal.tsx`, `src/components/preview/overageNotice.ts` 이고, 테스트는 각 파일의 `*.test.ts` 에 있다.
+
+- **기본 문구 두 벌**: `src/constants.ts` 의 `PREPAID_REFERENCE_NOTES`(충전형 8문장), `SUBSCRIPTION_REFERENCE_NOTES`(구독형 9문장)가 단일 정본이다. `DEFAULT_REFERENCE_NOTES` 는 충전형의 별칭이다.
+- **요금제 유형 판별**: `detectPlanType(items)` 가 품목 `category` 만 본다. `'문서 충전'` 이면 충전형, `'구독형'` 이면 구독형, 둘 다 있으면 혼합, 어느 쪽도 없으면 없음이다. category 는 화면에서 바꿀 수 없어서 품목명을 고쳐도 판별이 깨지지 않는다. Business/Personal 등급만 품목명(`detectSubscriptionTiers`)으로 본다.
+- **불일치 경고**: 편집기에 현재 유형 배지가 보이고, 다른 유형 전용 문장(충전형: 계약기간·문서 사용기한·문서 소진 시 / 구독형: 청구일·이월되지 않·초과 이용 문서)이 있으면 경고한다. 혼합·없음은 추측하지 않고 경고하지 않는다. 유형별 「불러오기」 버튼과 유형별 「기본값으로 저장」이 있다.
+- **저장 키**: 사용자 기본값은 localStorage `eformsign_custom_reference_notes_prepaid` / `_subscription` 에 따로 둔다. 예전 키 `eformsign_custom_reference_notes` 는 충전형으로 읽고 지우지 않는다.
+- **저장 직전 확인창**: PDF·PNG 저장 때만 `NotesMismatchModal` 이 불일치를 보여 주고 「그대로 저장」/「수정하러 가기」를 묻는다. 병합 PDF 는 대상이 아니다.
+- **렌더 때 바꾸는 값**: `applyReferenceNoteOverage` 가 저장 문구는 두고 보이는 값만 바꾼다. Business 초과 단가는 견적일이 2027-01-01 이후면 600원이 800원이다. 구독형이 Personal 뿐이면 「Personal 요금제」·50건·1,000원으로, Business 와 Personal 이 함께 있으면 두 값을 나란히 보인다. 예전에 저장된 문구(「1건 당 600원」 등)도 같은 규칙으로 처리한다.
+- **하지 않는 것**: 예전에 저장한 견적·템플릿의 참고사항은 자동으로 고치지 않는다. 경고만 한다. Personal·혼합 견적에서 편집칸은 저장된 문구를 보이고 미리보기·PDF 는 바뀐 숫자를 보인다.
+- **세 축은 서로 다르다**: `brandingMode`(하단 종류 F1·F2), `sector`(가격 계산용), 요금제 유형(참고사항 문구용)을 하나로 합쳐 판정하지 않는다. 요금제 유형을 sector 나 brandingMode 로 추정하면 어긋난다.
+- **검증**: `node --env-file=<메인 체크아웃의 환경변수 파일> tools/verify-reference-notes.mjs <출력 폴더>`. `PW_CHROME` 에 chrome-headless-shell 경로를 주고, 이미 떠 있는 서버를 쓰려면 `QB_BASE_URL` 을 준다. 첫 화면 문구, 구독형 경고, 견적일별 600/800원, 저장 확인창, 혼합 안내, 새로고침 뒤 문구 불변, 유형별 기본값 저장·불러오기를 확인하고 하나라도 어긋나면 exit 1 이다. `verify:export` 에는 포함하지 않았다.
+
+## 6. PDF 저장 방식 (한 장 / 여러 쪽)
+
+- **상태**: `pdfLayout`('fit' 기본 | 'paged')은 `App.tsx` 상태이고 사용자 기기 localStorage(`eformsign_quote_pdf_layout`, `src/utils/pdfLayoutPref.ts`)에만 기억한다. 견적 데이터(meta·items)·임시저장·저장 견적에는 들어가지 않는다. 초기화 버튼은 이 설정을 건드리지 않는다.
+- **적용 경로**: 헤더 PDF 본 버튼 = 기억된 방식, ▾ 메뉴 항목 = 그 방식으로 저장 + 기억, 멀티 견적 병합 PDF = 기억된 방식(견적마다 쪽 번호 따로), 화면 미리보기 = 기억된 방식('paged'면 쪽 카드). PNG 는 항상 한 장 이미지다.
+- **구조**: 쪽 나눔 계산은 `src/components/preview/pagination.ts`(순수 `paginate` + DOM 측정 `measureFlowPaper`). `QuotePreviewD` 의 `pageMode="paged"` 가 측정용 숨김 용지로 행 높이를 읽고 쪽 용지(`.qd-page`)를 쪽마다 그린다. PDF 는 `.qd-page` 마다 `capturePageIntoPdf` 를 재사용한다.
+- **함정**: ① 쪽 용지에는 id 를 주지 않는다(`#preview-panel` 중복 방지). 캡처 대상은 `#pdf-pages-panel .qd-page`. ② 숨김 `#pdf-pages-panel` 은 'paged' 일 때만 그려지므로, 메뉴에서 방식을 바꾼 직후에는 렌더·측정이 끝나도록 프레임 2번을 기다린 뒤 저장한다(`handleExportPdfAs`). ③ 연속 머리 높이(`THIN_HEAD_H`, `TABLE_MARGIN_TOP`)는 CSS(`.qd-thin`, 표 윗 여백)와 같은 값이어야 한다. ④ 쪽 카드의 그림자·바깥 선은 `.qd-pages-screen`(화면 전용) 아래에만 둔다 — PDF 캡처 대상에 그림자 금지.
+- **검증**: `tools/verify-pagination.mjs`(메뉴·기억·한 장/여러 쪽·50건·공공·1줄 행·병합·PNG), PDF 는 `tools/inspect-pdf.py --png-all`, `tools/make-pdf-pages-sheet.py`, `tools/measure-pdf-alignment.py --page N`.
+
+## 7. 출력물(PDF·PNG) 작업
+
+PDF·PNG 저장, 화질 상수, 쪽 나눔, 결제 정보·직인·하단 표시, 출력 검증 도구, 운영 배포 확인, 회귀를 주장하기 전의 확인 절차는 [references/export-pipeline.md](references/export-pipeline.md) 에 있다. 출력물을 바꾸면 먼저 그 문서를 읽고, 끝나면 `npm run verify:export` 를 통과시킨다. 사실·측정값 근거는 볼트 `eformsign-quote-builder-pack`.
+
+## 8. 숫자 입력칸 (천 단위 쉼표)
+
+금액·수량 입력칸은 `src/components/common/ThousandsInput.tsx` 하나를 쓴다(순수 함수는 `src/utils/thousands.ts`). 입력 중에도 `2,000,000` 형식으로 보이고 저장값은 숫자다. 커서는 왼쪽 숫자 개수를 세어 두었다가 재포맷 뒤 같은 개수 뒤에 놓는다.
+
+- **글자 단가**: 단가(정가)만 `allowText` 를 쓴다. 숫자·쉼표·공백·원·₩ 밖의 글자가 하나라도 있으면 문자열로 저장한다("별도 협의"). 숫자·쉼표·공백뿐이면 숫자다. 판정은 `isTextPrice`/`isNumericText`.
+- **함정(2026-11-05)**: 예전 입력칸은 `toLocaleString()` 결과와 입력이 정확히 같을 때만 숫자로 저장하고, 아니면 문자열로 저장했다. 2,000 에서 0 을 더 치면 `"2,0000"` 이 문자열로 굳었다. `parseNum("2,0000")` 은 2 를 돌려줘 합계도 틀렸다. 지금은 `parseNum` 이 쉼표를 걷어내고, 복원·템플릿·이력·저장 견적 불러오기는 `normalizeItems`, 계산은 `normalizeUnitPrice` 로 깨진 값을 숫자로 정리한다.
+- **칸 너비(2026-11-05)**: 품목 행 2열은 `flex flex-wrap` 이고 단가·할인단가는 최소 156px(15자리 `999,999,999,999,999` 까지 안 잘림), 수량은 최소 96px, 할인율은 좁으면 다음 줄로 내려간다. 고정 6열 그리드는 1100폭에서 칸이 57px 이라 13자리가 잘렸다. 검증: `node --env-file=<.env> --env-file=<.env.local> tools/verify-input-width.mjs <캡처 폴더>`(scrollWidth<=clientWidth, 1440·1100).
+- **검증**: `node --env-file=<.env> --env-file=<.env.local> tools/verify-thousands-input.mjs <캡처 폴더>`(입력·커서·붙여넣기·복원·할인단가·수량·깨진 저장값·글자 단가). `verify:export` 에는 넣지 않았다.
+
+## 9. 변경 종류별 필수 검사 (2026-11-05)
+
+하루에 회귀 6건이 났다(단가 쉼표 깨짐·칸 잘림·죽은 코드·옛 CSS 404·인쇄 빈 쪽). 원인은 모두 "그 변경에 맞는 검사를 안 돌렸거나 검사가 없었다"였다. 변경 종류를 보고 아래 검사를 돌린다. 기본 3종(`npx tsc --noEmit`, `npx vitest run`, `npm run build`)은 항상 필수이고 CI(`.github/workflows/ci.yml`)도 같은 3종을 PR 마다 돈다.
+
+| 변경 종류 | 필수 검사 | 막는 것 |
+|---|---|---|
+| 숫자 입력칸 추가·수정 | `ThousandsInput` 사용(날 `<input inputMode="numeric">` 금지, 퍼센트처럼 쉼표가 필요 없으면 윗줄에 `// numeric-input-ok: <이유>`). 정적 검사 `src/__guards__/guards.test.ts` + `tools/verify-thousands-input.mjs` + `tools/verify-input-width.mjs` | `2,00000` 같은 쉼표 깨짐, 칸 너비 잘림 |
+| 숫자·날짜를 글자로 만드는 코드 | 인자 없는 `toLocaleString()`·`toLocaleDateString()` 금지. 숫자는 `nf`·`formatThousands`·`toKRW`, 날짜는 `'ko-KR'` 명시(같은 정적 검사) | 브라우저 언어에 따라 달라지는 표기 |
+| PDF·PNG·인쇄·CSS 로드·`html2canvas`·`@media print` | `npm run verify:export` 11종 전부(styles·print·sumarea·savedquotes 포함, 약 9분). PR 에서는 CI 의 `export` job 이 같은 11종을 돌린다(`export-pipeline.md` 5절 CI). 로컬에서 먼저 돌려 두면 CI 실패를 줄인다. 개발 서버는 CSS 를 `<style>` 로 넣으므로 빌드 번들이 필요한 인쇄는 `node tools/verify-print.mjs --targets dev,build` 도 | 옛 해시 CSS 404 로 서식 누락, 인쇄 빈 쪽 |
+| 저장된 견적서(멀티 견적) 저장·불러오기·병합, `eq_saved_quotes` 형식, PDF 글자 층(`textExtractor`) | `src/utils/savedQuotesStorage.test.ts`·`src/hooks/useSavedQuotes.test.ts`·`src/utils/textExtractor.test.ts` + `node tools/verify-saved-quotes.mjs`(`verify:export` 의 `savedquotes`). 저장소 읽기는 반드시 `loadFromStorage`(검증 통과분만), 쓰기는 `commitSavedQuotes`(쓰기 직전 재읽기·실패 시 상태 불변) 로만 | 깨진 저장소로 흰 화면, 저장 실패를 성공으로 안내, 탭 간 덮어쓰기, 한도(현재 50개) 초과 시 말없이 삭제, PDF 글자 검색 공백 누락(함정 15) |
+| 컴포넌트·기능·파일 추가·삭제 | `node tools/check-unused-modules.mjs`(테스트도 같은 검사를 한다). 그리고 **그 기능을 부르는 버튼·메뉴가 화면에 실제로 있는가**를 앱에서 눌러 확인. 파일이 import 되어도 그 import 가 죽은 코드 안이면 검사를 통과한다 | 화면에서 도달 불가한 죽은 코드를 기능으로 오인(CSV 내보내기·SummaryBar 사건) |
+| 병합 후 | `node tools/check-prod-deploy.mjs --sha <병합 커밋> --expect "<문구>"`. 기대 문자열은 **이번 변경에만 있는 JS 문자열**(UI 문구)을 쓴다. CSS 만 바뀐 변경은 JS 번들에 새 문자열이 없으므로 `--expect` 가 의미 없다: 이 경우 새 CSS 클래스명이 들어 있는 CSS 번들을 직접 확인하거나 배포 상태(Vercel success)만 확인한다 | "배포됐을 것"이라는 추측 |
+
+도구 전체 목록과 실행법은 [references/export-pipeline.md](references/export-pipeline.md) 5절이다.

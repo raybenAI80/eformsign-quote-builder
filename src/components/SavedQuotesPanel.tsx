@@ -1,15 +1,20 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { SavedQuote } from '../types';
+import type { PdfLayout } from '../utils/pdfLayoutPref';
+import { SAVED_QUOTES_LIMIT, SAVE_FULL_MESSAGE, formatSavedAt } from '../utils/savedQuotesStorage';
+import { filterSavedQuotes, truncateQueryForDisplay } from '../utils/savedQuotesSearch';
 
 interface Props {
   savedQuotes: SavedQuote[];
-  /** Returns false when the save failed (browser storage full); the typed name is kept. */
+  /** 저장에 성공하면 true. 실패하면(가득 참·저장 공간 부족) false 이고 입력한 이름을 지우지 않는다 */
   onSaveCurrent: (name: string) => boolean;
   onLoad: (quote: SavedQuote) => void;
   onDelete: (id: string) => void;
   onMergeExport: (selected: SavedQuote[]) => Promise<boolean>;
   onClose: () => void;
   isMerging: boolean;
+  /** PDF 저장 방식. 병합 PDF 도 이 방식을 따른다(안내 문구만 달라진다) */
+  pdfLayout?: PdfLayout;
 }
 
 const nf = new Intl.NumberFormat('ko-KR');
@@ -22,11 +27,15 @@ export default function SavedQuotesPanel({
   onMergeExport,
   onClose,
   isMerging,
+  pdfLayout = 'fit',
 }: Props) {
   const [saveName, setSaveName] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmLoadId, setConfirmLoadId] = useState<string | null>(null);
+  // 검색어는 이 패널 안에서만 산다: 패널을 닫으면 컴포넌트가 사라지므로 다시 열면 비어 있다
+  const [query, setQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const toggleSelect = (id: string) => {
     setSelectedIds(prev =>
@@ -38,7 +47,21 @@ export default function SavedQuotesPanel({
     .map(id => savedQuotes.find(q => q.id === id))
     .filter((q): q is SavedQuote => q !== undefined);
 
+  const isFull = savedQuotes.length >= SAVED_QUOTES_LIMIT;
+
+  const isFiltering = query.trim() !== '';
+  const visibleQuotes = isFiltering ? filterSavedQuotes(savedQuotes, query) : savedQuotes;
+  const visibleIds = new Set(visibleQuotes.map(q => q.id));
+  // 선택은 검색을 바꿔도 남는다. 검색에 가려진 선택도 병합에 들어가므로 그 수를 알려 준다
+  const hiddenSelectedCount = isFiltering ? selectedQuotes.filter(q => !visibleIds.has(q.id)).length : 0;
+
+  const clearSearch = () => {
+    setQuery('');
+    searchInputRef.current?.focus();
+  };
+
   const handleSave = () => {
+    // 목록이 가득 차도 막지 않고 App 에 맡긴다: 저장 버튼은 비활성이지만 Enter 키로 들어오면 App 이 거절 안내 토스트를 띄운다
     if (!saveName.trim()) return;
     if (onSaveCurrent(saveName.trim())) setSaveName('');
   };
@@ -47,18 +70,6 @@ export default function SavedQuotesPanel({
     if (selectedQuotes.length === 0) return;
     // App.tsx handles panel close on success via handleMergeExport
     await onMergeExport(selectedQuotes);
-  };
-
-  const formatDate = (iso: string) => {
-    try {
-      return new Date(iso).toLocaleDateString('ko-KR', {
-        year: '2-digit',
-        month: '2-digit',
-        day: '2-digit',
-      });
-    } catch {
-      return iso.slice(0, 10);
-    }
   };
 
   return (
@@ -92,13 +103,71 @@ export default function SavedQuotesPanel({
             />
             <button
               onClick={handleSave}
-              disabled={!saveName.trim()}
+              disabled={!saveName.trim() || isFull}
+              title={isFull ? SAVE_FULL_MESSAGE : undefined}
               className="px-3 py-1.5 text-sm bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               저장
             </button>
           </div>
+          <p className="mt-1.5 text-[11px] text-gray-400">
+            저장됨 {savedQuotes.length}/{SAVED_QUOTES_LIMIT}개
+          </p>
+          {isFull && (
+            <p role="alert" data-testid="saved-full-notice" className="mt-1 text-xs text-amber-700 [word-break:keep-all] [overflow-wrap:break-word]">
+              {SAVE_FULL_MESSAGE}
+            </p>
+          )}
         </div>
+
+        {/* Search */}
+        {savedQuotes.length > 0 && (
+          <div className="px-5 pt-3 pb-1">
+            <div className="relative">
+              <svg className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
+              </svg>
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Escape' && query !== '') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setQuery('');
+                  }
+                }}
+                placeholder="이름·고객사·견적번호로 검색"
+                aria-label="저장된 견적서 검색"
+                autoComplete="off"
+                spellCheck={false}
+                data-testid="saved-search-input"
+                className="w-full text-sm border border-gray-300 rounded-md pl-8 pr-8 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              />
+              {query !== '' && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  aria-label="검색어 지우기"
+                  title="검색어 지우기"
+                  data-testid="saved-search-clear"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 rounded transition-colors"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              )}
+            </div>
+            {isFiltering && (
+              <p role="status" data-testid="saved-search-count" className="mt-1.5 text-[11px] text-gray-500">
+                검색 결과 {visibleQuotes.length}건 / 전체 {savedQuotes.length}건
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Quote list */}
         <div className="flex-1 overflow-y-auto px-5 py-3">
@@ -106,9 +175,16 @@ export default function SavedQuotesPanel({
             <div className="text-center text-sm text-gray-400 py-10">
               저장된 견적서가 없습니다.
             </div>
+          ) : visibleQuotes.length === 0 ? (
+            <div
+              data-testid="saved-search-empty"
+              className="text-center text-sm text-gray-400 py-10 px-2 [word-break:keep-all] [overflow-wrap:break-word]"
+            >
+              ‘{truncateQueryForDisplay(query)}’에 맞는 견적서가 없습니다.
+            </div>
           ) : (
             <ul className="space-y-2">
-              {savedQuotes.map(q => {
+              {visibleQuotes.map(q => {
                 const isSelected = selectedIds.includes(q.id);
                 const orderIdx = selectedIds.indexOf(q.id);
                 return (
@@ -133,15 +209,23 @@ export default function SavedQuotesPanel({
                     </button>
 
                     {/* Info */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-sm font-semibold text-gray-800 truncate">{q.name}</span>
+                    <div className="flex-1 min-w-0 [word-break:keep-all] [overflow-wrap:break-word]">
+                      <div className="flex items-baseline gap-2 min-w-0">
+                        <span
+                          title={q.name}
+                          className="min-w-0 flex-1 text-sm font-semibold text-gray-800 truncate"
+                          data-testid="saved-name"
+                        >
+                          {q.name}
+                        </span>
                         {q.meta.customerName && (
-                          <span className="text-xs text-gray-400 truncate">{q.meta.customerName}</span>
+                          <span title={q.meta.customerName} className="max-w-[40%] flex-shrink-0 text-xs text-gray-400 truncate">
+                            {q.meta.customerName}
+                          </span>
                         )}
                       </div>
                       <div className="flex items-center gap-3 mt-0.5">
-                        <span className="text-xs text-gray-400">{formatDate(q.savedAt)}</span>
+                        <span className="text-xs text-gray-400">{formatSavedAt(q.savedAt)}</span>
                         {q.summary && (
                           <span className="text-xs text-indigo-700 font-medium">
                             합계 {nf.format(q.summary.grand)}원
@@ -224,7 +308,7 @@ export default function SavedQuotesPanel({
                 <span className="text-xs font-semibold text-indigo-700">페이지 순서</span>
                 {selectedQuotes.map((q, i) => (
                   <React.Fragment key={q.id}>
-                    <span className="text-xs text-indigo-800 font-medium bg-white border border-indigo-200 rounded px-1.5 py-0.5">
+                    <span title={q.name} className="text-xs text-indigo-800 font-medium bg-white border border-indigo-200 rounded px-1.5 py-0.5 inline-block align-bottom max-w-[12rem] truncate">
                       {i + 1}. {q.name}
                     </span>
                     {i < selectedQuotes.length - 1 && (
@@ -233,10 +317,22 @@ export default function SavedQuotesPanel({
                   </React.Fragment>
                 ))}
               </div>
-              <p className="text-[11px] text-indigo-500">
-                선택한 견적서가 순서대로 각 1페이지씩 합쳐져 하나의 PDF 파일로 저장됩니다.
+              <p className="text-[11px] text-indigo-500 [word-break:keep-all] [overflow-wrap:break-word]">
+                {pdfLayout === 'paged'
+                  ? '선택한 견적서가 순서대로 합쳐져 하나의 PDF 파일로 저장됩니다. 견적이 길면 여러 쪽으로 나뉘고, 쪽 번호는 견적마다 따로 붙습니다.'
+                  : '선택한 견적서가 순서대로 각 1페이지씩 합쳐져 하나의 PDF 파일로 저장됩니다.'}
               </p>
             </div>
+          )}
+
+          {hiddenSelectedCount > 0 && (
+            <p
+              role="status"
+              data-testid="hidden-selected-notice"
+              className="mb-2 text-xs text-amber-700 [word-break:keep-all] [overflow-wrap:break-word]"
+            >
+              검색에 가려진 선택 {hiddenSelectedCount}건도 함께 병합됩니다.
+            </p>
           )}
 
           <div className="flex items-center justify-between gap-3">

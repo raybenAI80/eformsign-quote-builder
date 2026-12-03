@@ -9,6 +9,7 @@ import {
   QuoteSnapshot,
 } from '../types';
 import { parseNum, clamp, safeParse } from '../utils/helpers';
+import { normalizeUnitPrice } from '../utils/thousands';
 import { DATA_KEY, SUPPLIER_PROFILE, CategoryLabel, DEFAULT_CATEGORY_LABELS, DEFAULT_REFERENCE_NOTES } from '../constants';
 
 interface StoredQuoteData {
@@ -99,6 +100,17 @@ export const addMonthsLocal = (dateStr: string | undefined, months: number): str
   return getLocalToday(d);
 };
 
+// Last valid day of an N-month period that includes dateStr itself (Korean Civil Code art. 160):
+// same day-of-month N months later minus 1 day; if that day does not exist, the month's last day
+export const addValidityEndLocal = (dateStr: string | undefined, months: number): string => {
+  const d = parseLocalDate(dateStr);
+  const day = d.getDate();
+  d.setMonth(d.getMonth() + months);
+  if (d.getDate() !== day) d.setDate(0);
+  else d.setDate(d.getDate() - 1);
+  return getLocalToday(d);
+};
+
 export const createDefaultMeta = (): QuoteMeta => {
   const today = getLocalToday();
   return {
@@ -124,18 +136,9 @@ export const createDefaultMeta = (): QuoteMeta => {
     vatRate: 10,
     title: '이폼사인 견적서',
     subtitle: '',
-    brandingMode: 'ai',
-    sealMode: 'omitted',
-    referenceNotes: [
-      '본 견적은 『{customerName}의 전자계약 플랫폼 eformsign 도입』에 한하여 적용되는 견적입니다.',
-      '계약기간: 계약 시작일로 부터 1년입니다.',
-      '문서 사용기한: 계약 시작일로부터 최대 2년까지 사용할 수 있습니다.',
-      '문서 소진 시, 본 견적에 포함된 사항 외에 별도로 사용된 유료 옵션은 실제 사용량에 따라 일괄 청구됩니다.',
-      '클라우드 서비스 업데이트에 따라 추가된 신규 기능은 전면 무상 제공 (일부 기능은 유상, 반영 전 공지)',
-      'Trial 기간 동안 API 연동에 대한 기술지원 요청 발생 시, 유선 및 원격 지원',
-      '본 계약은 상호 신뢰를 바탕으로 계약을 체결하며, 이에 대한 분쟁이 있을 경우 상관례에 따라 상호 협의에 의하여 분쟁을 해결합니다.',
-      '기타 사항은 www.eformsign.com 이용약관에 따릅니다.',
-    ],
+    brandingMode: 'default',
+    sealMode: 'hidden',
+    referenceNotes: [...DEFAULT_REFERENCE_NOTES],
     bizNoLink: SUPPLIER_PROFILE.bizNoLink,
     bankAccountLink: SUPPLIER_PROFILE.bankAccountLink,
     showDiscount: true,
@@ -170,8 +173,8 @@ export const createEmptyMeta = (): QuoteMeta => {
     vatRate: 10,
     title: '',
     subtitle: '',
-    brandingMode: 'ai',
-    sealMode: 'omitted',
+    brandingMode: 'default',
+    sealMode: 'hidden',
     referenceNotes: [...DEFAULT_REFERENCE_NOTES],
     bizNoLink: SUPPLIER_PROFILE.bizNoLink,
     bankAccountLink: SUPPLIER_PROFILE.bankAccountLink,
@@ -224,20 +227,15 @@ export const normalizeRestoredMeta = (meta: QuoteMeta & { aiBranding?: boolean }
 };
 
 const cloneMeta = (meta: QuoteMeta): QuoteMeta => ({ ...meta });
-const cloneItems = (items: QuoteItem[]): QuoteItem[] => items.map(item => ({ ...item }));
+/** 이전 버전이 저장한 깨진 단가 문자열("2,00000")을 숫자로 정리한다. 글자 단가("별도 협의")는 그대로 둔다. */
+export const normalizeItems = (items: QuoteItem[]): QuoteItem[] =>
+  items.map(item => ({ ...item, unitPrice: normalizeUnitPrice(item.unitPrice) }));
+
+const cloneItems = (items: QuoteItem[]): QuoteItem[] => normalizeItems(items);
 
 const ensureMetaDefaults = (meta: QuoteMeta & { aiBranding?: boolean }): QuoteMeta => {
   const legacyAi = typeof meta.aiBranding === 'boolean' ? meta.aiBranding : undefined;
-  const defaultNotes = [
-    '본 견적은 『{customerName}의 전자계약 플랫폼 eformsign 도입』에 한하여 적용되는 견적입니다.',
-    '계약기간: 계약 시작일로 부터 1년입니다.',
-    '문서 사용기한: 계약 시작일로부터 최대 2년까지 사용할 수 있습니다.',
-    '문서 소진 시, 본 견적에 포함된 사항 외에 별도로 사용된 유료 옵션은 실제 사용량에 따라 일괄 청구됩니다.',
-    '클라우드 서비스 업데이트에 따라 추가된 신규 기능은 전면 무상 제공 (일부 기능은 유상, 반영 전 공지)',
-    'Trial 기간 동안 API 연동에 대한 기술지원 요청 발생 시, 유선 및 원격 지원',
-    '본 계약은 상호 신뢰를 바탕으로 계약을 체결하며, 이에 대한 분쟁이 있을 경우 상관례에 따라 상호 협의에 의하여 분쟁을 해결합니다.',
-    '기타 사항은 www.eformsign.com 이용약관에 따릅니다.',
-  ];
+  const defaultNotes = [...DEFAULT_REFERENCE_NOTES];
   return {
     ...meta,
     supplier: SUPPLIER_PROFILE.companyName,
@@ -294,7 +292,7 @@ export const calculateQuote = (
     return {
       ...item,
       qty,
-      unitPrice: item.unitPrice, // preserve original (number or string)
+      unitPrice: normalizeUnitPrice(item.unitPrice), // number 유지, 글자 단가(string)는 그대로, 깨진 쉼표 문자열은 숫자로
       discountPct,
       msrp,
       offer,
@@ -322,10 +320,17 @@ export const calculateQuote = (
     ? msrpSum + vat - subsidyAmount
     : offerSum + vat;
 
-  // totalDiscountPct: 지원사업용일 때는 지원율, 그 외는 기존 계산
+  // totalDiscountPct: 지원사업용일 때는 지원율, 그 외는 크레딧 행을 뺀 정가·제안가로 계산한다.
+  // 크레딧(section 'Credit')은 할인 없이 붙는 선불 충전액이라, 분모에 넣으면 정가합계만 커져
+  // 요약 할인율이 품목 줄 할인율보다 낮게 보인다(예: 정가 320만원·제안가 200만원(38%) + 크레딧 10만원 → 36%).
+  // 0% 할인 일반 상품 행은 실제로 할인하지 않은 금액이므로 분모에 남긴다.
+  // 금액(msrpSum·offerSum·discountAmount 등)은 크레딧을 포함한 그대로이고, 바뀌는 것은 이 비율 하나다.
+  const nonCreditRows = rows.filter(row => row.section !== 'Credit');
+  const nonCreditMsrpSum = nonCreditRows.reduce((sum, row) => sum + row.msrp, 0);
+  const nonCreditOfferSum = nonCreditRows.reduce((sum, row) => sum + row.offer, 0);
   const totalDiscountPct = isSubsidy
     ? subsidyRate
-    : (msrpSum > 0 ? (1 - offerSum / msrpSum) * 100 : 0);
+    : (nonCreditMsrpSum > 0 ? (1 - nonCreditOfferSum / nonCreditMsrpSum) * 100 : 0);
 
   // Calculate docsPaidQty and perDocPaid for compatibility
   let docsPaidQty = 0;
@@ -391,7 +396,7 @@ export const useQuote = () => {
     const parsed = safeParse<StoredQuoteData | null>(raw, null);
     if (parsed?.meta && parsed?.items) {
       setMeta(normalizeRestoredMeta(parsed.meta));
-      setItems(parsed.items);
+      setItems(normalizeItems(parsed.items));
       if (parsed.presets) setPresets(parsed.presets);
       if (parsed.history) setHistory(parsed.history);
       if (parsed.categoryLabels) setCategoryLabels(parsed.categoryLabels);
