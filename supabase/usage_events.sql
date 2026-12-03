@@ -39,18 +39,16 @@ create policy usage_events_insert_anon
   to anon
   with check (tool = 'gmail-designer');
 
--- Only logged-in @forcs.com users may read.
+-- No one reads through the API: only the project owner reads, in the Supabase dashboard
+-- (the dashboard's postgres role bypasses RLS). Drop the earlier read policy if it exists.
 drop policy if exists usage_events_select_authenticated on public.usage_events;
-create policy usage_events_select_authenticated
-  on public.usage_events
-  for select
-  to authenticated
-  using ((auth.jwt() ->> 'email') ~* '@forcs\.com$');
 
--- No update/delete policies: rows cannot be changed or removed through the API.
+-- No select/update/delete policies: rows cannot be read, changed or removed through the API.
 
+-- Start from no privileges (Supabase grants everything on new tables in public by default),
+-- then allow only insert. Inserts use return=minimal, so no select is needed.
+revoke all on public.usage_events from anon, authenticated;
 grant insert on public.usage_events to anon, authenticated;
-grant select on public.usage_events to authenticated;
 -- Identity columns ("generated always") use an owned sequence; grant usage so inserts work.
 do $$
 declare
@@ -75,4 +73,5 @@ select
 from public.usage_events
 group by 1, 2, 3;
 
-grant select on public.usage_daily to authenticated;
+-- Read the daily counts in the dashboard SQL editor: select * from public.usage_daily order by day desc;
+revoke all on public.usage_daily from anon, authenticated;
