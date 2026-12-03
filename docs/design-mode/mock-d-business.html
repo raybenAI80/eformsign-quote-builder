@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=1123">
+<title>시안 D 차분한 비즈니스형</title>
+<!-- 시안 D 차분한 비즈니스형: 네이비 단색(#0B3C66, 사이드바 없음, 면 채움은 합계 한 곳).
+  네이비는 메인 블루 #0E73C3 의 어두운 톤 파생이며 가이드 팔레트 밖 1색이다. 채택 시 마케팅 협의 대상.
+  나머지는 가이드 회색(#555555 #CCCCCC #F4F4F4)만 사용. 그라데이션·이모지·둥근 모서리 없음.
+  마케팅: promo-full.png 제외, 인증 마크와 FORCS 강점 배너는 하단 한 줄로 축소.
+로고(변형 없음, 비율 유지 크기 조정만):
+  eformsign = assets/eformsign-logo-*.png  (이폼사인 디자인 가이드 팩 assets/brand/ 공식 파일 복사)
+  FORCS     = assets/forcs-ci-en-original.png (가이드 팩 assets/brand/) · assets/forcs-korean-logo.png (앱 public/)
+  앱 public/eformsign-logo.png(assets/에 사본 있음, 시안 미사용)는 청록 #10B1A4 로 가이드 공식 로고와 색이 다르다.
+  상태 토글(검증용): ?seal=stamped|omitted|hidden  ?rounding=1  ?branding=public  ?discount=0  ?sector=subsidy  ?ent=0  ?items=0(빈 목록)  ?rich=1(서식 있는 2줄 비고) -->
+<style>
+@font-face{font-family:"Paperlogy";src:url("fonts/guide/Paperlogy-6SemiBold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:block}
+@font-face{font-family:"Paperlogy";src:url("fonts/guide/Paperlogy-8ExtraBold.woff2") format("woff2");font-weight:800;font-style:normal;font-display:block}
+@font-face{font-family:"Pretendard";src:url("fonts/guide/Pretendard-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Pretendard";src:url("fonts/guide/Pretendard-SemiBold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#cccccc}
+body{font-family:"Pretendard", "Malgun Gothic", sans-serif;font-weight:400;color:#000;font-size:14px;font-synthesis:none;
+  word-break:keep-all;overflow-wrap:break-word;line-break:strict;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+b,strong,h1,h2,h3{font-weight:inherit}
+th{font-weight:600}
+.nb{white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+img{display:block}
+a{color:inherit}
+.paper{width:1123px;height:1588px;margin:0 auto;background:#fff;position:relative;overflow:hidden}
+.seal{display:inline-flex;flex:none;width:48px;height:48px;border:2px solid #C62828;border-radius:50%;color:#C62828;font-size:9px;font-weight:400;align-items:center;justify-content:center;text-align:center;line-height:1.2;transform:rotate(-5deg)}
+.empty-row td{text-align:center;padding:28px 0;color:#555555;font-size:14px;height:auto!important;font-weight:400}
+.seal-omitted{font-size:12px;font-weight:400;color:#555555;white-space:nowrap}
+
+:root{--n:#0B3C66;--ink:#1a1a1a;--g:#555555;--l:#CCCCCC;--bg:#F4F4F4}
+.paper{padding:44px 52px 0;display:flex;flex-direction:column}
+.logos{display:flex;justify-content:space-between;align-items:center}
+.logos .e{width:150px}.logos .f{width:110px}
+.titlebar{display:flex;justify-content:space-between;align-items:flex-end;margin-top:22px;padding-bottom:14px;border-bottom:2px solid var(--n)}
+h1{display:inline-flex;align-items:center;gap:10px;font-family:"Paperlogy", "Pretendard", "Malgun Gothic", sans-serif;font-size:32px;font-weight:800;color:var(--n);white-space:nowrap}
+h1 img{height:34px;width:auto}
+.mt{display:grid;grid-template-columns:auto auto auto;gap:4px 28px;text-align:right}
+.mt .k{font-size:12px;color:var(--g);font-weight:600}
+.mt .v{font-size:15px;font-weight:400;color:var(--ink);white-space:nowrap}
+.mt .v small{font-size:12px;font-weight:400;color:var(--g)}
+.three{display:grid;grid-template-columns:1.1fr 1fr 1fr;align-items:start;gap:0;margin-top:22px;border-bottom:1px solid var(--l)}
+.three>div{padding:2px 22px 18px 0}
+.three>div+div{padding-left:22px;border-left:1px solid var(--l)}
+.three h3{font-family:"Paperlogy", "Pretendard", "Malgun Gothic", sans-serif;font-size:12px;font-weight:600;color:var(--n);margin-bottom:8px}
+.three p{font-size:13px;line-height:1.65;color:var(--ink)}
+.three p.nm{font-size:17px;font-weight:400;margin-bottom:2px}
+.three p small{color:var(--g);font-size:12px;font-weight:400}
+.ceo{display:flex;align-items:center;gap:10px;margin-top:6px}
+.ceo>span:first-child{font-weight:400}
+table{border-collapse:collapse;table-layout:fixed;width:100%}
+.items{margin-top:24px}
+.items th{text-align:right;font-size:12px;font-weight:600;color:var(--n);padding:7px 8px;border-bottom:2px solid var(--n)}
+.items th:first-child{text-align:left;padding-left:0}
+.items td{padding:10px 8px;border-bottom:1px solid var(--l);vertical-align:top;font-size:14px;font-weight:400}
+.items td:first-child{padding-left:0}
+.items td.nm b{display:block;font-size:14px;font-weight:600;color:var(--ink)}
+.items td.nm span{display:block;font-size:12.5px;font-weight:400;color:var(--g);margin-top:3px}
+.items td em{display:block;font-style:normal;font-size:11px;color:var(--n)}
+.items td.amt small{display:block;font-size:11px;color:var(--g);font-weight:400}
+.items td.amt b{font-size:14px;font-weight:400;color:var(--ink)}
+.items tr.cat td{padding:14px 0 6px;font-family:"Paperlogy", "Pretendard", "Malgun Gothic", sans-serif;font-size:13px;font-weight:600;color:var(--n);border-bottom:1px solid var(--n)}
+.r{text-align:right}
+.sumrow{display:flex;gap:40px;margin-top:22px;align-items:flex-start}
+.pay{flex:1;border:1px solid var(--l);padding:14px 18px}
+.pay h3{font-family:"Paperlogy", "Pretendard", "Malgun Gothic", sans-serif;font-size:12px;font-weight:600;color:var(--n);margin-bottom:8px}
+.pay p{font-size:13px;line-height:1.7}
+.pay p b{font-weight:400}
+.pdf-target-link{font-weight:400;text-decoration:underline;color:var(--n)}
+.sm{width:470px;margin-left:auto}
+.sm .row{display:flex;justify-content:space-between;padding:8px 0;font-size:14px;border-bottom:1px solid var(--l)}
+.sm .row span:first-child{color:var(--g);font-weight:400}
+.sm .row b{font-weight:400}
+.sm .dc span:first-child,.sm .dc b{color:var(--n)}
+.sm .gt{font-family:"Paperlogy", "Pretendard", "Malgun Gothic", sans-serif;display:flex;justify-content:space-between;align-items:center;background:var(--n);color:#fff;padding:14px 16px;margin-top:10px}
+.sm .gt span:first-child{font-size:16px;font-weight:800}.sm .gt span:last-child{font-size:22px;font-weight:800;white-space:nowrap}
+.sm .tp{display:flex;justify-content:space-between;padding:10px 0 0;font-size:13px;color:var(--g);font-weight:400}
+.sm .tp b{color:var(--ink);font-weight:400}
+.notes{margin-top:22px;border-top:2px solid var(--n);padding-top:10px}
+.notes h3{font-family:"Paperlogy", "Pretendard", "Malgun Gothic", sans-serif;font-size:12px;font-weight:600;color:var(--n);margin-bottom:6px}
+.notes p{display:flex;gap:10px;font-size:13px;line-height:1.7;margin-bottom:2px}
+.notes p i{font-style:normal;font-weight:400;color:var(--g);flex:none;width:18px}
+.foot{margin-top:auto;padding:14px 0 26px;display:flex;align-items:center;gap:26px;border-top:1px solid var(--l)}
+.foot .bd{width:270px;height:auto;flex:none}
+.foot .st{width:560px;height:auto;margin-left:auto}
+</style></head><body>
+
+<div class="paper" id="preview-panel">
+ <div class="logos"><img class="e" src="assets/eformsign-logo-blue.png" alt="eformsign 로고"><img class="f" src="assets/forcs-ci-en-original.png" alt="FORCS 로고"></div>
+ <div class="titlebar"><h1><span data-pub hidden>공공용 </span>이폼사인 <img class="ai-i" src="assets/ai-icon.png" alt="AI"> 견적서</h1>
+  <div class="mt"><span class="k">견적번호</span><span class="k">견적일</span><span class="k">견적 기한 <span style="font-weight:400">(견적일로부터 1개월)</span></span>
+   <span class="v num">FORCS-EFS-CB-202610231</span><span class="v num"><span class="nb">2026-10-23</span> <small>(금)</small></span><span class="v num"><span class="nb">2026-11-23</span> <small>(월)</small></span></div></div>
+ <div class="three">
+  <div><h3>공급사</h3><p class="nm">㈜포시에스</p><p>서울특별시 강남구 논현로 646 (포시에스빌딩)</p><p>사업자등록번호 <span class="nb num">108-81-85184</span></p><p>eformsign@forcs.com · <span class="nb num">02-6188-8400</span></p>
+   <div class="ceo"><span class="nb">대표이사 박미경</span><span class="seal" data-seal-show="stamped" hidden>주식회사<br>포시에스<br>인</span><span class="seal-omitted" data-seal-show="omitted">(직인 생략)</span><span data-seal-show="hidden" hidden></span></div></div>
+  <div><h3>고객사</h3><p class="nm">(주)한빛물산</p><p>김민수 팀장</p><p>minsu.kim@hanbit.example</p><p class="num">010-2345-6789</p></div>
+  <div><h3>영업 담당자</h3><p class="nm">조병철 <small>프로</small></p><p>bcjo@forcs.com</p><p class="num">휴대전화 010-1234-5678</p><p class="num">직통 02-6188-8201</p></div>
+ </div>
+ <table class="items"><colgroup><col><col style="width:90px"><col style="width:130px"><col class="xd" style="width:90px"><col style="width:170px"></colgroup>
+  <thead><tr><th>항목</th><th>수량(건)</th><th>단가(원)</th><th class="xd">할인율</th><th>금액(원)</th></tr></thead>
+  <tbody data-items>
+   <tr class="cat"><td colspan="5" data-cs="5">문서</td></tr>
+   <tr><td class="nm"><b>eformsign Enterprise</b><span>기업용 무제한 서명, 카카오톡/문자(OTP) 인증, Open API 포함</span></td>
+    <td class="r num">2,000</td>
+    <td class="r num">800</td>
+    <td class="r num xd">-</td>
+    <td class="r num amt"><b>1,600,000</b></td></tr>
+   <tr><td class="nm"><b>추가 문서</b><span>추가 제공 문서</span></td>
+    <td class="r num">100</td>
+    <td class="r num">800<em class="xd">→ 0</em></td>
+    <td class="r num xd">100%</td>
+    <td class="r num amt"><small class="xd">(정가 80,000)</small><b data-vs="80,000">0</b></td></tr>
+   <tr class="cat"><td colspan="5" data-cs="5">프리미엄 서비스</td></tr>
+   <tr><td class="nm"><b>기본 문서 세팅(브랜딩 포함)</b><span>초기 도입 컨설팅 제공</span></td>
+    <td class="r num">3</td>
+    <td class="r num">100,000<em class="xd">→ 0</em></td>
+    <td class="r num xd">100%</td>
+    <td class="r num amt"><small class="xd">(정가 300,000)</small><b data-vs="300,000">0</b></td></tr>
+   <tr><td class="nm"><b>사용자 교육(1시간)</b><span>영업 담당자 집중 교육</span></td>
+    <td class="r num">1</td>
+    <td class="r num">200,000<em class="xd">→ 0</em></td>
+    <td class="r num xd">100%</td>
+    <td class="r num amt"><small class="xd">(정가 200,000)</small><b data-vs="200,000">0</b></td></tr>
+   <tr class="cat"><td colspan="5" data-cs="5">추가 옵션</td></tr>
+   <tr><td class="nm"><b>카카오톡 브랜딩 (고객사 지정 카카오톡 채널로 발송)</b><span>미 신청 시, eformsign 카카오톡 채널에서 발송</span></td>
+    <td class="r num">1</td>
+    <td class="r num">500,000</td>
+    <td class="r num xd">-</td>
+    <td class="r num amt"><b>500,000</b></td></tr><tr class="empty-row" hidden><td colspan="5" data-cs="5">항목이 없습니다.</td></tr></tbody></table>
+ <div class="sumrow">
+  <div class="pay pay-blk"><h3>결제 정보</h3>
+   <p><b>신한은행</b> <span class="num">100-024-398749</span></p><p>예금주 주식회사 포시에스</p><p>대금지불조건: 세금계산서 발행 후 30일이내 현금 또는 카드결제</p>
+   <p><a class="pdf-target-link " href="https://drive.google.com/file/d/17KxcwiN-Fw5xjKmc6XP7TiSz5yQHUnWf/view?usp=sharing">사업자등록증</a> &nbsp; <a class="pdf-target-link " href="https://drive.google.com/file/d/1vZFvtIdzMLy9HbLQ10VLwEWkkH0EcpBn/view?usp=sharing">통장사본</a></p></div>
+  <div class="sm">
+   <div class="row" data-row="msrp"><span>정가 합계</span><b class="num">2,680,000원</b></div>
+   <div class="row dc" data-row="disc"><span>할인 금액 (22%)</span><b class="num">-580,000원</b></div>
+   <div class="row" data-row="supply"><span>공급가액</span><b class="num">2,100,000원</b></div>
+   <div class="row" data-row="vat"><span>부가세 (10%)</span><b class="num" data-vs="268,000원">210,000원</b></div>
+   <div class="row" data-row="sub" hidden><span>지원 금액 (70%)</span><b class="num">-1,876,000원</b></div>
+   <div class="row" data-row="round" hidden><span>단수 절사 (십만원 단위)</span><b class="num" data-vsr="-72,000원">-10,000원</b></div>
+   <div class="gt"><span>합계</span><span class="num" data-vr="2,300,000원" data-vs="1,072,000원" data-vsr="1,000,000원">2,310,000원</span></div>
+   <div class="tp"><span>총 결제 금액</span><b class="num" data-vr="2,300,000원" data-vs="1,072,000원" data-vsr="1,000,000원">2,310,000원</b></div>
+  </div>
+ </div>
+ <div class="notes"><h3>참고사항</h3>
+  <p><i class="num">1.</i><span>본 견적은 『(주)한빛물산의 전자계약 플랫폼 eformsign 도입』에 한하여 적용되는 견적입니다.</span></p><p><i class="num">2.</i><span>계약기간: 계약 시작일로 부터 1년입니다.</span></p><p><i class="num">3.</i><span>문서 사용기한: 계약 시작일로부터 최대 2년까지 사용할 수 있습니다.</span></p><p><i class="num">4.</i><span>문서 소진 시, 본 견적에 포함된 사항 외에 별도로 사용된 유료 옵션은 실제 사용량에 따라 일괄 청구됩니다.</span></p><p><i class="num">5.</i><span>클라우드 서비스 업데이트에 따라 추가된 신규 기능은 전면 무상 제공 (일부 기능은 유상, 반영 전 공지)</span></p><p><i class="num">6.</i><span>Trial 기간 동안 API 연동에 대한 기술지원 요청 발생 시, 유선 및 원격 지원</span></p><p><i class="num">7.</i><span>본 계약은 상호 신뢰를 바탕으로 계약을 체결하며, 이에 대한 분쟁이 있을 경우 상관례에 따라 상호 협의에 의하여 분쟁을 해결합니다.</span></p><p><i class="num">8.</i><span>기타 사항은 www.eformsign.com 이용약관에 따릅니다.</span></p></div>
+ <div class="foot"><img class="bd" src="assets/badges-logo.png" alt="인증 마크"><img class="st" src="assets/forcs-strengths.png" alt="FORCS 강점 - 31년 업력, 100% 자체 기술력, 시장 점유율 1위, 글로벌 진출, IPO 상장, 50여 개 수상"></div>
+</div>
+<script>
+(function(){var q=new URLSearchParams(location.search);
+function all(s){return document.querySelectorAll(s)}
+var sub=q.get('sector')==='subsidy',nd=q.get('discount')==='0'||sub,rd=q.get('rounding')==='1',pub=q.get('branding')==='public',ent=q.get('ent')!=='0',seal=q.get('seal');
+if(seal)all('[data-seal-show]').forEach(function(e){e.hidden=e.getAttribute('data-seal-show')!==seal});
+if(q.get('items')==='0')all('[data-items] tr').forEach(function(e){e.hidden=!e.classList.contains('empty-row')});
+if(q.get('rich')==='1'){var nt=document.querySelector('td.nm span, .nt');if(nt)nt.innerHTML='기업용 무제한 서명, <span style="color:#C62828;display:inline">카카오톡/문자(OTP) 인증</span>, Open API 포함<br>두 번째 줄 비고(서식 있는 비고 예시)'}
+if(pub){all('[data-pub]').forEach(function(e){e.hidden=false});all('.ai-i').forEach(function(e){e.hidden=true})}
+if(nd){all('.xd').forEach(function(e){e.hidden=true});all('[data-cs]').forEach(function(e){e.setAttribute('colspan',String(+e.getAttribute('data-cs')-1))})}
+all('[data-row]').forEach(function(e){var r=e.getAttribute('data-row'),h=false;
+if(r==='msrp')h=nd&&!sub;else if(r==='disc')h=nd;else if(r==='supply')h=sub;else if(r==='sub')h=!sub;else if(r==='round')h=!rd;e.hidden=h});
+if(sub)all('.amt:not(.k)').forEach(function(e){e.classList.add('k')});
+if(!ent)all('.pay-blk').forEach(function(e){e.hidden=true});
+var key=(sub?'s':'')+(rd?'r':'');
+if(key)all('[data-vs],[data-vr],[data-vsr]').forEach(function(e){var v=e.getAttribute('data-v'+key);if(v===null&&key==='sr')v=e.getAttribute('data-vs');if(v!==null)e.textContent=v});
+})();
+</script></body></html>

@@ -9,6 +9,7 @@ import { prepareClonedDocument } from './captureStyles';
 import { applyPdfMetadata, buildMergedPdfTitle, MERGED_PDF_KEYWORDS, type PdfInfo } from './pdfMetadata';
 import type { PdfLayout } from './pdfLayoutPref';
 import { QuoteMeta, QuoteItem } from '../types';
+import { logUsage } from './usageLog';
 import type { CategoryLabel } from '../constants';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -302,6 +303,7 @@ export const exportToImage = async (elementId: string, fileName: string) => {
             if (blob) {
                 download(blob, safeFileName, 'image/png');
                 toast.success('PNG 이미지로 저장했습니다.', { id: 'png-export' });
+                void logUsage('png_export');
             } else {
                 toast.error('이미지 저장 중 오류가 발생했습니다.', { id: 'png-export' });
             }
@@ -410,6 +412,7 @@ export const exportToPdf = async (elementId: string, fileName: string, info?: Pd
             download(blob, safeFileName, 'application/pdf');
             toast.success('PDF가 다운로드 폴더에 저장되었습니다. (검색 가능)', { id: 'pdf-export' });
         }
+        void logUsage('pdf_export', { kind: 'single' });
 
     } catch (error) {
         console.error('Error exporting to PDF:', error);
@@ -605,6 +608,7 @@ export const exportMergedPdf = async (
             download(blob, safeFileName, 'application/pdf');
             toast.success(`${quotes.length}개 견적서 병합 PDF 다운로드 완료!`, { id: 'pdf-merge' });
         }
+        void logUsage('pdf_export', { kind: 'merged', quote_count: quotes.length });
         return true;
     } catch (error) {
         console.error('Error exporting merged PDF:', error);

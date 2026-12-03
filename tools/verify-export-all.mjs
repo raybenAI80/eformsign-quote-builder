@@ -11,7 +11,7 @@
 //   8 verify-pdf-styles    저장 중 CSS 파일 요청이 404 여도 PDF·PNG 서식 유지(복제 iframe 의 CSS 재요청 실패)
 //   9 verify-print         브라우저 인쇄(Ctrl+P): 쪽 수가 PDF 버튼과 같고 빈 쪽 없음·견적서만 나옴 (dev 서버 대상. 빌드 번들 대상은 verify-print.mjs 단독 실행)
 //  10 verify-sum-area      합계 영역 금액 글자가 화면 DOM 과 같은 위치(「원」 겹침 없음) — 링크 CSS 상태의 PDF·PNG 를 화면 요소 크롭과 픽셀 비교
-//  11 verify-saved-quotes 저장된 견적서(멀티 견적): 깨진 저장소에서도 앱이 뜸·저장 실패 안내·탭 두 개 동시 저장·구분 이름 왕복·20개 한도·긴 이름 행·PDF 글자 층 공백 검색(단일·병합)
+//  11 verify-saved-quotes 저장된 견적서(멀티 견적): 깨진 저장소에서도 앱이 뜸·저장 실패 안내·탭 두 개 동시 저장·구분 이름 왕복·50개 한도·긴 이름 행·PDF 글자 층 공백 검색(단일·병합)
 // 1~4 는 관찰값만 출력하는 도구라서 이 실행기가 결과(results.json·표준 출력)를 읽어 기대값과 대조한다. 5·6 은 도구가 직접 exit 1 한다.
 //
 // 실행: npm run verify:export [-- <출력 폴더>] [--only pagination,payment,seal,png,footer,menu,overage,styles,print,sumarea,savedquotes] [--dev-server]

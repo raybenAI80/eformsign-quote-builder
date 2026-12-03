@@ -15,6 +15,7 @@
 - If the same mistake repeats, encode the prevention into the harness.
 
 ## Workflow
+- Before starting any work on the quote builder app, read `docs/app-feature-map.md` first (full feature map, save/restore paths, output impact matrix).
 - Start from the smallest source or doc surface that explains the change.
 - Keep diffs small, reversible, and workspace-scoped.
 - Use `docs/checklists/completion-gate.md` as the minimum exit gate.

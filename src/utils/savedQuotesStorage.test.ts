@@ -127,8 +127,8 @@ describe('쓰기 직전에 다시 읽기 (D3)', () => {
   });
 });
 
-describe('20개 한도 (D5)', () => {
-  it('20개가 차면 21번째 저장은 막고 가장 오래된 것을 지우지 않는다', () => {
+describe('저장 한도(SAVED_QUOTES_LIMIT = 50) (D5)', () => {
+  it('한도가 차면 다음 저장은 막고 가장 오래된 것을 지우지 않는다', () => {
     for (let i = 0; i < SAVED_QUOTES_LIMIT; i++) expect(addSavedQuoteEntry(entry(`q${i}`)).ok).toBe(true);
     const r = addSavedQuoteEntry(entry('extra'));
     expect(r.ok).toBe(false);

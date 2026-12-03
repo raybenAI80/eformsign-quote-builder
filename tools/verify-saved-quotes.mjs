@@ -23,7 +23,7 @@ const OUT = resolve(positional[0] ?? '.work/verify-saved-quotes');
 mkdirSync(OUT, { recursive: true });
 
 const KEY = 'eq_saved_quotes';
-const LIMIT = 20;
+const LIMIT = 50; // = src/utils/savedQuotesStorage.ts SAVED_QUOTES_LIMIT
 const results = [];
 const check = (scenario, name, ok, detail = '') => {
   results.push({ scenario, name, ok: !!ok, detail });
@@ -236,19 +236,19 @@ try {
         await appRenders(page, vite.base);
         await openPanel(page);
         const btn = saveButton(page);
-        await page.getByPlaceholder(/견적서 이름/).fill('스물한번째');
+        await page.getByPlaceholder(/견적서 이름/).fill('한도초과');
         const disabled = await btn.isDisabled();
         const titleAttr = await btn.getAttribute('title');
         check('D5', '가득 차면 저장 버튼이 비활성', disabled);
-        check('D5', '버튼 설명에 이유가 있다', /최대 20개/.test(titleAttr ?? ''), String(titleAttr));
+        check('D5', '버튼 설명에 이유가 있다', new RegExp(`최대 ${LIMIT}개`).test(titleAttr ?? ''), String(titleAttr));
         const panelText = await page.locator('div.fixed').first().innerText();
-        check('D5', '패널에 이유 문구가 보인다', /최대 20개까지 저장할 수 있습니다/.test(panelText));
+        check('D5', '패널에 이유 문구가 보인다', new RegExp(`최대 ${LIMIT}개까지 저장할 수 있습니다`).test(panelText));
         await page.getByPlaceholder(/견적서 이름/).press('Enter');
         await page.waitForTimeout(400);
         const t = (await toasts(page)).join('\n');
-        check('D5', '저장을 시도하면 거절 토스트가 뜬다', /최대 20개/.test(t), t.replace(/\n/g, ' ').slice(0, 100));
+        check('D5', '저장을 시도하면 거절 토스트가 뜬다', new RegExp(`최대 ${LIMIT}개`).test(t), t.replace(/\n/g, ' ').slice(0, 100));
         const after = (await stored(page)) ?? [];
-        check('D5', '20개 그대로, 가장 오래된 견적서도 그대로', after.length === LIMIT && after.some(q => q.id === 'n0') && !after.some(q => q.name === '스물한번째'), `저장소 ${after.length}개`);
+        check('D5', `${LIMIT}개 그대로, 가장 오래된 견적서도 그대로`, after.length === LIMIT && after.some(q => q.id === 'n0') && !after.some(q => q.name === '한도초과'), `저장소 ${after.length}개`);
 
         // M1: 같은 이름 두 행이 구분된다
         const dupTexts = await page.locator('ul > li', { hasText: '같은이름' }).allInnerTexts();

@@ -10,6 +10,7 @@ import {
   type MutateResult,
   type SaveResult,
 } from '../utils/savedQuotesStorage';
+import { logUsage } from '../utils/usageLog';
 
 const generateId = (): string => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -52,6 +53,7 @@ export function useSavedQuotes() {
       const r = addSavedQuoteEntry(entry);
       setSavedQuotes(r.list);
       if ('reason' in r) return { ok: false, reason: r.reason === 'full' ? 'full' : 'storage' };
+      void logUsage('quote_save', { item_count: items.length });
       return { ok: true, id: entry.id, name: entry.name };
     },
     []

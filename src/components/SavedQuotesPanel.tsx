@@ -170,7 +170,7 @@ export default function SavedQuotesPanel({
         )}
 
         {/* Quote list */}
-        <div className="flex-1 overflow-y-auto px-5 py-3">
+        <div data-testid="saved-list-scroll" className="flex-1 min-h-[8.5rem] overflow-y-auto px-5 py-3">
           {savedQuotes.length === 0 ? (
             <div className="text-center text-sm text-gray-400 py-10">
               저장된 견적서가 없습니다.
@@ -301,7 +301,11 @@ export default function SavedQuotesPanel({
           {/* Page order preview */}
           {selectedQuotes.length > 0 && (
             <div className="mb-3 rounded-lg bg-indigo-50 border border-indigo-100 px-3 py-2.5">
-              <div className="flex items-center gap-1.5 flex-wrap mb-1">
+              {/* Cap at ~3.5 chip rows so many selections scroll here instead of pushing the merge button off screen */}
+              <div
+                data-testid="merge-order-chips"
+                className="flex items-center gap-1.5 flex-wrap mb-1 max-h-[5.75rem] overflow-y-auto overscroll-contain pr-1"
+              >
                 <svg className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>

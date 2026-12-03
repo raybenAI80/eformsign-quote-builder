@@ -2,7 +2,7 @@ import type { CategoryLabel } from '../constants';
 import type { QuoteItem, QuoteMeta, SavedQuote } from '../types';
 
 export const SAVED_QUOTES_KEY = 'eq_saved_quotes';
-export const SAVED_QUOTES_LIMIT = 20;
+export const SAVED_QUOTES_LIMIT = 50;
 
 export const UNNAMED_QUOTE_NAME = '이름 없는 견적서';
 
