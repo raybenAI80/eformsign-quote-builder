@@ -5,6 +5,8 @@ description: 견적서 빌더의 견적 상태 흐름(새 견적·초기화·앱
 
 # 견적서 빌더 상태 흐름
 
+> 작업 시작 전 반드시 [`docs/app-feature-map.md`](../../docs/app-feature-map.md) 를 먼저 읽는다. 앱 전체 기능, 저장 경로, 출력물 영향 매트릭스(17절)가 거기 있다.
+
 정본 코드는 `src/hooks/useQuote.ts` 다. 테스트는 `src/hooks/useQuote.test.ts` 에 있다.
 배경 커밋은 `8ba89e4`(초기화 시 담당자 유지·견적일자 오늘), `9ec3624`(앱 로드 복원 시 고객사 비움), `46050ca`(참조사항 자리표시자 보존)다. 참조사항 자리표시자 규칙은 5절에 있다.
 게이트는 `C:/Users/FORCS/.agent-harness/gates/gates.json` 의 `R25-ui-state-flow-browser-verify` 이고, 완료 전에 리시트 `ui-state-flow-browser-scenario` 가 필요하다.
