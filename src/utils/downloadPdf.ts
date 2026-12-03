@@ -4,6 +4,7 @@ import { QuoteMeta, CalculationResult } from '../types';
 import { toast } from 'sonner';
 import React from 'react';
 import { saveAs } from 'file-saver';
+import { logUsage } from './usageLog';
 
 export const downloadQuotePdf = async (
     meta: QuoteMeta,
@@ -28,6 +29,7 @@ export const downloadQuotePdf = async (
         saveAs(blob, `${filename}.pdf`);
 
         toast.success('PDF가 저장되었습니다.', { id: 'pdf-loading' });
+        void logUsage('pdf_export', { kind: 'react_pdf' });
     } catch (error) {
         console.error('Error generating PDF:', error);
         toast.error('PDF 생성 중 오류가 발생했습니다.', { id: 'pdf-loading' });

@@ -4,6 +4,9 @@ import { Toaster, toast } from 'sonner';
 import { useQuote, calculateQuote, getLocalToday } from './hooks/useQuote';
 import { useSavedQuotes } from './hooks/useSavedQuotes';
 import { exportToImage, exportToPdf, exportMergedPdf } from './utils/exportPdf';
+import { exportQuoteCsv } from './utils/exportUtils';
+import { logUsage } from './utils/usageLog';
+import { UsageNotice } from './components/common/UsageNotice';
 
 // Layout & Editors
 import { MainLayout } from './components/layout/MainLayout';
@@ -155,29 +158,7 @@ function QuoteBuilder() {
 
   const handleExportCSV = () => {
     if (!ensureValid()) return;
-    const headers = ['섹션', '항목명', '수량', '단가', '금액', '할인율', '제안가', '비고'];
-    const rows = items.map(item => [
-      item.section,
-      item.item,
-      item.qty,
-      item.unitPrice,
-      item.qty * item.unitPrice,
-      item.discountPct ?? 0,
-      Math.round(item.qty * item.unitPrice * (1 - (item.discountPct ?? 0) / 100)),
-      item.note || item.notes || '',
-    ]);
-
-    const csvContent = [
-      headers.join(','),
-      ...rows.map(row => row.map(cell => `"${cell}"`).join(',')),
-    ].join('\n');
-
-    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `견적서_${meta.customerName || 'draft'}_${getLocalToday()}.csv`;
-    link.click();
+    exportQuoteCsv(items, `견적서_${meta.customerName || 'draft'}_${getLocalToday()}.csv`);
     toast.success('CSV 파일로 내보냈습니다.');
   };
 
@@ -201,8 +182,15 @@ function QuoteBuilder() {
         offerSum: calculation.offerSum,
         grand: calculation.grand,
       };
-      saveQuote(name, meta, items, summary);
+      if (saveQuote(name, meta, items, summary) === null) {
+        toast.error(
+          '브라우저 저장 공간이 가득 차서 견적을 저장하지 못했습니다. 직인 이미지가 크면 공간을 많이 씁니다. 쓰지 않는 저장 견적을 삭제한 뒤 다시 저장해 주세요.',
+          { duration: 10000, style: { wordBreak: 'keep-all', overflowWrap: 'break-word' } }
+        );
+        return false;
+      }
       toast.success(`"${name}" 견적서가 저장되었습니다.`);
+      return true;
     },
     [meta, items, calculation, saveQuote]
   );
@@ -252,6 +240,7 @@ function QuoteBuilder() {
       };
       localStorage.setItem('eformsign_quote_temp_save', JSON.stringify(dataToSave));
       toast.success('현재 작성 내용이 임시 저장되었습니다.');
+      void logUsage('quote_temp_save');
     } catch (error) {
       toast.error('임시 저장에 실패했습니다.');
     }
@@ -350,6 +339,8 @@ function QuoteBuilder() {
             />
 
             {renderWorkspace()}
+
+            <UsageNotice />
           </div>
         }
         preview={

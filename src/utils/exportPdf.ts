@@ -6,6 +6,7 @@ import { loadNanumSquareFonts, registerNanumSquareFont } from './fontLoader';
 import { extractTextElements, TextElement } from './textExtractor';
 import { installFontMetricsFix } from './html2canvasMetrics';
 import { QuoteMeta, QuoteItem } from '../types';
+import { logUsage } from './usageLog';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 공용 PDF 레이아웃 / 텍스트 레이어 헬퍼
@@ -239,6 +240,7 @@ export const exportToImage = async (elementId: string, fileName: string) => {
         canvas.toBlob((blob) => {
             if (blob) {
                 download(blob, `${fileName}.png`, 'image/png');
+                void logUsage('png_export');
             }
         });
     } catch (error) {
@@ -438,6 +440,7 @@ export const exportToPdf = async (elementId: string, fileName: string) => {
             download(blob, safeFileName, 'application/pdf');
             toast.success('PDF가 다운로드 폴더에 저장되었습니다. (검색 가능)', { id: 'pdf-export' });
         }
+        void logUsage('pdf_export', { kind: 'single' });
 
     } catch (error) {
         console.error('Error exporting to PDF:', error);
@@ -618,6 +621,7 @@ export const exportMergedPdf = async (
             download(blob, safeFileName, 'application/pdf');
             toast.success(`${quotes.length}개 견적서 병합 PDF 다운로드 완료!`, { id: 'pdf-merge' });
         }
+        void logUsage('pdf_export', { kind: 'merged', quote_count: quotes.length });
         return true;
     } catch (error) {
         console.error('Error exporting merged PDF:', error);

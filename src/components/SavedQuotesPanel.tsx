@@ -3,7 +3,8 @@ import { SavedQuote } from '../types';
 
 interface Props {
   savedQuotes: SavedQuote[];
-  onSaveCurrent: (name: string) => void;
+  /** Returns false when the save failed (browser storage full); the typed name is kept. */
+  onSaveCurrent: (name: string) => boolean;
   onLoad: (quote: SavedQuote) => void;
   onDelete: (id: string) => void;
   onMergeExport: (selected: SavedQuote[]) => Promise<boolean>;
@@ -39,8 +40,7 @@ export default function SavedQuotesPanel({
 
   const handleSave = () => {
     if (!saveName.trim()) return;
-    onSaveCurrent(saveName.trim());
-    setSaveName('');
+    if (onSaveCurrent(saveName.trim())) setSaveName('');
   };
 
   const handleMerge = async () => {
