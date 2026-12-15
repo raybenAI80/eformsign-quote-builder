@@ -370,7 +370,7 @@
 |---|---|---|---|---|
 | `eformsign_quote_simple_contacts_v2_ascii` (`DATA_KEY`) | `{meta, items, presets, history, categoryLabels}` 자동 저장본. 직인 이미지 base64 포함 | `useQuote.ts:386-399`(앱 로드) | `:401-417`(변경 300ms 후), 삭제 `:496` | 구 키 `eformsign_quote_simple`도 읽는다. 초기화가 키를 지워도 같은 틱 뒤 effect가 다시 쓴다 |
 | `eq_saved_quotes` | 저장 견적(멀티 견적) 배열, 최대 50건(`SAVED_QUOTES_LIMIT`) | `utils/savedQuotesStorage.ts` `loadFromStorage`(형식 검증 통과분만) | `commitSavedQuotes`(쓰기 직전 저장소를 다시 읽고, 쓰기에 성공했을 때만 `ok`), 훅은 `hooks/useSavedQuotes.ts` | 저장소에 먼저 쓰고 성공했을 때만 화면 목록을 바꾼다. 50건이 차면 가장 오래된 것을 지우지 않고 `saveQuote`가 `{ ok: false, reason: 'full' }`을 돌려주며, 용량 초과(`QuotaExceededError`)면 `reason: 'storage'`다. 두 경우 모두 목록이 그대로이고 `quote_save` 사용 기록도 남기지 않는다. `App.tsx` `handleSaveCurrentQuote`가 `SAVE_FULL_MESSAGE`·`SAVE_STORAGE_FAIL_MESSAGE` 오류 토스트를 띄우고 `false`를 돌려주며, 패널은 입력한 이름을 지우지 않는다. 이름 변경·삭제도 쓰기 실패 시 `{ ok: false }`를 돌려주고 목록을 바꾸지 않는다. 다른 탭의 변경은 `storage` 이벤트로 따라간다. 직인 이미지(base64, 최대 약 667KB)가 저장 견적마다 복사되므로 공간을 많이 쓴다 |
-| `eformsign_quote_onboarding_completed` | `'true'`면 투어 자동 시작 안 함 | `OnboardingTour.tsx:229-231` | `:169` | `사용가이드` 버튼이 지우고 다시 시작 |
+| `eformsign_quote_onboarding_completed` | `'true'`면 투어 자동 시작 안 함 | `OnboardingTour.tsx:247-249` | `:181` | `사용가이드` 버튼이 지우고 다시 시작 |
 | `eformsign_custom_reference_notes` | 사용자 지정 참조사항 기본값 배열 | `BasicInfoEditor.tsx:445` | `:463` | |
 | `eformsign_quote_temp_save` | 임시저장 `{meta, items, categoryLabels, savedAt}` | 없음 | `App.tsx:253` | 읽는 코드가 없다. 쓰기 전용이라 `임시저장`은 복구 경로가 없다 |
 | `eformsign_quote_ui_v2_ascii` (`UI_KEY`) | 정의만 있고 사용 없음 | | | 죽은 상수 |
@@ -495,8 +495,8 @@
 
 | 요소 | 내용 | 근거 |
 |---|---|---|
-| 투어 | `react-joyride` 7스텝: 환영 → 작업 단계 → 기본 정보 → 항목 관리(섹터·프리셋·할인단가·서식·지원사업 설명) → 실시간 미리보기 → 내보내기 & 저장 → 완료. 첫 방문 1초 뒤 자동 시작, 헤더 `사용가이드`로 재시작(완료 키를 지움). 2번째 스텝에서 다음을 누르면 basic, 3번째 스텝에서 다음을 누르면 items 탭으로 자동 이동(되돌리면 basic) | `OnboardingTour.tsx`, `App.tsx:41-59` |
-| 투어 문구 | 내보내기 스텝은 PDF·임시저장·멀티 견적만 설명한다(현재 버튼과 일치). 이미지·CSV 설명은 없다 | `OnboardingTour.tsx:98-117` |
+| 투어 | `react-joyride` 8스텝: 환영 → 작업 단계(탭 4개 설명) → 기본 정보 → 항목(고객 구분·충전형 단가·할인단가/할인율·단가 글자·비고 서식·지원사업) → 실시간 미리보기 → 저장과 내보내기 → 멀티 견적(`data-tour="multi-quote"`, 헤더 멀티 견적 버튼) → 완료. 첫 방문 1초 뒤 자동 시작, 헤더 `사용가이드`로 재시작(완료 키를 지움). 2번째 스텝에서 다음을 누르면 basic, 3번째 스텝에서 다음을 누르면 items 탭으로 자동 이동(되돌리면 basic). 검사 `node tools/verify-onboarding-tour.mjs --base http://localhost:3001`(1366x768에서 단계 순서·대상·말풍선 화면 안·탭 전환·완료 키, 단계별 화면 저장. 로컬에 playwright-core 가 없으면 `PLAYWRIGHT_CORE` 로 위치를 준다) | `OnboardingTour.tsx`, `App.tsx:52-70`, `Header.tsx`(`data-tour`) |
+| 투어 문구 | 2026-12-15 현재 기능에 맞춰 다시 씀. 저장과 내보내기 스텝은 PDF(▾ 저장 방식 기억)·PNG·필수 항목 확인·초기화·미리보기를 설명하고, `임시저장`은 다시 불러오는 화면이 없어(아래 저장소 표) 설명하지 않는다. 멀티 견적 스텝은 50개 한도·가득 참/저장 공간 부족 안내·검색·페이지 순서·병합 PDF, 미리보기 스텝은 요약 할인율의 크레딧 제외와 결제 정보 Enterprise 조건, 완료 스텝은 사용 기록 안내(`UsageNotice` 와 같은 문구). 기능이 바뀌면 이 문구와 검사의 기대 제목(`EXPECTED`)도 함께 고친다 | `OnboardingTour.tsx` |
 | 토스트 | `sonner`, 상단 중앙, `richColors`. 저장·삭제·추가·오류 알림 전부 | `App.tsx:322` |
 | 확인 모달 | `ConfirmModal`(Esc로 닫기, 파괴적 동작은 빨강). 사용처: 초기화, 행 삭제, 템플릿·이력 삭제·불러오기 | `components/ConfirmModal.tsx`, `App.tsx:82-113` |
 | 항목 라벨 편집 모달 | 3-3절 | |
