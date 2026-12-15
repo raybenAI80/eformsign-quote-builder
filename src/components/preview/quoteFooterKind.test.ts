@@ -15,6 +15,10 @@ describe('selectFooterKind (브랜딩 설정으로만 판정)', () => {
     expect(selectFooterKind({ brandingMode: 'public' })).toBe('public');
   });
 
+  it('구축형 견적서(onprem)는 F1 콜로폰', () => {
+    expect(selectFooterKind({ brandingMode: 'onprem' })).toBe('public');
+  });
+
   it('값이 없으면 기본값(일반 견적서)과 같이 F2', () => {
     expect(selectFooterKind({} as Pick<QuoteMeta, 'brandingMode'>)).toBe('general');
   });

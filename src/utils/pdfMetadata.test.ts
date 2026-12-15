@@ -15,6 +15,7 @@ describe('getQuoteTitleText (미리보기 제목과 공유)', () => {
         expect(getQuoteTitleText('default')).toBe('이폼사인 견적서');
         expect(getQuoteTitleText('public')).toBe('공공용 이폼사인 견적서');
         expect(getQuoteTitleText('ai')).toBe('이폼사인 AI 견적서');
+        expect(getQuoteTitleText('onprem')).toBe('이폼사인 구축형 견적서');
     });
 
     it('값이 없으면 일반 견적서', () => {

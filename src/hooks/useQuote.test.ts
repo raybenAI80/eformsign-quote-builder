@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { calculateQuote, buildQuoteNo, formatSequence, createDefaultMeta, buildResetMeta, getLocalToday, normalizeRestoredMeta, parseLocalDate, addDaysLocal, addMonthsLocal, addValidityEndLocal, normalizeItems } from './useQuote';
+import { calculateQuote, buildQuoteNo, formatSequence, createDefaultMeta, buildResetMeta, getLocalToday, normalizeRestoredMeta, parseLocalDate, addDaysLocal, addMonthsLocal, addValidityEndLocal, normalizeItems, quoteCalcOptions, onpremMetaDefaults } from './useQuote';
 import { QuoteItem } from '../types';
-import { DEFAULT_REFERENCE_NOTES } from '../constants';
+import {
+    DEFAULT_REFERENCE_NOTES,
+    DEFAULT_CATEGORY_LABELS,
+    ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
+    ONPREM_DEFAULT_MAINTENANCE_RATE,
+    ONPREM_DEFAULT_PAYMENT_TERMS,
+    mergeCategoryLabels,
+} from '../constants';
 
 describe('formatSequence', () => {
     it('숫자만 남기고 제거', () => {
@@ -626,5 +633,83 @@ describe('깨진 단가 문자열 정리', () => {
         const calc = calculateQuote([{ ...base, unitPrice: '2,00000' }], 10);
         expect(calc.rows[0].unitPrice).toBe(200000);
         expect(calc.rows[0].msrp).toBe(400000);
+    });
+});
+
+describe('구축형(onprem) 계산·meta', () => {
+    const license = (overrides: Partial<QuoteItem> = {}): QuoteItem => ({
+        id: 'l1', section: 'License', category: '구축형', division: '운영계', item: 'On-premise (4Core)',
+        unitLabel: '4Core', qty: 2, unitPrice: 200000000, discountPct: 50, notes: '', ...overrides,
+    });
+
+    it('협의 필요 행은 단가가 있어도 정가·공급가 0원으로 합계에서 빠진다', () => {
+        const items: QuoteItem[] = [
+            license(),
+            license({ id: 'n1', section: 'Labor', item: '이폼사인 연동', unitLabel: 'M/M', qty: 3, unitPrice: 10000000, discountPct: 0, negotiable: true }),
+        ];
+        const r = calculateQuote(items, 10);
+        expect(r.rows[1].msrp).toBe(0);
+        expect(r.rows[1].offer).toBe(0);
+        expect(r.offerSum).toBe(200000000);
+        expect(r.grand).toBe(220000000);
+    });
+
+    it('quoteCalcOptions: 구축형은 지원사업 계산·끝전 절사를 끈다', () => {
+        const meta = { ...createDefaultMeta(), brandingMode: 'onprem' as const, sector: 'subsidy' as const, subsidyRate: 50, roundingUnit: 1000000 };
+        expect(quoteCalcOptions(meta)).toEqual({ sector: 'general', subsidyRate: 0, roundingUnit: 0 });
+        const r = calculateQuote([license({ unitPrice: 200000001 })], 10, quoteCalcOptions(meta));
+        expect(r.isSubsidy).toBe(false);
+        expect(r.roundingCut).toBe(0);
+    });
+
+    it('quoteCalcOptions: 다른 종류는 meta 값을 그대로 넘긴다', () => {
+        const meta = { ...createDefaultMeta(), brandingMode: 'default' as const, sector: 'subsidy' as const, subsidyRate: 30, roundingUnit: 10000 };
+        expect(quoteCalcOptions(meta)).toEqual({ sector: 'subsidy', subsidyRate: 30, roundingUnit: 10000 });
+    });
+
+    it('새 견적 기본값에 구축형 설정이 들어 있다', () => {
+        const m = createDefaultMeta();
+        expect(m.projectName).toBe('');
+        expect(m.paymentTerms).toBe(ONPREM_DEFAULT_PAYMENT_TERMS);
+        expect(m.maintenanceRate).toBe(ONPREM_DEFAULT_MAINTENANCE_RATE);
+        expect(m.freeMaintenanceMonths).toBe(ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS);
+    });
+
+    it('프로젝트명은 고객 값이라 초기화·앱 로드 복원 때 비우고, 대금지불조건·유지보수는 견적 설정이라 복원 때 유지한다', () => {
+        const prev = { ...createDefaultMeta(), projectName: '가상 전자계약 구축', paymentTerms: '현금 결제', maintenanceRate: 20, freeMaintenanceMonths: 24 };
+        const reset = buildResetMeta(prev);
+        expect(reset.projectName).toBe('');
+        expect(reset.maintenanceRate).toBe(ONPREM_DEFAULT_MAINTENANCE_RATE);
+        const restored = normalizeRestoredMeta(prev);
+        expect(restored.projectName).toBe('');
+        expect(restored.paymentTerms).toBe('현금 결제');
+        expect(restored.maintenanceRate).toBe(20);
+        expect(restored.freeMaintenanceMonths).toBe(24);
+    });
+
+    it('구축형 필드가 없는 옛 저장본은 기본값으로 채운다', () => {
+        const old = { ...createDefaultMeta() };
+        delete old.paymentTerms;
+        delete old.maintenanceRate;
+        delete old.freeMaintenanceMonths;
+        delete old.projectName;
+        const restored = normalizeRestoredMeta(old);
+        expect(restored.paymentTerms).toBe(ONPREM_DEFAULT_PAYMENT_TERMS);
+        expect(restored.maintenanceRate).toBe(ONPREM_DEFAULT_MAINTENANCE_RATE);
+        expect(onpremMetaDefaults({ maintenanceRate: 150 }).maintenanceRate).toBe(ONPREM_DEFAULT_MAINTENANCE_RATE);
+        expect(onpremMetaDefaults({}).projectName).toBe('');
+    });
+});
+
+describe('mergeCategoryLabels (옛 저장본의 구분 이름)', () => {
+    it('저장된 이름은 살리고 없는 구축형 구분은 기본 이름으로 채운다', () => {
+        const merged = mergeCategoryLabels([{ section: 'SaaS', label: '문서(변경)' }]);
+        expect(merged.find(l => l.section === 'SaaS')?.label).toBe('문서(변경)');
+        expect(merged.find(l => l.section === 'License')?.label).toBe('라이선스(영구)');
+        expect(merged.map(l => l.section)).toEqual(DEFAULT_CATEGORY_LABELS.map(l => l.section));
+    });
+
+    it('값이 없으면 기본 목록', () => {
+        expect(mergeCategoryLabels(undefined)).toEqual(DEFAULT_CATEGORY_LABELS);
     });
 });

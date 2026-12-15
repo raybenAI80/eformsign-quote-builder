@@ -11,7 +11,18 @@ import {
 import { parseNum, clamp, safeParse } from '../utils/helpers';
 import { normalizeUnitPrice } from '../utils/thousands';
 import { removeLegacyStorageKeys } from '../utils/legacyStorageCleanup';
-import { DATA_KEY, SUPPLIER_PROFILE, CategoryLabel, DEFAULT_CATEGORY_LABELS, DEFAULT_REFERENCE_NOTES } from '../constants';
+import {
+  DATA_KEY,
+  SUPPLIER_PROFILE,
+  CategoryLabel,
+  DEFAULT_CATEGORY_LABELS,
+  DEFAULT_REFERENCE_NOTES,
+  ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
+  ONPREM_DEFAULT_MAINTENANCE_RATE,
+  ONPREM_DEFAULT_PAYMENT_TERMS,
+  mergeCategoryLabels,
+} from '../constants';
+import { onpremSettings } from '../utils/onpremQuote';
 
 interface StoredQuoteData {
   meta: QuoteMeta;
@@ -146,6 +157,10 @@ export const createDefaultMeta = (): QuoteMeta => {
     sector: 'general',
     subsidyRate: 0,
     roundingUnit: 0,
+    projectName: '',
+    paymentTerms: ONPREM_DEFAULT_PAYMENT_TERMS,
+    maintenanceRate: ONPREM_DEFAULT_MAINTENANCE_RATE,
+    freeMaintenanceMonths: ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
   };
 };
 
@@ -183,6 +198,10 @@ export const createEmptyMeta = (): QuoteMeta => {
     sector: 'general',
     subsidyRate: 0,
     roundingUnit: 0,
+    projectName: '',
+    paymentTerms: ONPREM_DEFAULT_PAYMENT_TERMS,
+    maintenanceRate: ONPREM_DEFAULT_MAINTENANCE_RATE,
+    freeMaintenanceMonths: ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
   };
 };
 
@@ -205,6 +224,7 @@ export const RESET_CUSTOMER_META_KEYS = [
   'customerManager',
   'customerEmail',
   'customerContact',
+  'projectName',
 ] as const satisfies readonly (keyof QuoteMeta)[];
 
 // Meta for a new quote: empty meta (quoteDate = local today) keeping sales-contact fields from prev
@@ -254,8 +274,28 @@ const ensureMetaDefaults = (meta: QuoteMeta & { aiBranding?: boolean }): QuoteMe
     subsidyRate: typeof meta.subsidyRate === 'number' ? meta.subsidyRate : 0,
     roundingUnit: typeof meta.roundingUnit === 'number' ? meta.roundingUnit : 0,
     validityMonths: typeof meta.validityMonths === 'number' && meta.validityMonths > 0 ? meta.validityMonths : 1,
+    ...onpremMetaDefaults(meta),
   };
 };
+
+/**
+ * 구축형 meta 필드(2026-12 추가)의 기본값. 그 전에 저장한 견적에는 이 필드가 없다.
+ * ensureMetaDefaults 와, ensureMetaDefaults 를 거치지 않는 저장 견적 불러오기(App)가 같이 쓴다.
+ */
+export const onpremMetaDefaults = (
+  meta: Pick<QuoteMeta, 'projectName' | 'paymentTerms' | 'maintenanceRate' | 'freeMaintenanceMonths'>
+): Required<Pick<QuoteMeta, 'projectName' | 'paymentTerms' | 'maintenanceRate' | 'freeMaintenanceMonths'>> => onpremSettings(meta);
+
+/**
+ * 견적서 종류·고객 구분에서 계산 옵션을 만든다. calculateQuote 를 부르는 곳은 모두 이 함수를 쓴다.
+ * 구축형(brandingMode 'onprem')은 지원사업 계산과 끝전 절사를 쓰지 않는다(실제 구축형 견적서에 절사 줄이 없다).
+ */
+export const quoteCalcOptions = (
+  meta: Pick<QuoteMeta, 'brandingMode' | 'sector' | 'subsidyRate' | 'roundingUnit'>
+): CalculateQuoteOptions =>
+  meta.brandingMode === 'onprem'
+    ? { sector: 'general', subsidyRate: 0, roundingUnit: 0 }
+    : { sector: meta.sector, subsidyRate: meta.subsidyRate, roundingUnit: meta.roundingUnit };
 
 export interface CalculateQuoteOptions {
   sector?: 'general' | 'public' | 'subsidy';
@@ -274,7 +314,8 @@ export const calculateQuote = (
   const subsidyRate = Math.max(0, Math.min(100, parseNum(options.subsidyRate ?? 0)));
 
   const rows: CalculatedRow[] = items.map(item => {
-    const numericPrice = parseNum(item.unitPrice);
+    // 「협의 필요」 행은 금액을 정하지 않은 행이라 정가·공급가를 0원으로 보고 합계에서 뺀다.
+    const numericPrice = item.negotiable ? 0 : parseNum(item.unitPrice);
     const qty = parseNum(item.qty);
     const discountPct = parseNum(item.discountPct);
 
@@ -403,7 +444,7 @@ export const useQuote = () => {
       setItems(normalizeItems(parsed.items));
       if (parsed.presets) setPresets(parsed.presets);
       if (parsed.history) setHistory(parsed.history);
-      if (parsed.categoryLabels) setCategoryLabels(parsed.categoryLabels);
+      if (parsed.categoryLabels) setCategoryLabels(mergeCategoryLabels(parsed.categoryLabels));
     }
   }, []);
 
@@ -441,12 +482,8 @@ export const useQuote = () => {
   }, []);
 
   const calculation = useMemo<CalculationResult>(() => {
-    return calculateQuote(items, meta.vatRate, {
-      sector: meta.sector,
-      subsidyRate: meta.subsidyRate,
-      roundingUnit: meta.roundingUnit,
-    });
-  }, [items, meta.vatRate, meta.sector, meta.subsidyRate, meta.roundingUnit]);
+    return calculateQuote(items, meta.vatRate, quoteCalcOptions(meta));
+  }, [items, meta]);
 
   const savePreset = useCallback(
     (name: string) => {

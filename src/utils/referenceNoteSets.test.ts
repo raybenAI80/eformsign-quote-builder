@@ -9,7 +9,7 @@ import {
   sameNotes,
   writeCustomNotes,
 } from './referenceNoteSets';
-import { DEFAULT_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
+import { DEFAULT_REFERENCE_NOTES, ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
 
 describe('reference note defaults', () => {
   it('DEFAULT_REFERENCE_NOTES is the prepaid set; subscription has 9 lines', () => {
@@ -57,5 +57,23 @@ describe('custom note sets', () => {
   it('sameNotes compares by value', () => {
     expect(sameNotes(['a'], ['a'])).toBe(true);
     expect(sameNotes(['a'], ['a', 'b'])).toBe(false);
+  });
+});
+
+describe('구축형 세트', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('기본 문구는 구축형 정본, 사용자 기본값은 별도 키에 저장된다', () => {
+    expect(builtInNotes('onprem')).toEqual([...ONPREM_REFERENCE_NOTES]);
+    expect(notesForType('onprem')).toEqual([...ONPREM_REFERENCE_NOTES]);
+    expect(writeCustomNotes('onprem', ['가상 구축형 문구'])).toBe(true);
+    expect(localStorage.getItem(CUSTOM_NOTES_KEYS.onprem)).toBe(JSON.stringify(['가상 구축형 문구']));
+    expect(readCustomNotes('onprem')).toEqual(['가상 구축형 문구']);
+    expect(readCustomNotes('prepaid')).toBeNull();
+  });
+
+  it('옛 통합 키는 구축형 기본값으로 읽지 않는다', () => {
+    localStorage.setItem(LEGACY_CUSTOM_NOTES_KEY, JSON.stringify(['옛 문구']));
+    expect(readCustomNotes('onprem')).toBeNull();
   });
 });

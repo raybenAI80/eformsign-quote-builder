@@ -10,11 +10,45 @@ export const CUSTOMER_NAME_FALLBACK = '고객사';
 // Both legacy (`{customerName}`) and Korean (`{고객사명}`) spellings are accepted.
 const PLACEHOLDER_RE = /\{customerName\}|\{고객사명\}/g;
 
-/** Replace every placeholder occurrence with the customer name (or fallback). */
-export const renderReferenceNote = (note: string, customerName?: string | null): string => {
+/**
+ * 구축형 참고사항 자리표시자. 저장 문구에는 자리표시자를 그대로 두고 렌더 때만 값으로 바꾼다.
+ * 값은 utils/onpremQuote.ts 의 buildOnpremNoteVars 가 meta·계산 결과에서 만든다.
+ */
+export const ONPREM_NOTE_PLACEHOLDERS = {
+  projectName: '{프로젝트명}',
+  freeMaintenance: '{무상유지보수기간}',
+  maintenanceRate: '{유지보수요율}',
+  annualMaintenance: '{연간유지보수비}',
+} as const;
+
+type OnpremNoteKey = keyof typeof ONPREM_NOTE_PLACEHOLDERS;
+const ONPREM_NOTE_KEYS = ['projectName', 'freeMaintenance', 'maintenanceRate', 'annualMaintenance'] as const satisfies readonly OnpremNoteKey[];
+
+export type ReferenceNoteVars = Partial<Record<OnpremNoteKey, string>>;
+
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Replace every placeholder occurrence with the customer name (or fallback).
+ * vars 가 있으면 구축형 자리표시자도 모두(g) 바꾼다. 값이 없는 자리표시자는 그대로 둔다.
+ * 자리표시자 치환은 이 함수 한 곳에서만 한다(미리보기·편집기 미리보기가 같이 쓴다).
+ */
+export const renderReferenceNote = (note: string, customerName?: string | null, vars?: ReferenceNoteVars): string => {
   const name = customerName?.trim() ? customerName : CUSTOMER_NAME_FALLBACK;
-  return note.replace(PLACEHOLDER_RE, () => name);
+  let out = note.replace(PLACEHOLDER_RE, () => name);
+  if (vars) {
+    for (const key of ONPREM_NOTE_KEYS) {
+      const value = vars[key];
+      if (value === undefined) continue;
+      out = out.replace(new RegExp(escapeRegExp(ONPREM_NOTE_PLACEHOLDERS[key]), 'g'), () => value);
+    }
+  }
+  return out;
 };
+
+/** 구축형 자리표시자가 하나라도 들어 있는가 (편집기에서 렌더 결과를 보여 줄지 정한다) */
+export const hasOnpremPlaceholder = (note: string): boolean =>
+  Object.values(ONPREM_NOTE_PLACEHOLDERS).some(p => note.includes(p));
 
 /** Editor-facing form: unify legacy `{customerName}` into the Korean placeholder. */
 export const toEditableReferenceNote = (note: string): string =>

@@ -1,17 +1,25 @@
-// Per-plan-type reference-note sets: built-in text and the user's saved custom set (browser localStorage).
-import { PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
+// Per-plan-type reference-note sets (충전형·구독형·구축형): built-in text and the user's saved custom set (browser localStorage).
+import { ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
 
-export type NoteSetType = 'prepaid' | 'subscription';
+export type NoteSetType = 'prepaid' | 'subscription' | 'onprem';
+
+export const NOTE_SET_TYPES: readonly NoteSetType[] = ['prepaid', 'subscription', 'onprem'];
 
 export const CUSTOM_NOTES_KEYS: Record<NoteSetType, string> = {
   prepaid: 'eformsign_custom_reference_notes_prepaid',
   subscription: 'eformsign_custom_reference_notes_subscription',
+  onprem: 'eformsign_custom_reference_notes_onprem',
 };
 /** Key used before the two sets were split. It is read as the prepaid custom set and never deleted. */
 export const LEGACY_CUSTOM_NOTES_KEY = 'eformsign_custom_reference_notes';
 
-export const builtInNotes = (type: NoteSetType): string[] =>
-  [...(type === 'subscription' ? SUBSCRIPTION_REFERENCE_NOTES : PREPAID_REFERENCE_NOTES)];
+const BUILT_IN_NOTES: Record<NoteSetType, readonly string[]> = {
+  prepaid: PREPAID_REFERENCE_NOTES,
+  subscription: SUBSCRIPTION_REFERENCE_NOTES,
+  onprem: ONPREM_REFERENCE_NOTES,
+};
+
+export const builtInNotes = (type: NoteSetType): string[] => [...BUILT_IN_NOTES[type]];
 
 const isStringArray = (v: unknown): v is string[] =>
   Array.isArray(v) && v.length > 0 && v.every(x => typeof x === 'string');

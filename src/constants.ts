@@ -4,7 +4,10 @@ export const UI_KEY = 'eformsign_quote_ui_v2_ascii';
 export const DATA_KEY = 'eformsign_quote_simple_contacts_v2_ascii';
 
 // 카테고리 섹션별 라벨 정의 (수정 가능)
-export type CategorySection = 'SaaS' | 'Credit' | 'Service' | 'Option';
+// SaaS 견적 구분 4종과 구축형 견적 구분 4종. 구분 목록은 아래 두 배열이 단일 정본이다.
+export const SAAS_SECTIONS = ['SaaS', 'Credit', 'Service', 'Option'] as const;
+export const ONPREM_SECTIONS = ['License', 'ThirdParty', 'Labor', 'Tenant'] as const;
+export type CategorySection = (typeof SAAS_SECTIONS)[number] | (typeof ONPREM_SECTIONS)[number];
 
 export interface CategoryLabel {
   section: CategorySection;
@@ -17,7 +20,21 @@ export const DEFAULT_CATEGORY_LABELS: CategoryLabel[] = [
   { section: 'Credit', label: '크레딧', labelEn: 'Credit' },
   { section: 'Service', label: '프리미엄 서비스', labelEn: 'Premium Service' },
   { section: 'Option', label: '추가 옵션', labelEn: 'Additional Options' },
+  { section: 'License', label: '라이선스(영구)', labelEn: 'License (Permanent)' },
+  { section: 'ThirdParty', label: '3rd Party', labelEn: '3rd Party License' },
+  { section: 'Labor', label: '인건비', labelEn: 'Professional Services' },
+  { section: 'Tenant', label: '테넌트(연간)', labelEn: 'Tenant License (Annual)' },
 ];
+
+/**
+ * 저장된 구분 이름을 기본 목록과 합친다. 옛 저장본에는 새 구분(구축형 4종)이 없으므로
+ * 기본 목록 순서를 따르고, 저장된 이름이 있으면 그 이름을 쓴다. 모르는 구분은 버린다.
+ */
+export const mergeCategoryLabels = (saved: ReadonlyArray<CategoryLabel> | undefined): CategoryLabel[] =>
+  DEFAULT_CATEGORY_LABELS.map(def => {
+    const found = saved?.find(l => l?.section === def.section);
+    return found && typeof found.label === 'string' && found.label ? { ...def, ...found } : { ...def };
+  });
 
 // 섹션에서 라벨을 가져오는 헬퍼 함수
 export const getCategoryLabel = (section: CategorySection, labels: CategoryLabel[] = DEFAULT_CATEGORY_LABELS): string => {
@@ -59,6 +76,54 @@ export const SUPPLIER_PROFILE = {
 
 type QuickAddItemFactory = () => Omit<QuoteItem, 'id'>;
 
+// ── 구축형(On-premise) ──────────────────────────────────────────────
+/** 구축형 품목의 category. 요금제 유형 판정(planType.ts)이 이 값으로 구축형을 알아본다. 화면에서 바꿀 수 없다. */
+export const ONPREM_CATEGORY = '구축형';
+/** On-premise (4Core) 표준단가. 실제 구축형 견적 9건과 사내 정가표가 같은 값. */
+export const ONPREM_LICENSE_UNIT_PRICE = 200000000;
+/** 구축형 라이선스 품목 설명에 넣는 구성 서버 5종 */
+export const ONPREM_LICENSE_SERVERS: readonly string[] = [
+  'eformsign Application Server',
+  'Converter Server',
+  'Documents Server',
+  'Web Form Designer',
+  'HTML5 Viewer',
+];
+/** 품목 행 「구분」 칸에서 고를 수 있는 값. 목록에 없는 값은 직접 입력한다. */
+export const ONPREM_DIVISIONS: readonly string[] = ['운영계', '개발계', 'DR'];
+/** 유상 유지보수 요율 선택지(%). 20% 는 업데이트 포함. */
+export const ONPREM_MAINTENANCE_RATES: readonly number[] = [15, 20];
+export const ONPREM_DEFAULT_MAINTENANCE_RATE = 15;
+export const ONPREM_UPDATE_INCLUDED_RATE = 20;
+export const ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS = 12;
+export const ONPREM_DEFAULT_PAYMENT_TERMS = '직불, 원청 기준에 따름';
+
+const onpremLicenseItem = (division: string): Omit<QuoteItem, 'id'> => ({
+  section: 'License',
+  category: ONPREM_CATEGORY,
+  division,
+  item: 'On-premise (4Core)',
+  unitLabel: '4Core',
+  qty: 1,
+  unitPrice: ONPREM_LICENSE_UNIT_PRICE,
+  discountPct: 0,
+  notes: ONPREM_LICENSE_SERVERS.map(s => `- ${s}`).join('\n'),
+});
+
+/** 단가 없이 이름·단위만 넣는 구축형 품목. 단가는 영업이 견적마다 입력한다. */
+const onpremNamedItem = (section: CategorySection, item: string, unitLabel: string, notes: string): Omit<QuoteItem, 'id'> => ({
+  section,
+  category: ONPREM_CATEGORY,
+  division: '',
+  item,
+  unitLabel,
+  qty: 1,
+  unitPrice: '',
+  discountPct: 0,
+  notes,
+});
+
+
 // 구독형 Personal 요금제 수치 (단일 정본). 프리셋 비고와 참고사항 렌더 변환(구독형 문구의 Business 수치를 Personal 로 바꿈)이 함께 쓴다.
 export const PERSONAL_DOC_QUOTA = 50;
 export const PERSONAL_OVERAGE_WON = 1000;
@@ -66,7 +131,7 @@ export const PERSONAL_OVERAGE_WON_TEXT = PERSONAL_OVERAGE_WON.toLocaleString('en
 
 export const QUICK_ADD_CATALOG: Record<
   string,
-  { label: string; section: 'SaaS' | 'Credit' | 'Service' | 'Option'; factory: QuickAddItemFactory; style: string }
+  { label: string; section: CategorySection; factory: QuickAddItemFactory; style: string }
 > = {
   // 1. Cloud Service (SaaS) - Public
   public1k: {
@@ -450,6 +515,59 @@ export const QUICK_ADD_CATALOG: Record<
     }),
     style: 'bg-amber-50 text-amber-600 border border-amber-200 hover:bg-amber-100',
   },
+  // 구축형(On-premise). category 는 모두 ONPREM_CATEGORY('구축형')라 요금제 유형이 구축형으로 판정된다.
+  // 가격은 실제 구축형 견적 9건과 사내 정가표가 같은 값(On-premise 4Core 200,000,000원)만 넣고, 나머지는 이름·단위만 둔다.
+  onpremLicenseProd: {
+    label: '운영계 On-premise (4Core)',
+    section: 'License',
+    factory: () => onpremLicenseItem('운영계'),
+    style: 'bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100',
+  },
+  onpremLicenseDev: {
+    label: '개발계 On-premise (4Core)',
+    section: 'License',
+    factory: () => onpremLicenseItem('개발계'),
+    style: 'bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100',
+  },
+  onpremAccount: {
+    label: 'Account 추가',
+    section: 'License',
+    factory: () => onpremNamedItem('License', 'Account 추가 (영구)', '식', '독립된 법인·조직을 새 Account 로 추가할 때 필요'),
+    style: 'bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100',
+  },
+  onpremDialogueFlow: {
+    label: 'Dialogue Flow',
+    section: 'License',
+    factory: () => onpremNamedItem('License', 'Dialogue Flow (영구)', '4Core', ''),
+    style: 'bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100',
+  },
+  onpremSealManagement: {
+    label: '인장관리',
+    section: 'License',
+    factory: () => onpremNamedItem('License', '인장관리 (영구)', '식', ''),
+    style: 'bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100',
+  },
+  onpremThirdParty: {
+    label: '3rd Party 품목',
+    section: 'ThirdParty',
+    factory: () => onpremNamedItem('ThirdParty', '법인 공동인증 툴킷 (PKI Tool Kit)', '식', ''),
+    style: 'bg-purple-50 text-purple-600 border border-purple-200 hover:bg-purple-100',
+  },
+  onpremIntegration: {
+    label: '이폼사인 연동 (인건비)',
+    section: 'Labor',
+    factory: () => ({
+      ...onpremNamedItem('Labor', '이폼사인 연동 (분석·설계·시스템 연계·기술 지원)', 'M/M', '* 비상주 개발'),
+      negotiable: true,
+    }),
+    style: 'bg-teal-50 text-teal-600 border border-teal-200 hover:bg-teal-100',
+  },
+  onpremTenant: {
+    label: '테넌트 (연간)',
+    section: 'Tenant',
+    factory: () => onpremNamedItem('Tenant', '활성 구매사 기준 Tenant License (연간)', '테넌트', '매년 갱신하는 연간 라이선스'),
+    style: 'bg-amber-50 text-amber-600 border border-amber-200 hover:bg-amber-100',
+  },
 };
 
 // 참고사항 기본 문구 두 벌 (단일 정본). 충전형 = 영업 캡처 충전형 8문장, 구독형 = 9문장.
@@ -475,6 +593,22 @@ export const SUBSCRIPTION_REFERENCE_NOTES: readonly string[] = [
   PREPAID_REFERENCE_NOTES[5],
   PREPAID_REFERENCE_NOTES[6],
   PREPAID_REFERENCE_NOTES[7],
+];
+
+// 구축형(On-premise) 참고사항 기본 세트 (단일 정본). 실제 구축형 견적서 9건에 거의 같게 들어간 문구를 정리했다.
+// {프로젝트명}·{무상유지보수기간}·{유지보수요율}·{연간유지보수비} 는 저장 문구에 그대로 두고 렌더 때 renderReferenceNote 가 바꾼다.
+export const ONPREM_REFERENCE_NOTES: readonly string[] = [
+  '본 견적은 『{프로젝트명}』 프로젝트에만 적용되며, 다른 사업의 비교·참조 자료로 쓸 수 없습니다.',
+  'eformsign On-premise 라이선스는 영구 라이선스입니다. 사용자 수와 관계없이 서버(4Core)와 도메인 단위로 공급하며, 사용권은 End-User 에게 제공합니다.',
+  '서버(노드)를 늘리거나 도메인을 나누어 구축하면 라이선스를 추가로 구매해야 합니다.',
+  '독립된 법인이나 조직을 새 Account 로 추가하려면 Account 추가 라이선스가 필요합니다.',
+  '라이선스 비용에는 설치·구성·교육 등 기술 지원과 UI 공통 테마 변경(CI, Color, Font)이 포함됩니다.',
+  '사업자 공동인증서를 쓰려면 End-User 가 공동인증서 툴킷을 구매해 제공해야 합니다.',
+  '휴대폰 본인인증, 타임스탬프, 카카오 알림톡/SMS 서비스는 End-User 가 서비스 제공사와 직접 계약해야 합니다.',
+  'HWP 파일을 웹 폼 디자이너에 바로 올리려면 한컴 컨버터 라이선스를 따로 구매해야 합니다.',
+  '무상 유지보수 기간: {무상유지보수기간}',
+  '유상 유지보수 요율: 라이선스 품목 공급가의 연 {유지보수요율}입니다(연간 {연간유지보수비}). 업그레이드·기능 추가는 별도로 협의합니다.',
+  '본 견적에 적히지 않은 사항은 별도 협의에 따라 진행합니다.',
 ];
 
 // 기본 참조 사항 (견적서 작성 시 기본값으로 사용). 충전형 세트의 별칭이다.

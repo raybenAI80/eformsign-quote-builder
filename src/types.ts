@@ -1,9 +1,13 @@
-import type { CategoryLabel } from './constants';
+import type { CategoryLabel, CategorySection } from './constants';
 
 export interface QuoteItem {
   id: string;
-  section: 'SaaS' | 'Credit' | 'Service' | 'Option';
+  section: CategorySection;
   category: string;
+  /** 구축형 품목의 「구분」 칸(운영계·개발계·DR 등). SaaS 견적에서는 쓰지 않는다. */
+  division?: string;
+  /** 금액을 「협의 필요」로 표시하는 행. 계산에서 정가·공급가를 0원으로 보고 합계에서 뺀다. */
+  negotiable?: boolean;
   item: string;
   unitLabel: string;
   qty: number;
@@ -49,7 +53,7 @@ export interface QuoteMeta {
   sealOffsetX?: number;
   /** 직인 수직 오프셋 (px). 0=기본 위치 */
   sealOffsetY?: number;
-  brandingMode: 'ai' | 'default' | 'public';
+  brandingMode: 'ai' | 'default' | 'public' | 'onprem';
   referenceNotes: string[];
   bizNoLink: string;
   bankAccountLink: string;
@@ -59,6 +63,14 @@ export interface QuoteMeta {
   subsidyRate?: number;
   /** 끝전 절사 단위 (10000 | 100000 | 1000000). 0 또는 미설정 = 사용 안 함 */
   roundingUnit?: number;
+  /** 구축형 견적서 머리의 「프로젝트」. 고객 값이라 초기화·앱 로드 복원 때 비운다. */
+  projectName?: string;
+  /** 구축형 견적서 머리의 「대금지불조건」(견적 단위 설정) */
+  paymentTerms?: string;
+  /** 구축형 유상 유지보수 요율(%, 견적 단위 설정). 연간 금액 = 라이선스 구분 공급가 × 요율 */
+  maintenanceRate?: number;
+  /** 구축형 무상 유지보수 기간(개월, 견적 단위 설정) */
+  freeMaintenanceMonths?: number;
 }
 
 export interface CalculatedRow extends QuoteItem {
