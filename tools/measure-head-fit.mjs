@@ -225,6 +225,40 @@ async function fillScenario(page) {
   await uploadSeal(page);
 }
 
+
+/**
+ * 촘촘한 머리의 줄 정렬 검사: ① 같은 줄(가로 선으로 나뉜 줄) 두 칸의 라벨 세로 중심 차이 ≤ 2px
+ * ② 값이 없는 칸 0 ③ 한쪽만 있는 줄(solo) 수. 기준 시나리오는 두 열이 4줄씩이라 solo 가 0 이어야 한다.
+ */
+const headAlign = (page, sel) => page.evaluate(sel => {
+  const root = document.querySelector(sel);
+  const cells = [...root.querySelectorAll('.qd-hd-c')];
+  const rows = new Map();
+  for (const c of cells) {
+    const t = Math.round(c.getBoundingClientRect().top);
+    if (!rows.has(t)) rows.set(t, []);
+    rows.get(t).push(c);
+  }
+  let maxLabelDiff = 0;
+  const emptyCells = [];
+  let solo = 0;
+  for (const [, cs] of rows) {
+    if (cs.length === 1) solo++;
+    const centers = cs.map(c => {
+      const k = c.querySelector('.qd-hd-k')?.getBoundingClientRect();
+      return k ? k.top + k.height / 2 : NaN;
+    });
+    if (cs.length === 2 && centers.every(Number.isFinite)) maxLabelDiff = Math.max(maxLabelDiff, Math.abs(centers[0] - centers[1]));
+    for (const c of cs) if (!c.querySelector('.qd-hd-v')?.textContent.trim()) emptyCells.push(c.textContent.trim().slice(0, 12) || '(빈 칸)');
+  }
+  return { rows: rows.size, rowH: [...rows.values()].map(cs => +cs[0].getBoundingClientRect().height.toFixed(2)), maxLabelDiff: +maxLabelDiff.toFixed(2), emptyCells, solo };
+}, sel);
+const checkAlign = (tag, a) => {
+  if (a.maxLabelDiff > 2) results.failures.push(`${tag}: 같은 줄 라벨 세로 중심 차이 ${a.maxLabelDiff}px (2px 이하여야 함)`);
+  if (a.emptyCells.length) results.failures.push(`${tag}: 내용 없는 칸 ${JSON.stringify(a.emptyCells)}`);
+  if (a.solo) results.failures.push(`${tag}: 한쪽만 있는 줄 ${a.solo}개(기준 시나리오는 두 열이 같은 줄 수여야 함)`);
+};
+
 /**
  * 직인 3옵션(+「직인 표시」인데 이미지 없음)에서 머리 영역만 캡처한다(미리보기).
  * 대표이사 이름이 보이는지, 직인이 글자·표 선(칸 테두리)과 겹치지 않는지 본다.
@@ -263,6 +297,11 @@ async function sealShots(page, head) {
       }
       return { ceo: root.textContent.includes('박미경'), seal: Boolean(seal), fake: Boolean(fake), omit: Boolean(omit), overlap, lineHits };
     }, sel);
+    if (head === 'compact') {
+      out[key].align = await headAlign(page, sel);
+      out[key].headH = await page.evaluate(sel => Math.round(document.querySelector(sel).getBoundingClientRect().height), sel);
+      checkAlign(`compact/seal-${key}`, out[key].align);
+    }
   }
   return out;
 }
@@ -295,6 +334,8 @@ async function longProjectShot(page) {
     }
     return { lines, badBreaks };
   });
+  r.align = await headAlign(page, '#preview-panel [data-testid="quote-head-compact"]');
+  checkAlign('compact/긴 프로젝트명', r.align);
   await page.locator('#onprem-project-name').fill(PROJECT);
   await page.waitForTimeout(300);
   return r;
@@ -305,9 +346,11 @@ async function noProjectShot(page) {
   await page.waitForTimeout(400);
   await page.locator('#preview-panel [data-testid="quote-head-compact"]').first().screenshot({ path: join(OUT, 'head-compact-noproject.png') });
   const row = await page.evaluate(() => Boolean(document.querySelector('#preview-panel [data-testid="onprem-project"]')));
+  const align = await headAlign(page, '#preview-panel [data-testid="quote-head-compact"]');
+  checkAlign('compact/프로젝트명 없음', align);
   await page.locator('#onprem-project-name').fill(PROJECT);
   await page.waitForTimeout(300);
-  return { row };
+  return { row, align };
 }
 
 async function saveFitPdf(page, file) {

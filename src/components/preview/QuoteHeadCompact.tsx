@@ -46,24 +46,34 @@ const Row: React.FC<{ label: string; testId?: string; children: React.ReactNode 
 
 type Cell = React.ReactNode;
 
-/** 왼쪽(받는 쪽)·오른쪽(공급자) 칸을 한 줄씩 짝지어 그린다. 짝마다 높이가 같아 가로 선이 두 칸에서 한 줄로 맞는다. 둘 다 빈 짝은 그리지 않는다 */
-const PairGrid: React.FC<{ pairs: [Cell, Cell][] }> = ({ pairs }) => (
-  <div className="qd-hd-grid">
-    {pairs
-      .filter(([l, r]) => Boolean(l) || Boolean(r))
-      .map(([l, r], i) => (
-        <React.Fragment key={i}>
-          <div className="qd-hd-c">{l || null}</div>
-          <div className="qd-hd-c qd-hd-c-r">{r || null}</div>
-        </React.Fragment>
-      ))}
-  </div>
-);
+/**
+ * 왼쪽(받는 쪽)·오른쪽(공급자) 칸을 각자 위에서부터 채워 같은 순번끼리 한 줄로 짝짓는다. 짝마다 높이가 같아 가로 선이 두 칸에서 한 줄로 맞는다.
+ * 한쪽만 남은 줄은 그 칸이 표 폭 전체를 쓴다(빈 칸을 그리지 않는다). 칸 안 글자는 세로 가운데에 맞춘다(직인 때문에 줄이 높아져도 양쪽이 같은 기준).
+ */
+const PairGrid: React.FC<{ left: Cell[]; right: Cell[] }> = ({ left, right }) => {
+  const l = left.filter(Boolean);
+  const r = right.filter(Boolean);
+  const rows = Math.max(l.length, r.length);
+  return (
+    <div className="qd-hd-grid">
+      {Array.from({ length: rows }, (_, i) => {
+        const [lc, rc] = [l[i] ?? null, r[i] ?? null];
+        const solo = !lc || !rc;
+        return (
+          <React.Fragment key={i}>
+            {lc && <div className={`qd-hd-c${solo ? ' qd-hd-c-solo' : ''}`}>{lc}</div>}
+            {rc && <div className={`qd-hd-c qd-hd-c-r${solo ? ' qd-hd-c-solo' : ''}`}>{rc}</div>}
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+};
 
 /**
  * 촘촘한 견적서 머리(구축형 기본, 2026-12-15 사용자 결정 「A안」). 로고·제목·견적번호 한 줄 아래에 「라벨: 값」 표 하나를 둔다.
- * 읽는 순서 = 무엇을(표 첫 줄: 프로젝트명), 누가 누구에게(왼쪽 받는 쪽: 고객사·담당자 / 오른쪽 공급자: 회사·대표이사·사업자등록번호,
- * 주소·연락처, 영업 담당자), 얼마에(아래 줄: 견적금액 | 대금지불조건). 모든 줄의 라벨 폭이 같아 값 시작선이 칸마다 한 줄로 맞는다.
+ * 읽는 순서 = 무엇을(표 첫 줄: 프로젝트명), 누가 누구에게(왼쪽 받는 쪽: 고객사·담당자·견적금액·대금지불조건 / 오른쪽 공급자: 회사·사업자등록번호,
+ * 대표이사(+직인), 주소·연락처, 영업 담당자). 두 열이 각자 위에서부터 4줄씩이라 빈 칸이 없다. 모든 줄의 라벨 폭이 같아 값 시작선이 칸마다 한 줄로 맞는다.
  * 빈 값 줄은 그리지 않는다. 칸마다 네이비 제목 띠를 두지 않아 3칸 머리보다 40% 이상 낮다.
  */
 export const QuoteHeadCompact: React.FC<QuoteHeadCompactProps> = ({
@@ -122,71 +132,61 @@ export const QuoteHeadCompact: React.FC<QuoteHeadCompactProps> = ({
           </div>
         )}
         <PairGrid
-          pairs={[
-            [
-              <Row label={LABELS.billTo}>
-                <span className="qd-hd-nm">{meta.customerName || '고객사명'}</span>
-              </Row>,
-              <Row label={LABELS.supplier}>
-                <span className="qd-hd-sup1">
-                  <span>
-                    <Joined
-                      parts={[
-                        <span className="qd-hd-nm">{SUPPLIER_PROFILE.companyName}</span>,
-                        <>{'사업자등록번호 '}<span className="qd-num">{SUPPLIER_PROFILE.bizNo}</span></>,
-                      ]}
-                    />
-                  </span>
-                  {/* 직인은 대표이사 이름 바로 옆, 줄 안에 둔다. 표 선과 겹치지 않게 이 짝의 줄 높이가 직인만큼 커진다 */}
-                  <span className="qd-hd-ceo qd-nb">
-                    <span className="qd-hd-k">대표이사</span>
-                    <span>{SUPPLIER_PROFILE.ceoName}</span>
-                    {seal}
-                  </span>
-                </span>
-              </Row>,
-            ],
-            [
-              customerLine.length > 0 && (
-                <Row label="담당자">
-                  <Joined parts={customerLine} />
-                </Row>
-              ),
-              <Row label="주소·연락처">
-                <Joined
-                  parts={[
-                    `${SUPPLIER_PROFILE.address} ${SUPPLIER_PROFILE.addressBuilding}`,
-                    SUPPLIER_PROFILE.email,
-                    <span className="qd-num">{SUPPLIER_PROFILE.tel}</span>,
-                  ]}
-                />
-              </Row>,
-            ],
-            [
-              null,
-              <Row label={LABELS.contact}>
-                <Joined
-                  parts={[
-                    <>
-                      {meta.contactName || SUPPLIER_PROFILE.salesManager}
-                      {meta.contactTitle && <small>{` ${meta.contactTitle}`}</small>}
-                    </>,
-                    contactEmailText,
-                    ...salesPhones.map(p => (p ? <span className="qd-num">{p}</span> : null)),
-                  ]}
-                />
-              </Row>,
-            ],
-            [
-              <Row label={LABELS.quoteAmount} testId="quote-head-amount">
-                <span className="qd-hd-amt">{amount}</span>
-              </Row>,
-              paymentTerms && (
-                <Row label={LABELS.paymentTerms} testId="onprem-payment">
-                  {paymentTerms}
-                </Row>
-              ),
-            ],
+          left={[
+            <Row label={LABELS.billTo}>
+              <span className="qd-hd-nm">{meta.customerName || '고객사명'}</span>
+            </Row>,
+            customerLine.length > 0 && (
+              <Row label="담당자">
+                <Joined parts={customerLine} />
+              </Row>
+            ),
+            <Row label={LABELS.quoteAmount} testId="quote-head-amount">
+              <span className="qd-hd-amt">{amount}</span>
+            </Row>,
+            paymentTerms && (
+              <Row label={LABELS.paymentTerms} testId="onprem-payment">
+                {paymentTerms}
+              </Row>
+            ),
+          ]}
+          right={[
+            <Row label={LABELS.supplier}>
+              <Joined
+                parts={[
+                  <span className="qd-hd-nm">{SUPPLIER_PROFILE.companyName}</span>,
+                  <>{'사업자등록번호 '}<span className="qd-num">{SUPPLIER_PROFILE.bizNo}</span></>,
+                ]}
+              />
+            </Row>,
+            // 직인은 대표이사 이름 바로 옆에 둔다. 이 줄만 직인 높이만큼 커지고 라벨·값은 세로 가운데로 맞는다
+            <Row label="대표이사">
+              <span className="qd-hd-ceo">
+                <span>{SUPPLIER_PROFILE.ceoName}</span>
+                {seal}
+              </span>
+            </Row>,
+            <Row label="주소·연락처">
+              <Joined
+                parts={[
+                  `${SUPPLIER_PROFILE.address} ${SUPPLIER_PROFILE.addressBuilding}`,
+                  SUPPLIER_PROFILE.email,
+                  <span className="qd-num">{SUPPLIER_PROFILE.tel}</span>,
+                ]}
+              />
+            </Row>,
+            <Row label={LABELS.contact}>
+              <Joined
+                parts={[
+                  <>
+                    {meta.contactName || SUPPLIER_PROFILE.salesManager}
+                    {meta.contactTitle && <small>{` ${meta.contactTitle}`}</small>}
+                  </>,
+                  contactEmailText,
+                  ...salesPhones.map(p => (p ? <span className="qd-num">{p}</span> : null)),
+                ]}
+              />
+            </Row>,
           ]}
         />
       </div>

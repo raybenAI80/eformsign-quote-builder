@@ -281,11 +281,19 @@
   display: grid;
   grid-template-columns: 0.84fr 1.16fr;
 }
-.qd-hd-c:nth-child(n + 3) {
+/* 줄 사이 가로 선: 첫 줄(첫 칸 둘)을 뺀 모든 칸 위. 한쪽만 있는 줄은 표 폭 전체를 쓴다 */
+.qd-hd-c {
   border-top: 1px solid var(--qd-l);
+}
+.qd-hd-c:nth-child(-n + 2) {
+  border-top: 0;
 }
 .qd-hd-c-r {
   border-left: 1px solid var(--qd-l);
+}
+.qd-hd-c-solo {
+  grid-column: 1 / -1;
+  border-left: 0;
 }
 /* 짝의 한쪽이 직인 때문에 높아지면 다른 쪽 글자도 세로 가운데에 맞춘다 */
 .qd-hd-c {
@@ -298,7 +306,7 @@
 }
 .qd-hd-r {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   padding: 4px 12px;
 }
@@ -315,6 +323,7 @@
 .qd-paper .qd-hd-nm {
   font-size: 15px;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--qd-ink);
 }
 /* 머리에서 네이비로 강조하는 값은 견적금액 하나뿐이다 */
@@ -327,22 +336,15 @@
   color: var(--qd-g);
 }
 
-/* 공급사 첫 줄: 회사·사업자등록번호는 왼쪽, 대표이사(+직인)는 오른쪽 끝 */
-.qd-hd-sup1 {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  column-gap: 16px;
+/* 대표이사 값: 이름과 직인을 한 줄에 세로 가운데로 둔다 */
+.qd-hd-r:has(.qd-hd-ceo) {
+  /* 직인 줄은 위 가로 선(1px)이 새로 생겨 그만큼 위·아래 여백을 줄여 머리 높이를 지킨다 */
+  padding-block: 3.5px;
 }
 .qd-paper .qd-hd-ceo {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 0;
-}
-.qd-hd-ceo .qd-hd-k {
-  width: auto;
 }
 
 .qd-paper table.qd-items {
