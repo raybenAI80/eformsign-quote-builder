@@ -17,7 +17,18 @@ import {
   writeCustomNotes,
 } from './referenceNoteSets';
 import type { QuoteMeta } from '../types';
-import { DEFAULT_REFERENCE_NOTES, ONPREM_LEGACY_MAINTENANCE_NOTE, ONPREM_MAINTENANCE_NOTE, ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
+import {
+  DEFAULT_REFERENCE_NOTES,
+  ONPREM_LEGACY_MAINTENANCE_NOTE,
+  ONPREM_MAINTENANCE_NOTE,
+  ONPREM_MAINTENANCE_NOTE_UPDATE_INCLUDED,
+  ONPREM_REFERENCE_NOTES,
+  ONPREM_UPDATE_INCLUDED_RATE,
+  PREPAID_REFERENCE_NOTES,
+  SUBSCRIPTION_REFERENCE_NOTES,
+} from '../constants';
+import { buildOnpremNoteVars } from './onpremQuote';
+import { renderReferenceNote } from './referenceNotes';
 
 describe('reference note defaults', () => {
   it('DEFAULT_REFERENCE_NOTES is the prepaid set; subscription has 9 lines', () => {
@@ -206,6 +217,31 @@ describe('migrateLegacyOnpremNotes (2026-12-15 유지보수 문구 교체)', () 
   it('사용자 구축형 기본값(localStorage)에 든 옛 문구도 읽을 때 바꾼다', () => {
     localStorage.setItem(CUSTOM_NOTES_KEYS.onprem, JSON.stringify(['가상 1', ONPREM_LEGACY_MAINTENANCE_NOTE]));
     expect(readCustomNotes('onprem')).toEqual(['가상 1', ONPREM_MAINTENANCE_NOTE]);
+  });
+  // 병합 PDF·기록 미리보기는 저장 meta 를 withBrandingNotes 에만 통과시킨다. 그 한 곳에서 옛 줄이 바뀌어야 한다(2026-12-15 재현 결함).
+  const legacySet = ONPREM_REFERENCE_NOTES.map(n => (n === ONPREM_MAINTENANCE_NOTE ? ONPREM_LEGACY_MAINTENANCE_NOTE : n));
+  it('withBrandingNotes(병합 PDF·기록 미리보기 경로)도 옛 줄을 새 줄로 바꾸고, 20% 에서는 20% 문장으로 그려진다', () => {
+    const out = withBrandingNotes(m('onprem', legacySet, '(주)가상상사'), []);
+    expect(out.referenceNotes).toEqual([...ONPREM_REFERENCE_NOTES]);
+    expect(out.referenceNotes).not.toContain(ONPREM_LEGACY_MAINTENANCE_NOTE);
+    const vars = buildOnpremNoteVars({ maintenanceRate: ONPREM_UPDATE_INCLUDED_RATE }, 100000000);
+    const line = renderReferenceNote(out.referenceNotes![3], '(주)가상상사', vars);
+    expect(line).toBe(ONPREM_MAINTENANCE_NOTE_UPDATE_INCLUDED);
+    expect(out.referenceNotes!.map(n => renderReferenceNote(n, '(주)가상상사', vars)).join('\n')).not.toContain('연간');
+  });
+  it('옛 줄 말고 다른 줄을 고친 구축형 문구도 옛 줄만 바꾸고 고친 줄은 둔다', () => {
+    const edited = [...legacySet];
+    edited[4] = '가상 고친 문구';
+    expect(alignNotesWithBranding(m('onprem', edited), [])).toEqual(edited.map(n => (n === ONPREM_LEGACY_MAINTENANCE_NOTE ? ONPREM_MAINTENANCE_NOTE : n)));
+  });
+  it('SaaS 견적에 옛 구축형 기본 세트가 있으면 SaaS 세트로 바꾼다', () => {
+    expect(alignNotesWithBranding(m('ai', legacySet), [])).toEqual([...PREPAID_REFERENCE_NOTES]);
+    expect(alignNotesWithBranding(m('default', legacySet), [{ category: '구독형' }])).toEqual([...SUBSCRIPTION_REFERENCE_NOTES]);
+  });
+  it('옛 줄이 없고 바꿀 것도 없으면 여전히 같은 객체(null)를 돌려준다', () => {
+    const same = m('onprem', [...ONPREM_REFERENCE_NOTES]);
+    expect(alignNotesWithBranding(same, [])).toBeNull();
+    expect(withBrandingNotes(same, [])).toBe(same);
   });
   it('기본 세트에는 새 문구가 들어 있고 옛 문구는 없다', () => {
     expect(ONPREM_REFERENCE_NOTES).toContain(ONPREM_MAINTENANCE_NOTE);

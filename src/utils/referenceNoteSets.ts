@@ -119,6 +119,9 @@ export const isPristineNoteSet = (notes: ReadonlyArray<string>, type: NoteSetTyp
  * - 구축형이 아닌데 고치지 않은 구축형 문구 그대로면 → 그 견적의 SaaS 세트
  * - 사용자가 고친 문구는 바꾸지 않는다. 기존 요금제 규칙(findMismatchedNotes)처럼 편집기 경고로만 알린다.
  * 충전형↔구독형은 자동으로 바꾸지 않는다(기존 규칙 그대로 경고만).
+ * - PR #29 의 옛 유지보수 기본 문구(ONPREM_LEGACY_MAINTENANCE_NOTE)는 판정 전에 지금 문구로 바꾼다. 저장 견적이 화면·PDF 로 가는
+ *   모든 경로(앱 로드 복원·불러오기·병합 PDF·기록 미리보기·종류 전환)가 이 함수를 지나므로 여기 한 곳에서 한다(2026-12-15).
+ *   옛 문구에는 고객사명이 없어 고객사명이 박힌 줄과 겹치지 않는다.
  */
 export const alignNotesWithBranding = (
   meta: Pick<QuoteMeta, 'brandingMode' | 'referenceNotes' | 'customerName'>,
@@ -126,12 +129,15 @@ export const alignNotesWithBranding = (
 ): string[] | null => {
   const notes = meta.referenceNotes ?? [];
   if (notes.length === 0) return null;
+  const migrated = migrateLegacyOnpremNotes(notes);
   const target = noteSetTypeFor(meta.brandingMode, items);
-  const restored = restoreCustomerPlaceholders([...notes], meta.customerName) ?? [...notes];
+  const restored = restoreCustomerPlaceholders([...migrated], meta.customerName) ?? [...migrated];
   const others: readonly NoteSetType[] = target === 'onprem' ? ['prepaid', 'subscription'] : ['onprem'];
-  if (!others.some(t => isPristineNoteSet(restored, t))) return null;
-  const next = notesForType(target);
-  return sameNotes(next, notes) ? null : next;
+  if (others.some(t => isPristineNoteSet(restored, t))) {
+    const next = notesForType(target);
+    if (!sameNotes(next, notes)) return next;
+  }
+  return migrated === notes ? null : migrated;
 };
 
 /** alignNotesWithBranding 를 meta 에 적용한다. 바꿀 것이 없으면 같은 객체를 돌려준다. */
