@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { Icon } from './common/Icon';
 import { SavedQuote } from '../types';
 import type { PdfLayout } from '../utils/pdfLayoutPref';
 import { SAVED_QUOTES_LIMIT, SAVE_FULL_MESSAGE, formatSavedAt } from '../utils/savedQuotesStorage';
@@ -73,11 +74,11 @@ export default function SavedQuotesPanel({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="relative w-full max-w-2xl mx-4 bg-white rounded-xl shadow-2xl flex flex-col max-h-[85vh]">
+    <div className="editor-kr fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+      <div className="relative w-full max-w-2xl mx-4 bg-white rounded-xl shadow-xl flex flex-col max-h-[85vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
-          <h2 className="text-base font-bold text-gray-800">멀티 견적</h2>
+          <h2 className="text-base font-semibold text-gray-800">멀티 견적</h2>
           <button
             onClick={onClose}
             className="text-gray-400 hover:text-gray-600 transition-colors"
@@ -199,7 +200,7 @@ export default function SavedQuotesPanel({
                     {/* Checkbox with order number */}
                     <button
                       onClick={() => toggleSelect(q.id)}
-                      className={`relative flex-shrink-0 w-6 h-6 rounded border-2 flex items-center justify-center text-xs font-bold transition-colors ${
+                      className={`relative flex-shrink-0 w-6 h-6 rounded border-2 flex items-center justify-center text-xs font-semibold transition-colors ${
                         isSelected
                           ? 'border-indigo-500 bg-indigo-500 text-white'
                           : 'border-gray-300 text-transparent'
@@ -300,7 +301,7 @@ export default function SavedQuotesPanel({
         <div className="px-5 pt-3 pb-4 border-t border-gray-200 bg-gray-50 rounded-b-xl">
           {/* Page order preview */}
           {selectedQuotes.length > 0 && (
-            <div className="mb-3 rounded-lg bg-indigo-50 border border-indigo-100 px-3 py-2.5">
+            <div className="mb-3 rounded-lg bg-gray-50 border border-gray-200 px-3 py-2.5">
               {/* Cap at ~3.5 chip rows so many selections scroll here instead of pushing the merge button off screen */}
               <div
                 data-testid="merge-order-chips"
@@ -309,19 +310,19 @@ export default function SavedQuotesPanel({
                 <svg className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                <span className="text-xs font-semibold text-indigo-700">페이지 순서</span>
+                <span className="text-xs font-semibold text-gray-700">페이지 순서</span>
                 {selectedQuotes.map((q, i) => (
                   <React.Fragment key={q.id}>
-                    <span title={q.name} className="text-xs text-indigo-800 font-medium bg-white border border-indigo-200 rounded px-1.5 py-0.5 inline-block align-bottom max-w-[12rem] truncate">
+                    <span title={q.name} className="text-xs text-gray-800 font-medium bg-white border border-gray-200 rounded px-1.5 py-0.5 inline-block align-bottom max-w-[12rem] truncate">
                       {i + 1}. {q.name}
                     </span>
                     {i < selectedQuotes.length - 1 && (
-                      <span className="text-xs text-indigo-400">→</span>
+                      <Icon name="arrowRight" size={12} className="inline-block text-indigo-400" />
                     )}
                   </React.Fragment>
                 ))}
               </div>
-              <p className="text-[11px] text-indigo-500 [word-break:keep-all] [overflow-wrap:break-word]">
+              <p className="text-[11px] text-gray-500 [word-break:keep-all] [overflow-wrap:break-word]">
                 {pdfLayout === 'paged'
                   ? '선택한 견적서가 순서대로 합쳐져 하나의 PDF 파일로 저장됩니다. 견적이 길면 여러 쪽으로 나뉘고, 쪽 번호는 견적마다 따로 붙습니다.'
                   : '선택한 견적서가 순서대로 각 1페이지씩 합쳐져 하나의 PDF 파일로 저장됩니다.'}

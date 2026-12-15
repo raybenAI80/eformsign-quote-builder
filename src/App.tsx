@@ -417,7 +417,7 @@ function QuoteBuilder() {
 
   return (
     <>
-      <Toaster position="top-center" richColors />
+      <Toaster position="bottom-right" toastOptions={{ className: "editor-kr", style: { borderRadius: 12, borderColor: "var(--forcs-border)", color: "var(--forcs-text)" } }} />
 
       <MainLayout
         showPreview={showPreview}

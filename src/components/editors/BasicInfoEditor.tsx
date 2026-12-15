@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { Icon } from '../common/Icon';
 import {
     DndContext,
     closestCenter,
@@ -211,7 +212,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
     const sectorBadge = {
         general: { label: '일반 기업용', bg: 'bg-blue-50', text: 'text-blue-700', ring: 'ring-blue-200', dot: 'bg-blue-500' },
         public: { label: '정부·공공기관용', bg: 'bg-gray-100', text: 'text-gray-700', ring: 'ring-gray-300', dot: 'bg-gray-500' },
-        subsidy: { label: '지원사업용', bg: 'bg-green-50', text: 'text-green-700', ring: 'ring-green-200', dot: 'bg-green-500' },
+        subsidy: { label: '지원사업용', bg: 'bg-gray-100', text: 'text-gray-700', ring: 'ring-gray-300', dot: 'bg-gray-500' },
     }[sector];
     const subsidyRatePct = Math.max(0, Math.min(100, Number(meta.subsidyRate ?? 0)));
 
@@ -220,7 +221,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
             {/* Section 1: Quote Information */}
             <section className="card space-y-5">
                 <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 shadow-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                             <line x1="16" y1="2" x2="16" y2="6" />
@@ -228,11 +229,11 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             <line x1="3" y1="10" x2="21" y2="10" />
                         </svg>
                     </div>
-                    <h2 className="text-lg font-bold text-gray-900 tracking-tight">견적 정보</h2>
+                    <h2 className="text-lg font-semibold text-gray-900 tracking-tight">견적 정보</h2>
 
                     {/* 현재 sector 배지 (모드 변경은 '항목' 탭에서) */}
                     <div
-                        className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${sectorBadge.bg} ${sectorBadge.text} ring-1 ${sectorBadge.ring}`}
+                        className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${sectorBadge.bg} ${sectorBadge.text} ring-1 ${sectorBadge.ring}`}
                         title="모드는 '항목' 탭의 상단에서 변경할 수 있습니다"
                     >
                         <span className={`h-1.5 w-1.5 rounded-full ${sectorBadge.dot}`}></span>
@@ -245,7 +246,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
 
                 <fieldset disabled={!isEditing} className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2">
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             견적 일자
                         </label>
                         <input
@@ -256,7 +257,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         />
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             견적 기한
                         </label>
                         <div className="flex items-center gap-2">
@@ -266,7 +267,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                         key={m}
                                         type="button"
                                         onClick={() => applyMetaPatch({ validityMonths: m })}
-                                        className={`rounded-lg border px-3 py-2 text-sm font-bold transition ${
+                                        className={`rounded-lg border px-3 py-2 text-sm font-semibold transition ${
                                             (meta.validityMonths ?? 1) === m
                                                 ? 'bg-[var(--forcs-blue)] text-white border-[var(--forcs-blue)]'
                                                 : 'bg-white text-gray-500 border-gray-200 hover:border-[var(--forcs-blue)] hover:text-[var(--forcs-blue)]'
@@ -278,13 +279,13 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             </div>
                         </div>
                         {meta.quoteDate && (
-                            <p className="mt-1.5 text-[11px] text-[#00a99d] font-medium">
+                            <p className="mt-1.5 text-[11px] font-medium text-[color:var(--forcs-text-muted)] tabular-nums">
                                 만료: {parseLocalDate(addValidityEndLocal(meta.quoteDate, meta.validityMonths ?? 1)).toLocaleDateString('ko-KR')}
                             </p>
                         )}
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             담당자 이니셜
                         </label>
                         <input
@@ -298,7 +299,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         <p className="mt-1.5 text-[11px] text-gray-400 font-medium">견적 번호 생성에 사용됩니다.</p>
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             발행 순번
                         </label>
                         <input
@@ -311,7 +312,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                     {isOnprem && (
                         <>
                             <div className="col-span-2" data-testid="onprem-project-field">
-                                <label htmlFor="onprem-project-name" className="mb-1.5 block text-xs font-bold text-gray-700">
+                                <label htmlFor="onprem-project-name" className="mb-1.5 block text-xs font-semibold text-gray-700">
                                     프로젝트명 <span className="font-medium text-gray-400">(구축형)</span>
                                 </label>
                                 <input
@@ -325,7 +326,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                 <p className="mt-1.5 text-[11px] text-gray-400 font-medium">견적서 머리와 참고사항의 {'{프로젝트명}'} 자리에 들어갑니다.</p>
                             </div>
                             <div className="col-span-2" data-testid="onprem-payment-field">
-                                <label htmlFor="onprem-payment-terms" className="mb-1.5 block text-xs font-bold text-gray-700">
+                                <label htmlFor="onprem-payment-terms" className="mb-1.5 block text-xs font-semibold text-gray-700">
                                     대금지불조건 <span className="font-medium text-gray-400">(구축형)</span>
                                 </label>
                                 <input
@@ -344,18 +345,18 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
             {/* Section 2: Customer Information */}
             <section className="card space-y-5">
                 <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-600 shadow-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                             <circle cx="12" cy="7" r="4" />
                         </svg>
                     </div>
-                    <h2 className="text-lg font-bold text-gray-900 tracking-tight">고객사</h2>
+                    <h2 className="text-lg font-semibold text-gray-900 tracking-tight">고객사</h2>
                 </div>
 
                 <fieldset disabled={!isEditing} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             고객사명
                         </label>
                         <input
@@ -367,7 +368,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             고객사 담당자 이름
                         </label>
                         <input
@@ -379,7 +380,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             고객사 이메일
                         </label>
                         <input
@@ -391,7 +392,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             고객사 연락처
                         </label>
                         <input
@@ -408,7 +409,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
             {/* Section 3: Manager Information */}
             <section className="card space-y-5">
                 <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-600 shadow-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                             <circle cx="9" cy="7" r="4" />
@@ -416,12 +417,12 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                         </svg>
                     </div>
-                    <h2 className="text-lg font-bold text-gray-900 tracking-tight">영업 담당자 정보</h2>
+                    <h2 className="text-lg font-semibold text-gray-900 tracking-tight">영업 담당자 정보</h2>
                 </div>
 
                 <fieldset disabled={!isEditing} className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2">
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             영업 담당자 이름
                         </label>
                         <input
@@ -433,7 +434,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         />
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             직책
                         </label>
                         <input
@@ -445,7 +446,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         />
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             이메일
                         </label>
                         <div className="flex items-center gap-2">
@@ -463,7 +464,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         </div>
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             휴대전화
                         </label>
                         <div className="flex items-center gap-2">
@@ -485,7 +486,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         </div>
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-bold text-gray-700">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
                             직통 번호
                         </label>
                         <div className="flex items-center gap-2">
@@ -508,7 +509,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
             {/* Section 4: Reference Notes */}
             <section id="reference-notes-card" tabIndex={-1} className="card space-y-5 outline-none">
                 <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-600 shadow-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                             <polyline points="14 2 14 8 20 8" />
@@ -517,14 +518,14 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             <polyline points="10 9 9 9 8 9" />
                         </svg>
                     </div>
-                    <h2 className="text-lg font-bold text-gray-900 tracking-tight">견적 참조 사항</h2>
+                    <h2 className="text-lg font-semibold text-gray-900 tracking-tight">견적 참조 사항</h2>
                 </div>
 
                 {planType !== 'none' && (
                     <div>
                         <span
                             data-testid="plan-type-badge"
-                            className={`notes-kr inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 ${
+                            className={`notes-kr inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ${
                                 planType === 'subscription'
                                     ? 'bg-blue-50 text-blue-700 ring-blue-200'
                                     : planType === 'prepaid'
@@ -546,9 +547,9 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                     <div
                         role="alert"
                         data-testid="notes-mismatch-warning"
-                        className="notes-kr flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4"
+                        className="notes-kr flex gap-3 rounded-xl border border-[var(--forcs-border)] bg-white p-4"
                     >
-                        <div className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                        <div className="flex h-6 w-6 flex-none items-center justify-center text-amber-600">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
                                 <line x1="12" y1="9" x2="12" y2="13" />
@@ -556,19 +557,19 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             </svg>
                         </div>
                         <div className="min-w-0 flex-1">
-                            <h3 className="text-[15px] font-extrabold text-amber-900" style={{ fontFamily: 'var(--font-heading)' }}>
+                            <h3 className="text-[15px] font-semibold text-gray-900" style={{ fontFamily: 'var(--font-heading)' }}>
                                 참고사항이 요금제와 맞지 않습니다
                             </h3>
-                            <p className="mt-0.5 text-[13px] text-amber-800">
+                            <p className="mt-0.5 text-[13px] text-gray-600">
                                 {PLAN_TYPE_LABEL[planType]} 품목이 있는데 {mismatchBelongsLabel(mismatches)} 문장이 남아 있습니다.
                             </p>
                             <ul className="mt-2.5 flex list-none flex-col gap-1.5 p-0">
                                 {mismatches.map(m => (
                                     <li
                                         key={m.index}
-                                        className="rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-[13px] text-amber-900"
+                                        className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-[13px] text-gray-800"
                                     >
-                                        <b className="font-bold">{m.index + 1}번</b> {m.text.split('\n')[0]}
+                                        <b className="font-semibold">{m.index + 1}번</b> {m.text.split('\n')[0]}
                                     </li>
                                 ))}
                             </ul>
@@ -583,7 +584,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                 </button>
                                 <button
                                     type="button"
-                                    className="rounded-full px-3 py-2.5 text-sm font-semibold text-gray-500 underline decoration-gray-300 underline-offset-4 hover:text-gray-700"
+                                    className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors"
                                     onClick={() => setDismissedKey(warnKey)}
                                 >
                                     이대로 둠
@@ -597,9 +598,9 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                     <div
                         role="status"
                         data-testid="notes-mixed-info"
-                        className="notes-kr flex gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4"
+                        className="notes-kr flex gap-3 rounded-xl border border-[var(--forcs-border)] bg-white p-4"
                     >
-                        <div className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                        <div className="flex h-6 w-6 flex-none items-center justify-center text-[var(--forcs-navy)]">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                                 <circle cx="12" cy="12" r="10" />
                                 <line x1="12" y1="16" x2="12" y2="12" />
@@ -607,17 +608,17 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             </svg>
                         </div>
                         <div className="min-w-0 flex-1">
-                            <p className="text-[13px] leading-relaxed text-blue-900">
+                            <p className="text-[13px] leading-relaxed text-gray-700">
                                 {mixedPlanLabel(items)} 품목이 함께 있습니다. 자동 판단을 하지 않으니 참고사항을 직접 확인해 주세요.
                             </p>
                             <div className="mt-2.5 flex flex-wrap gap-2">
-                                <button type="button" disabled={!isEditing} onClick={() => loadNotesOfType('prepaid')} className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-sm font-medium text-purple-600 transition-colors hover:bg-purple-100">
+                                <button type="button" disabled={!isEditing} onClick={() => loadNotesOfType('prepaid')} className="inline-flex h-9 items-center rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50">
                                     충전형 문구 불러오기
                                 </button>
-                                <button type="button" disabled={!isEditing} onClick={() => loadNotesOfType('subscription')} className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-sm font-medium text-purple-600 transition-colors hover:bg-purple-100">
+                                <button type="button" disabled={!isEditing} onClick={() => loadNotesOfType('subscription')} className="inline-flex h-9 items-center rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50">
                                     구독형 문구 불러오기
                                 </button>
-                                <button type="button" disabled={!isEditing} onClick={() => loadNotesOfType('onprem')} className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-sm font-medium text-purple-600 transition-colors hover:bg-purple-100">
+                                <button type="button" disabled={!isEditing} onClick={() => loadNotesOfType('onprem')} className="inline-flex h-9 items-center rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50">
                                     구축형 문구 불러오기
                                 </button>
                             </div>
@@ -659,7 +660,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                 const newNotes = [...(meta.referenceNotes || []), ''];
                                 setMeta(m => ({ ...m, referenceNotes: newNotes }));
                             }}
-                            className="flex-1 whitespace-nowrap py-2.5 px-4 border-2 border-dashed border-gray-200 rounded-xl text-sm font-medium text-gray-500 hover:border-blue-300 hover:text-blue-600 transition-colors flex items-center justify-center gap-2"
+                            className="flex-1 inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
                         >
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <line x1="12" y1="5" x2="12" y2="19" />
@@ -667,11 +668,11 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             </svg>
                             새 항목 추가
                         </button>
-                        <div className="inline-flex overflow-hidden rounded-xl border border-purple-200 bg-purple-50" role="group" aria-label="요금제별 문구 불러오기">
+                        <div className="inline-flex h-10 overflow-hidden rounded-lg border border-gray-300 bg-white" role="group" aria-label="요금제별 문구 불러오기">
                             <button
                                 type="button"
                                 onClick={() => loadNotesOfType('prepaid')}
-                                className="flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2.5 text-sm font-medium text-purple-600 transition-colors hover:bg-purple-100"
+                                className="flex items-center gap-1.5 whitespace-nowrap px-3.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
                             >
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -683,14 +684,14 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             <button
                                 type="button"
                                 onClick={() => loadNotesOfType('subscription')}
-                                className="whitespace-nowrap border-l border-purple-200 px-3.5 py-2.5 text-sm font-medium text-purple-600 transition-colors hover:bg-purple-100"
+                                className="whitespace-nowrap border-l border-gray-300 px-3.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
                             >
                                 구독형 문구 불러오기
                             </button>
                             <button
                                 type="button"
                                 onClick={() => loadNotesOfType('onprem')}
-                                className="whitespace-nowrap border-l border-purple-200 px-3.5 py-2.5 text-sm font-medium text-purple-600 transition-colors hover:bg-purple-100"
+                                className="whitespace-nowrap border-l border-gray-300 px-3.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
                             >
                                 구축형 문구 불러오기
                             </button>
@@ -701,7 +702,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                 aria-haspopup="true"
                                 aria-expanded={saveChoiceOpen}
                                 onClick={() => setSaveChoiceOpen(o => !o)}
-                                className="py-2.5 px-4 bg-green-50 border border-green-200 rounded-xl text-sm font-medium text-green-600 hover:bg-green-100 hover:border-green-300 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+                                className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
                             >
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                     <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
@@ -723,12 +724,12 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                             type="button"
                                             role="menuitem"
                                             onClick={() => saveNotesAsDefault(type)}
-                                            className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-green-50 ${
-                                                planType === type ? 'bg-green-50 text-green-700 ring-1 ring-green-200' : 'text-gray-700'
+                                            className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-gray-50 ${
+                                                planType === type ? 'bg-[var(--forcs-navy-soft)] text-[var(--forcs-navy)] ring-1 ring-[var(--forcs-navy-line)]' : 'text-gray-700'
                                             }`}
                                         >
                                             <span>{PLAN_TYPE_LABEL[type]} 기본값으로 저장</span>
-                                            {planType === type && <span className="text-[11px] font-bold text-green-600">품목 기준</span>}
+                                            {planType === type && <span className="text-[11px] font-semibold text-[var(--forcs-navy)]">품목 기준</span>}
                                         </button>
                                     ))}
                                 </div>
@@ -741,26 +742,26 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
             {/* Section 5: Document Links */}
             <section className="card space-y-5">
                 <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-600 shadow-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                             <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                         </svg>
                     </div>
-                    <h2 className="text-lg font-bold text-gray-900 tracking-tight">첨부 문서 링크</h2>
+                    <h2 className="text-lg font-semibold text-gray-900 tracking-tight">첨부 문서 링크</h2>
                 </div>
 
                 <div className="space-y-4">
                     {/* 사업자등록증 링크 */}
                     <LinkEditRow
-                        label="📋 사업자등록증"
+                        label="사업자등록증"
                         value={meta.bizNoLink || ''}
                         onChange={(val) => setMeta(m => ({ ...m, bizNoLink: val }))}
                         isEditing={isEditing}
                     />
                     {/* 통장사본 링크 */}
                     <LinkEditRow
-                        label="🏦 통장사본"
+                        label="통장사본"
                         value={meta.bankAccountLink || ''}
                         onChange={(val) => setMeta(m => ({ ...m, bankAccountLink: val }))}
                         isEditing={isEditing}
@@ -769,7 +770,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
             </section>
 
             <div className="rounded-xl bg-gray-50 p-4 text-xs text-gray-500 border border-gray-100">
-                <p className="font-semibold mb-1">💡 참고</p>
+                <p className="mb-1 flex items-center gap-1.5 font-semibold text-gray-600"><Icon name="info" />참고</p>
                 <p>공급사 기본 정보(상호, 대표자, 사업자번호, 주소 등)는 eformsign 표준 값이 자동으로 적용됩니다.</p>
             </div>
         </div>
@@ -823,7 +824,7 @@ const SortableNoteItem: React.FC<SortableNoteItemProps> = ({
             ref={setNodeRef}
             style={style}
             data-note-flagged={flag ? 'true' : undefined}
-            className={`group flex gap-0 items-stretch rounded-xl border transition-all ${isDragging ? 'shadow-xl ring-2 ring-blue-400 bg-white rotate-1 scale-[1.02]' : flag ? 'border-amber-200 border-l-4 border-l-amber-400 bg-amber-50' : 'border-gray-100 hover:border-blue-200 hover:shadow-md hover:-translate-y-0.5'}`}
+            className={`group flex gap-0 items-stretch rounded-xl border transition-colors ${isDragging ? 'shadow-xl ring-2 ring-blue-400 bg-white rotate-1 scale-[1.02]' : flag ? 'border-amber-200 border-l-4 border-l-amber-400 bg-amber-50' : 'border-gray-100 hover:border-blue-200 hover:-translate-y-0.5'}`}
         >
             {/* Drag Handle - Always visible with left background */}
             <div
@@ -844,7 +845,7 @@ const SortableNoteItem: React.FC<SortableNoteItemProps> = ({
                 </div>
             </div>
             <div className="flex items-center gap-2 flex-1 p-2">
-                <span className={`text-sm font-bold min-w-[24px] ${flag ? 'text-amber-700' : 'text-blue-500'}`}>{index + 1}.</span>
+                <span className={`text-sm font-semibold min-w-[24px] ${flag ? 'text-amber-700' : 'text-blue-500'}`}>{index + 1}.</span>
                 <div className="flex-1 min-w-0 space-y-1">
                     <textarea
                         className={`input-field w-full text-sm resize-none ${flag ? 'bg-white border-amber-200' : 'bg-gray-50/50'}`}
@@ -922,7 +923,7 @@ const LinkEditRow: React.FC<LinkEditRowProps> = ({ label, value, onChange, isEdi
     return (
         <div className="border border-gray-100 rounded-lg p-3 bg-gray-50/50">
             <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-gray-700">{label}</span>
+                <span className="text-xs font-semibold text-gray-700">{label}</span>
                 {isEditing && !isEditMode && (
                     <button
                         type="button"

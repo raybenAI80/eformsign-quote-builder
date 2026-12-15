@@ -33,25 +33,30 @@
 
 
 :root {
-  /* Brand Colors */
-  --forcs-teal: #00a99d;
-  --forcs-teal-dark: #008a81;
-  --forcs-teal-light: #e6f7f6;
-  --forcs-blue: #2c5bf0;
-  /* eformsign Blue */
-  --forcs-blue-light: #eff6ff;
-  --forcs-blue-dark: #1e40af;
-  --forcs-yellow: #ffc107;
-  --forcs-red: #ef4444;
+  /* 편집기 팔레트 A(2026-12-15): 강조색은 견적서와 같은 네이비 하나. 견적서 출력은 --qd-* 만 쓰므로 영향 없음.
+     --forcs-teal/--forcs-blue 이름은 기존 클래스 호환을 위해 남기고 값만 네이비 단계로 돌린다. */
+  --forcs-navy: #0b3c66;
+  --forcs-navy-dark: #082e4f;
+  --forcs-navy-soft: #e8eff6;
+  --forcs-navy-line: #b9cbdd;
+  --forcs-teal: var(--forcs-navy);
+  --forcs-teal-dark: var(--forcs-navy-dark);
+  --forcs-teal-light: var(--forcs-navy-soft);
+  --forcs-blue: var(--forcs-navy);
+  --forcs-blue-light: var(--forcs-navy-soft);
+  --forcs-blue-dark: var(--forcs-navy-dark);
+  --forcs-yellow: #a97f2c;
+  --forcs-red: #b83a32;
+  --forcs-focus: rgba(11, 60, 102, 0.25);
 
   /* Semantic Colors */
-  --forcs-background: #f8fafc;
+  --forcs-background: #f3f5f8;
   --forcs-surface: #ffffff;
-  --forcs-border: #e2e8f0;
+  --forcs-border: #d8dee5;
 
   /* Text Colors */
-  --forcs-text: #0f172a;
-  --forcs-text-muted: #64748b;
+  --forcs-text: #1a1a1a;
+  --forcs-text-muted: #5b6672;
 
   /* Typography */
   --font-sans: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
@@ -175,11 +180,10 @@ h4,
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 9999px;
-  /* Full Rounded */
+  border-radius: 8px;
   font-weight: 600;
   font-size: 0.875rem;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   cursor: pointer;
 }
 
@@ -188,27 +192,19 @@ h4,
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 9999px;
-  /* Full Rounded */
+  border-radius: 8px;
   font-weight: 600;
   font-size: 0.875rem;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   cursor: pointer;
   background: var(--forcs-teal);
   color: white;
   padding: 0.625rem 1.5rem;
-  box-shadow: 0 2px 4px rgba(0, 169, 157, 0.2);
   border: 1px solid transparent;
 }
 
 .btn-primary:hover {
   background: var(--forcs-teal-dark);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(0, 169, 157, 0.3);
-}
-
-.btn-primary:active {
-  transform: translateY(0);
 }
 
 .btn-secondary {
@@ -216,11 +212,10 @@ h4,
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 9999px;
-  /* Full Rounded */
+  border-radius: 8px;
   font-weight: 600;
   font-size: 0.875rem;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   cursor: pointer;
   background: white;
   color: var(--forcs-text-muted);
@@ -240,9 +235,9 @@ h4,
   justify-content: center;
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: 50%;
+  border-radius: 8px;
   color: var(--forcs-text-muted);
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-icon:hover {
@@ -257,7 +252,7 @@ h4,
   left: 0;
   right: 0;
   height: 6px;
-  background: linear-gradient(90deg, var(--forcs-blue) 0%, var(--forcs-teal) 100%);
+  background: var(--forcs-navy);
 }
 
 .brand-watermark-bottom {
@@ -274,7 +269,7 @@ h4,
 
 .quote-number-box {
   background: var(--forcs-teal-light);
-  border: 1px solid #b2dfdb;
+  border: 1px solid var(--forcs-navy-line);
   border-radius: 8px;
   padding: 1rem;
 }
@@ -285,13 +280,13 @@ h4,
   border-radius: 8px;
   padding: 0.6rem 0.8rem;
   font-size: 0.9rem;
-  transition: all 0.2s;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .input-field:focus {
   outline: none;
-  border-color: var(--forcs-teal);
-  box-shadow: 0 0 0 3px var(--forcs-teal-light);
+  border-color: var(--forcs-navy);
+  box-shadow: 0 0 0 3px var(--forcs-focus);
 }
 
 .card {
@@ -299,13 +294,6 @@ h4,
   border: 1px solid var(--forcs-border);
   border-radius: 12px;
   padding: 1.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  transition: all 0.2s;
-}
-
-.card:hover {
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
-  border-color: #cbd5e1;
 }
 
 /* Scrollbar */
@@ -351,23 +339,11 @@ h4,
   font-style: italic;
 }
 
-/* Pulse Ring Animation for Step Navigation */
-@keyframes pulse-ring {
-  0% {
-    box-shadow: 0 0 0 0 rgba(44, 91, 240, 0.4);
-  }
-
-  70% {
-    box-shadow: 0 0 0 8px rgba(44, 91, 240, 0);
-  }
-
-  100% {
-    box-shadow: 0 0 0 0 rgba(44, 91, 240, 0);
-  }
-}
-
-.animate-pulse-ring {
-  animation: pulse-ring 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+/* 편집기 화면 한국어 줄바꿈 (klreq §7.1). 견적서 출력에는 걸지 않는다(편집 영역·헤더·모달에만). */
+.editor-kr {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-break: strict;
 }
 
 /* RichTextEditor placeholder */
@@ -386,4 +362,17 @@ h4,
 }
 .notes-kr-balance {
   text-wrap: balance;
+}
+
+/* 알림(sonner): 바탕은 흰색 하나로 두고 종류는 아이콘 색 하나로만 구분한다 */
+[data-sonner-toast][data-type='success'] [data-icon] { color: #2f7d5a; }
+[data-sonner-toast][data-type='error'] [data-icon] { color: #a8322b; }
+[data-sonner-toast][data-type='warning'] [data-icon] { color: #a97f2c; }
+[data-sonner-toast][data-type='info'] [data-icon] { color: var(--forcs-navy); }
+
+/* 편집기 글자 선택 색: 브라우저 기본 파랑 대신 네이비 연한 단계 */
+.editor-kr ::selection,
+.editor-kr::selection {
+  background: var(--forcs-navy-soft);
+  color: var(--forcs-text);
 }

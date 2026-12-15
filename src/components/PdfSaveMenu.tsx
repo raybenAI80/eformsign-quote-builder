@@ -126,14 +126,14 @@ export const PdfSaveSplitButton: React.FC<PdfSaveSplitButtonProps> = ({ layout, 
     onExportAs(next);
   };
 
-  const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a99d] focus-visible:ring-offset-1';
+  const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--forcs-focus)] focus-visible:ring-offset-1';
 
   return (
     <>
-      <div ref={wrapRef} className="inline-flex items-stretch rounded-md shadow-md">
+      <div ref={wrapRef} className="inline-flex h-8 items-stretch rounded-lg">
         {/* Export PDF — 기억된 방식으로 저장 */}
         <button
-          className={`inline-flex items-center gap-1 rounded-l-md bg-[#00a99d] px-2 sm:px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#008a81] ${focusRing}`}
+          className={`inline-flex items-center gap-1 rounded-l-lg bg-[var(--forcs-navy)] px-2 sm:px-3 text-xs font-semibold text-white hover:bg-[var(--forcs-navy-dark)] transition-colors ${focusRing}`}
           onClick={onExport}
           title="PDF / 인쇄"
         >
@@ -147,7 +147,7 @@ export const PdfSaveSplitButton: React.FC<PdfSaveSplitButtonProps> = ({ layout, 
         {/* 저장 방식 메뉴 */}
         <button
           ref={caretRef}
-          className={`inline-flex items-center rounded-r-md border-l border-white/40 bg-[#00a99d] px-1.5 text-white hover:bg-[#008a81] ${focusRing}`}
+          className={`inline-flex items-center rounded-r-lg border-l border-white/30 bg-[var(--forcs-navy)] px-1.5 text-white hover:bg-[var(--forcs-navy-dark)] transition-colors ${focusRing}`}
           onClick={() => (open ? closeMenu(false) : openMenu())}
           onKeyDown={onCaretKeyDown}
           aria-haspopup="menu"
@@ -170,7 +170,7 @@ export const PdfSaveSplitButton: React.FC<PdfSaveSplitButtonProps> = ({ layout, 
             role="menu"
             aria-label="PDF 쪽 구성"
             onKeyDown={onMenuKeyDown}
-            className="fixed z-[1000] w-[344px] rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl [word-break:keep-all] [overflow-wrap:break-word] [line-break:strict]"
+            className="fixed z-[1000] w-[344px] rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg [word-break:keep-all] [overflow-wrap:break-word] [line-break:strict]"
             style={{ top: pos.top, right: pos.right }}
           >
             <p role="presentation" className="px-3 pb-2 pt-2 text-xs text-gray-500">
@@ -189,13 +189,13 @@ export const PdfSaveSplitButton: React.FC<PdfSaveSplitButtonProps> = ({ layout, 
                   role="menuitemradio"
                   aria-checked={selected}
                   onClick={() => choose(opt.layout)}
-                  className={`flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00a99d] ${
-                    selected ? 'bg-[#e8f7f5]' : 'hover:bg-gray-50'
+                  className={`flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--forcs-focus)] ${
+                    selected ? 'bg-[var(--forcs-navy-soft)]' : 'hover:bg-gray-50'
                   }`}
                 >
-                  <span className="mt-0.5 flex h-4 w-4 flex-none items-center justify-center text-[#00a99d]">{selected && CHECK}</span>
+                  <span className="mt-0.5 flex h-4 w-4 flex-none items-center justify-center text-[var(--forcs-navy)]">{selected && CHECK}</span>
                   <span className="min-w-0">
-                    <span className="block text-[13px] font-bold text-gray-800">{opt.title}</span>
+                    <span className="block text-[13px] font-semibold text-gray-800">{opt.title}</span>
                     <span className="mt-0.5 block text-xs text-gray-500">{menuText.subtitles[opt.layout]}</span>
                   </span>
                 </button>

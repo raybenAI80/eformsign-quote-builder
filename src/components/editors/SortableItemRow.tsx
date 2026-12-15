@@ -28,7 +28,7 @@ const MmInput: React.FC<{ value: number; onChange: (v: number) => void }> = ({ v
     const shown = parseNum(text) === value || (text === '' && value === 0) ? text : String(value);
     return (
         <input
-            className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-right text-sm tabular-nums outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+            className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-right text-sm tabular-nums outline-none transition-colors bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
             type="text"
             // numeric-input-ok: M/M 은 소수 1자리(0.5 등)를 받아야 하고 천 단위 쉼표가 필요 없다
             inputMode="decimal"
@@ -92,14 +92,14 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
 
     // 섹션별 배경색 정의
     const sectionBgColors: Record<string, string> = {
-        SaaS: 'bg-blue-50/50',
-        Credit: 'bg-purple-50/50',
-        Service: 'bg-teal-50/50',
-        Option: 'bg-amber-50/50',
-        License: 'bg-blue-50/50',
-        ThirdParty: 'bg-purple-50/50',
-        Labor: 'bg-teal-50/50',
-        Tenant: 'bg-amber-50/50',
+        SaaS: 'bg-gray-50',
+        Credit: 'bg-gray-50',
+        Service: 'bg-gray-50',
+        Option: 'bg-gray-50',
+        License: 'bg-gray-50',
+        ThirdParty: 'bg-gray-50',
+        Labor: 'bg-gray-50',
+        Tenant: 'bg-gray-50',
     };
     // 구분 선택 목록: 견적서 종류에 맞는 4종만. 지금 행의 구분이 목록 밖이면(종류를 바꾼 경우) 그 구분도 남겨 둔다.
     const sectionOptions = categoryLabels.filter(
@@ -124,7 +124,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, x: -20 }}
-            className={`group relative flex rounded-xl border ${sectionBg} shadow-sm transition-all duration-200 overflow-hidden ${isDragging ? 'shadow-xl ring-2 ring-[var(--forcs-blue)] rotate-1 scale-[1.02] z-50' : 'hover:border-[var(--forcs-blue-light)] hover:shadow-md hover:-translate-y-0.5'
+            className={`group relative flex rounded-xl border ${sectionBg} transition-colors duration-200 overflow-hidden ${isDragging ? 'shadow-xl ring-2 ring-[var(--forcs-blue)] rotate-1 scale-[1.02] z-50' : 'hover:border-[var(--forcs-blue-light)] hover:-translate-y-0.5'
                 } ${isFocused ? 'ring-1 ring-[var(--forcs-blue)] border-[var(--forcs-blue)]' : 'border-[var(--forcs-border)]'}`}
             onClick={onFocus}
         >
@@ -152,7 +152,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                 <div className="sm:col-span-12 flex gap-2">
                     <div className="relative">
                         <select
-                            className="h-9 appearance-none rounded-lg border border-gray-200 bg-gray-50 pl-3 pr-8 text-xs font-medium outline-none focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] transition-all cursor-pointer hover:bg-gray-100"
+                            className="h-9 appearance-none rounded-lg border border-gray-200 bg-gray-50 pl-3 pr-8 text-xs font-medium outline-none focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] transition-colors cursor-pointer hover:bg-gray-100"
                             value={item.section}
                             onChange={e => onUpdate({ section: e.target.value as QuoteItem['section'] })}
                         >
@@ -167,7 +167,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                         </div>
                     </div>
                     <input
-                        className="flex-1 rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium outline-none focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] transition-all placeholder:text-gray-300"
+                        className="flex-1 rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium outline-none focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] transition-colors placeholder:text-gray-300"
                         value={item.item}
                         onChange={e => onUpdate({ item: e.target.value })}
                         placeholder="항목명을 입력"
@@ -194,7 +194,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                                 구분
                             </span>
                             <input
-                                className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                                className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-colors bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
                                 list={divisionListId}
                                 value={item.division ?? ''}
                                 onChange={e => onUpdate({ division: e.target.value })}
@@ -213,7 +213,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                                     등급
                                 </span>
                                 <input
-                                    className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                                    className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-colors bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
                                     list={gradeListId}
                                     value={item.grade ?? ''}
                                     onChange={e => onUpdate({ grade: e.target.value })}
@@ -233,7 +233,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                                     단위
                                 </span>
                                 <input
-                                    className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                                    className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-colors bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
                                     value={item.unitLabel ?? ''}
                                     onChange={e => onUpdate({ unitLabel: e.target.value })}
                                     placeholder="예: 4Core"
@@ -255,7 +255,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                                 비고
                             </span>
                             <textarea
-                                className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                                className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-colors bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
                                 rows={2}
                                 value={item.remark ?? ''}
                                 onChange={e => onUpdate({ remark: e.target.value })}
@@ -278,7 +278,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                             <MmInput value={item.qty} onChange={qty => onUpdate({ qty })} />
                         ) : (
                         <ThousandsInput
-                            className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-right text-sm tabular-nums outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                            className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-right text-sm tabular-nums outline-none transition-colors bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
                             value={item.qty > 0 ? item.qty : 0}
                             onValueChange={next => {
                                 let newQty = typeof next === 'number' ? next : 0;
@@ -303,7 +303,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                         </span>
                         <ThousandsInput
                             allowText
-                            className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-right text-sm tabular-nums outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                            className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-right text-sm tabular-nums outline-none transition-colors bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
                             value={item.unitPrice}
                             onValueChange={next => onUpdate({ unitPrice: next })}
                             placeholder="0"
@@ -317,7 +317,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                             할인단가
                         </span>
                         <ThousandsInput
-                            className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-right text-sm tabular-nums outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                            className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-right text-sm tabular-nums outline-none transition-colors bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
                             value={isEditingOfferPrice ? parseThousands(localOfferPrice) : computedOfferPrice}
                             onFocus={handleOfferPriceFocus}
                             onValueChange={next => handleOfferPriceChange(typeof next === 'number' ? next : 0)}

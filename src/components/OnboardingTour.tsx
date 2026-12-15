@@ -212,7 +212,7 @@ export const OnboardingTour: React.FC<OnboardingTourPropsWithTab> = ({ run, onCo
             locale={koreanLocale}
             styles={{
                 options: {
-                    primaryColor: '#0070B0',
+                    primaryColor: '#0B3C66',
                     zIndex: 10000,
                 },
                 tooltip: {
@@ -236,7 +236,7 @@ export const OnboardingTour: React.FC<OnboardingTourPropsWithTab> = ({ run, onCo
                     marginRight: 8,
                 },
                 buttonSkip: {
-                    color: '#999',
+                    color: '#5B6672',
                 },
             }}
         />

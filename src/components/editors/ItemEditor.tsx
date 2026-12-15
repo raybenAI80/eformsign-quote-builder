@@ -40,12 +40,12 @@ const isEditableSection = (section: string, isOnprem: boolean): boolean =>
 const ONPREM_QUICK_ADD_GROUPS: ReadonlyArray<{ section: CategorySection; headingClass: string; keys: readonly string[] }> = [
   {
     section: 'License',
-    headingClass: 'text-blue-600',
+    headingClass: 'text-gray-500',
     keys: ['onpremLicenseProd', 'onpremLicenseDev', 'onpremAccount', 'onpremDialogueFlow', 'onpremSealManagement'],
   },
-  { section: 'ThirdParty', headingClass: 'text-purple-600', keys: ['onpremThirdParty'] },
-  { section: 'Labor', headingClass: 'text-teal-600', keys: ['onpremIntegration'] },
-  { section: 'Tenant', headingClass: 'text-amber-600', keys: ['onpremTenant'] },
+  { section: 'ThirdParty', headingClass: 'text-gray-500', keys: ['onpremThirdParty'] },
+  { section: 'Labor', headingClass: 'text-gray-500', keys: ['onpremIntegration'] },
+  { section: 'Tenant', headingClass: 'text-gray-500', keys: ['onpremTenant'] },
 ];
 
 interface ItemEditorProps {
@@ -152,14 +152,14 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
     <div className="space-y-8 pb-20 relative">
       {/* Section Header */}
       <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
             <line x1="3" y1="6" x2="21" y2="6" />
             <path d="M16 10a4 4 0 0 1-8 0" />
           </svg>
         </div>
-        <h2 className="text-lg font-bold text-gray-900">항목 관리</h2>
+        <h2 className="text-lg font-semibold text-gray-900">항목 관리</h2>
         <span className="ml-auto text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
           총 {items.length}개
         </span>
@@ -168,11 +168,10 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
       <fieldset disabled={!isEditing} className={!isEditing ? 'opacity-60' : ''}>
         <div className="space-y-6">
           {/* Quick Add Toolbar */}
-          <div className="rounded-xl border border-[var(--forcs-border)] bg-white p-5 shadow-sm transition-all hover:shadow-md">
+          <div className="rounded-xl border border-[var(--forcs-border)] bg-white p-5 transition-colors">
             <div className="mb-6 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="h-2 w-2 rounded-full bg-[var(--forcs-blue)]"></div>
-                <h3 className="text-sm font-bold text-[var(--forcs-text)]">항목 편집</h3>
+                                <h3 className="text-sm font-semibold text-[var(--forcs-text)]">항목 편집</h3>
                 <button
                   onClick={() => setShowCategoryEditor(true)}
                   className="ml-2 text-[10px] font-medium text-gray-400 hover:text-[var(--forcs-blue)] transition-colors flex items-center gap-1"
@@ -190,8 +189,8 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
               <div className="flex rounded-lg bg-gray-100 p-1">
                 <button
                   onClick={() => setActiveSector('general')}
-                  className={`rounded-md px-3 py-1.5 text-xs font-bold transition-all ${activeSector === 'general'
-                    ? 'bg-white text-[var(--forcs-blue)] shadow-sm'
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${activeSector === 'general'
+                    ? 'bg-white text-[var(--forcs-blue)]'
                     : 'text-gray-500 hover:text-gray-700'
                     }`}
                 >
@@ -199,8 +198,8 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                 </button>
                 <button
                   onClick={() => setActiveSector('public')}
-                  className={`rounded-md px-3 py-1.5 text-xs font-bold transition-all ${activeSector === 'public'
-                    ? 'bg-white text-[var(--forcs-blue)] shadow-sm'
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${activeSector === 'public'
+                    ? 'bg-white text-[var(--forcs-blue)]'
                     : 'text-gray-500 hover:text-gray-700'
                     }`}
                 >
@@ -208,8 +207,8 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                 </button>
                 <button
                   onClick={() => setActiveSector('subsidy')}
-                  className={`rounded-md px-3 py-1.5 text-xs font-bold transition-all ${activeSector === 'subsidy'
-                    ? 'bg-white text-[var(--forcs-blue)] shadow-sm'
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${activeSector === 'subsidy'
+                    ? 'bg-white text-[var(--forcs-blue)]'
                     : 'text-gray-500 hover:text-gray-700'
                     }`}
                 >
@@ -221,8 +220,8 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
 
             {/* 지원사업용 선택 시: 지원율 입력 */}
             {activeSector === 'subsidy' && (
-              <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-green-200 bg-green-50 p-3">
-                <label className="text-xs font-bold text-green-700">지원율 (%)</label>
+              <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                <label className="text-xs font-semibold text-gray-700">지원율 (%)</label>
                 <input
                   type="text"
                   // numeric-input-ok: 지원율(%) 소수 입력, 천 단위 쉼표 없음
@@ -237,7 +236,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                     const clamped = Math.max(0, Math.min(100, Number.isFinite(n) ? n : 0));
                     onSubsidyRateChange?.(clamped);
                   }}
-                  className="w-24 rounded border border-green-300 bg-white px-2 py-1 text-sm text-right focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                  className="w-24 h-8 rounded-lg border border-gray-300 bg-white px-2 text-sm text-right tabular-nums focus:border-[var(--forcs-navy)] focus:outline-none focus:ring-2 focus:ring-[var(--forcs-focus)]"
                 />
                 <span className="text-xs text-gray-600">
                   지원금 = 정가합계 × 지원율 · 부가세 = 정가합계 × 10% · 합계 = 정가합계 + 부가세 − 지원금
@@ -247,10 +246,10 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
 
             {/* Category Editor Modal */}
             {showCategoryEditor && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowCategoryEditor(false)}>
-                <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-sm" onClick={e => e.stopPropagation()}>
+              <div className="editor-kr fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setShowCategoryEditor(false)}>
+                <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm" onClick={e => e.stopPropagation()}>
                   <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-bold text-gray-900">항목 라벨 편집</h3>
+                    <h3 className="text-lg font-semibold text-gray-900">항목 라벨 편집</h3>
                     <button onClick={() => setShowCategoryEditor(false)} className="text-gray-400 hover:text-gray-600">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M18 6L6 18M6 6l12 12" />
@@ -286,7 +285,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                         setShowCategoryEditor(false);
                         toast.success('카테고리 라벨이 저장되었습니다.');
                       }}
-                      className="px-6 py-2 bg-blue-600 text-white text-sm font-bold rounded-lg hover:bg-blue-700 transition-colors shadow-md"
+                      className="inline-flex h-9 items-center rounded-lg bg-[var(--forcs-navy)] px-5 text-sm font-semibold text-white hover:bg-[var(--forcs-navy-dark)] transition-colors"
                     >
                       저장
                     </button>
@@ -299,7 +298,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
               <div className="space-y-6" data-testid="onprem-quick-add">
                 {ONPREM_QUICK_ADD_GROUPS.map(group => (
                   <div key={group.section}>
-                    <h4 className={`mb-3 text-xs font-bold tracking-wider ${group.headingClass}`}>항목: {getLabel(group.section)}</h4>
+                    <h4 className={`mb-3 text-xs font-semibold ${group.headingClass}`}>항목: {getLabel(group.section)}</h4>
                     <div className="flex flex-wrap gap-2">
                       {group.keys.map(key => {
                         const item = QUICK_ADD_CATALOG[key];
@@ -313,7 +312,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                               actions.addManyRows(item.factory, 1);
                               toast.success(`${item.label} 항목을 추가했습니다.`);
                             }}
-                            className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all hover:shadow-md active:scale-95 ${item.style}`}
+                            className="inline-flex h-8 items-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-50"
                           >
                             + {item.label}
                           </button>
@@ -324,12 +323,12 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                 ))}
                 {ONPREM_SECTIONS.filter(sec => items.some(it => it.section === sec)).length > 0 && (
                   <div className="space-y-3 border-t border-gray-100 pt-4" data-testid="onprem-section-notes">
-                    <h4 className="text-xs font-bold tracking-wider text-gray-500">구분 표 아래 참고 문구</h4>
+                    <h4 className="text-xs font-semibold text-gray-500">구분 표 아래 참고 문구</h4>
                     {ONPREM_SECTIONS.filter(sec => items.some(it => it.section === sec)).map(sec => (
                       <label key={sec} className="block">
                         <span className="mb-1 block text-[11px] font-semibold text-gray-500">{getLabel(sec)}</span>
                         <textarea
-                          className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                          className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-colors bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
                           rows={3}
                           value={onpremSectionNote(sectionNotes, sec)}
                           onChange={e => onSectionNotesChange?.(sec, e.target.value)}
@@ -346,7 +345,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
             <div className="space-y-6">
               {/* 1. Document (문서) */}
               <div>
-                <h4 className="mb-3 text-xs font-bold text-blue-600 tracking-wider">항목: {getLabel('SaaS')}</h4>
+                <h4 className="mb-3 text-xs font-semibold text-gray-500">항목: {getLabel('SaaS')}</h4>
                 <div className="flex flex-wrap gap-2">
                   {(activeSector === 'public'
                     ? ['public1k']
@@ -361,7 +360,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                           actions.addManyRows(item.factory, 1);
                           toast.success(`${item.label}을 추가했습니다.`);
                         }}
-                        className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all hover:shadow-md active:scale-95 ${item.style}`}
+                        className="inline-flex h-8 items-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-50"
                       >
                         + {item.label}
                       </button>
@@ -372,7 +371,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
 
               {/* 2. Credit (크레딧) */}
               <div>
-                <h4 className="mb-3 text-xs font-bold text-purple-600 tracking-wider">항목: {getLabel('Credit')}</h4>
+                <h4 className="mb-3 text-xs font-semibold text-gray-500">항목: {getLabel('Credit')}</h4>
                 <div className="flex flex-wrap gap-2">
                   {['credit100k'].map(key => {
                     const item = QUICK_ADD_CATALOG[key];
@@ -384,7 +383,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                           actions.addManyRows(item.factory, 1);
                           toast.success(`${item.label}을 추가했습니다.`);
                         }}
-                        className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all hover:shadow-md active:scale-95 ${item.style}`}
+                        className="inline-flex h-8 items-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-50"
                       >
                         + {item.label}
                       </button>
@@ -395,7 +394,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
 
               {/* 3. Premium Service (프리미엄 서비스) */}
               <div>
-                <h4 className="mb-3 text-xs font-bold text-teal-600 tracking-wider">항목: {getLabel('Service')}</h4>
+                <h4 className="mb-3 text-xs font-semibold text-gray-500">항목: {getLabel('Service')}</h4>
                 <div className="flex flex-wrap gap-2">
                   {(activeSector === 'public'
                     ? ['setupGeneral', 'setupAccount', 'training1h', 'brandingKakao', 'brandingSms', 'brandingEmail']
@@ -410,7 +409,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                           actions.addManyRows(item.factory, 1);
                           toast.success(`${item.label}을 추가했습니다.`);
                         }}
-                        className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all hover:shadow-md active:scale-95 ${item.style}`}
+                        className="inline-flex h-8 items-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-50"
                       >
                         + {item.label}
                       </button>
@@ -422,7 +421,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
               {/* 4. Additional Options (추가 옵션) */}
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-xs font-bold text-amber-600 tracking-wider">항목: {getLabel('Option')}</h4>
+                  <h4 className="text-xs font-semibold text-gray-500">항목: {getLabel('Option')}</h4>
                   <button
                     onClick={() => {
                       const allOptions = [
@@ -444,7 +443,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                       });
                       toast.success('모든 추가 옵션이 추가되었습니다.');
                     }}
-                    className="text-[10px] font-bold text-[var(--forcs-blue)] hover:bg-blue-50 px-2 py-1 rounded transition-colors"
+                    className="inline-flex h-7 items-center rounded-lg px-2 text-xs font-semibold text-[var(--forcs-navy)] hover:bg-gray-100 transition-colors"
                   >
                     + 모두 추가
                   </button>
@@ -470,7 +469,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                           actions.addManyRows(item.factory, 1);
                           toast.success(`${item.label}을 추가했습니다.`);
                         }}
-                        className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all hover:shadow-md active:scale-95 ${item.style}`}
+                        className="inline-flex h-8 items-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-50"
                       >
                         + {item.label}
                       </button>
@@ -509,8 +508,8 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
 
             {
               items.length === 0 && (
-                <div className="flex h-48 flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50/50 text-sm text-gray-400 transition-colors hover:bg-gray-50 hover:border-gray-300">
-                  <div className="rounded-full bg-white p-4 shadow-sm ring-1 ring-gray-100">
+                <div className="flex h-48 flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 text-sm text-gray-400 transition-colors hover:bg-gray-50 hover:border-gray-300">
+                  <div className="rounded-full bg-white p-4 ring-1 ring-gray-100">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-300">
                       <path d="M12 5v14M5 12h14" />
                     </svg>
@@ -527,12 +526,12 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
       </fieldset >
 
       {/* Sticky Summary Bar */}
-      < div className="sticky bottom-0 z-20 -mx-6 -mb-6 border-t border-[var(--forcs-border)] bg-white/90 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] backdrop-blur-md sm:mx-0 sm:mb-0 sm:rounded-2xl sm:border sm:shadow-lg" >
+      < div className="sticky bottom-0 z-20 -mx-6 -mb-6 border-t border-[var(--forcs-border)] bg-white p-4 sm:mx-0 sm:mb-0 sm:rounded-xl sm:border" >
         <div className="flex items-center justify-between">
           <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] font-medium text-gray-500 uppercase tracking-wider">총 견적 금액</span>
+            <span className="text-xs font-medium text-gray-500">총 견적 금액</span>
             <div className="flex items-baseline gap-2">
-              <span className="text-lg font-bold text-[var(--forcs-blue)]">{toKRW(calculation.grand)}</span>
+              <span className="text-lg font-semibold tabular-nums text-[var(--forcs-navy)]">{toKRW(calculation.grand)}</span>
               {showDiscount !== false && calculation.discountAmount > 0 && (
                 <span className="text-xs text-gray-400 line-through">
                   정가 {toKRW(calculation.msrpSum)}
@@ -544,8 +543,8 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
             <div className="hidden sm:flex flex-col items-end text-xs text-gray-500">
               <span>공급가 합계: {toKRW(calculation.supplyPriceSum)}</span>
               {showDiscount !== false && calculation.discountAmount > 0 && (
-                <span className={`${activeSector === 'subsidy' ? 'text-green-600' : 'text-red-500'} font-medium`}>
-                  ★ {activeSector === 'subsidy' ? '지원 금액' : '할인 금액'} ({calculation.totalDiscountPct.toFixed(0)}%): -{toKRW(calculation.discountAmount)}
+                <span className="font-medium text-[var(--forcs-navy)]">
+                  {activeSector === 'subsidy' ? '지원 금액' : '할인 금액'} ({calculation.totalDiscountPct.toFixed(0)}%): -{toKRW(calculation.discountAmount)}
                 </span>
               )}
               <span>부가세({calculation.vatRate}%): {toKRW(calculation.vatSum)}</span>
@@ -554,7 +553,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
               )}
             </div>
             <button
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white shadow-md transition-transform active:scale-95 hover:bg-slate-800"
+              className="inline-flex h-9 items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             >
               위로

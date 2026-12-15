@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Icon } from '../common/Icon';
 import { QuoteSnapshot, QuotePreset } from '../../types';
 import { toast } from 'sonner';
 import { nf } from '../../utils/formatters';
@@ -78,7 +79,7 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                     )}
                 </div>
 
-                <div className='rounded-2xl border border-[var(--forcs-border)] bg-white p-5 shadow-sm'>
+                <div className='rounded-xl border border-[var(--forcs-border)] bg-white p-5'>
                     <div className='flex gap-2 mb-6'>
                         <input
                             className='input-field flex-1'
@@ -94,7 +95,7 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                             }}
                         />
                         <button
-                            className='px-4 py-2 bg-blue-600 text-white text-sm font-bold rounded-lg shadow-sm hover:bg-blue-700 transition-colors whitespace-nowrap flex items-center gap-1.5'
+                            className='px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors whitespace-nowrap flex items-center gap-1.5'
                             onClick={() => {
                                 actions.saveSnapshot(snapshotLabel);
                                 setSnapshotLabel('');
@@ -113,7 +114,7 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                     <div className='space-y-3 max-h-[400px] overflow-y-auto custom-scrollbar pr-1'>
                         {history.length === 0 ? (
                             <div className="flex h-32 flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-gray-400">
-                                <span className="text-2xl mb-2">🕰️</span>
+                                <Icon name="history" className="mb-2" />
                                 <p className="text-sm">저장된 버전이 없습니다.</p>
                             </div>
                         ) : (
@@ -122,15 +123,15 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                                 return (
                                     <div
                                         key={snap.id}
-                                        className={`group relative flex items-center justify-between rounded-xl border p-4 transition-all ${isPreviewing
+                                        className={`group relative flex items-center justify-between rounded-xl border p-4 transition-colors ${isPreviewing
                                             ? 'border-[var(--forcs-blue)] bg-blue-50/50 ring-1 ring-[var(--forcs-blue)]'
-                                            : 'border-[var(--forcs-border)] bg-white hover:border-[var(--forcs-blue)] hover:shadow-md'
+                                            : 'border-[var(--forcs-border)] bg-white hover:border-[var(--forcs-blue)]'
                                             }`}
                                     >
                                         <div className="flex-1 min-w-0 mr-4">
                                             {/* 버전명 라인 */}
                                             <div className='flex items-center gap-2 mb-2'>
-                                                <span className='font-bold text-[var(--forcs-text)] truncate text-sm'>
+                                                <span className='font-semibold text-[var(--forcs-text)] truncate text-sm'>
                                                     {snap.meta.quoteNo || '견적번호 없음'}
                                                 </span>
                                                 {isPreviewing && (
@@ -143,13 +144,13 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                                             {/* 메모 표시 (있을 경우) */}
                                             {snap.label && (
                                                 <div className='mb-2 flex items-center gap-1.5'>
-                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-amber-500 shrink-0">
+                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-400 shrink-0">
                                                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                                                         <polyline points="14 2 14 8 20 8" />
                                                         <line x1="16" y1="13" x2="8" y2="13" />
                                                         <line x1="16" y1="17" x2="8" y2="17" />
                                                     </svg>
-                                                    <span className='text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md font-medium'>
+                                                    <span className="text-xs text-gray-600 bg-gray-100 px-2 py-0.5 rounded-md font-medium">
                                                         {snap.label}
                                                     </span>
                                                 </div>
@@ -167,7 +168,7 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                                                 <span className="w-px h-3 bg-gray-300"></span>
                                                 <span>항목 {snap.items.length}개</span>
                                                 <span className="w-px h-3 bg-gray-300"></span>
-                                                <span className="font-bold text-[var(--forcs-blue)]">
+                                                <span className="font-semibold text-[var(--forcs-blue)]">
                                                     {nf.format(snap.summary.grand)}원
                                                 </span>
                                                 <span className="w-px h-3 bg-gray-300"></span>
@@ -193,7 +194,7 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
 
                                             {/* Restore Button */}
                                             <button
-                                                className='rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700'
+                                                className='rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700'
                                                 onClick={() => {
                                                     const restore = () => {
                                                         actions.restoreSnapshot(snap.id);
@@ -242,7 +243,7 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                         현재 작성된 내용을 나중에 다시 사용할 수 있도록 템플릿으로 저장합니다.
                     </p>
                 </div>
-                <div className='rounded-2xl border border-[var(--forcs-border)] bg-white p-5 shadow-sm'>
+                <div className='rounded-xl border border-[var(--forcs-border)] bg-white p-5'>
                     <div className='flex gap-2'>
                         <input
                             className='input-field flex-1'
@@ -258,7 +259,7 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                             }}
                         />
                         <button
-                            className='px-4 py-2 bg-purple-600 text-white text-sm font-bold rounded-lg shadow-sm hover:bg-purple-700 transition-colors whitespace-nowrap flex items-center gap-1.5'
+                            className='px-4 py-2 bg-purple-600 text-white text-sm font-semibold rounded-lg hover:bg-purple-700 transition-colors whitespace-nowrap flex items-center gap-1.5'
                             onClick={() => {
                                 if (!templateName.trim()) {
                                     toast.error('템플릿 이름을 입력해 주세요.');
@@ -280,12 +281,12 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                     {/* 저장된 템플릿 목록 */}
                     {presets && presets.length > 0 && (
                         <div className="mt-4 pt-4 border-t border-gray-100">
-                            <h3 className="text-xs font-bold text-gray-500 mb-3">저장된 템플릿 ({presets.length})</h3>
+                            <h3 className="text-xs font-semibold text-gray-500 mb-3">저장된 템플릿 ({presets.length})</h3>
                             <div className="space-y-2">
                                 {presets.map(preset => (
                                     <div
                                         key={preset.id}
-                                        className="group flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 hover:border-blue-300 hover:bg-blue-50/50 transition-all"
+                                        className="group flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 hover:border-blue-300 hover:bg-blue-50/50 transition-colors"
                                     >
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-2">
@@ -319,7 +320,7 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                                                         toast.success('템플릿이 적용되었습니다.');
                                                     }
                                                 }}
-                                                className="rounded-lg bg-blue-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-blue-700"
+                                                className="rounded-lg bg-blue-600 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-blue-700"
                                             >
                                                 적용
                                             </button>
