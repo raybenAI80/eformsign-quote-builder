@@ -27,7 +27,8 @@ const height = Number(arg('height', 768));
 // 투어 단계 제목과 대상, 그 단계에서 보여야 하는 탭 제목 (OnboardingTour.tsx 와 같은 순서)
 const EXPECTED = [
   { title: '견적서 빌더 사용가이드', target: null },
-  { title: '작업 단계', target: '[data-tour="step-bar"]' },
+  // 견적서 종류 4가지(구축형 포함)를 안내하는지 본다
+  { title: '작업 단계', target: '[data-tour="step-bar"]', bodyIncludes: '견적서 종류(일반·공공·AI·구축형)' },
   { title: '기본 정보', target: '[data-tour="workspace"]', tabHeading: '견적 정보' },
   { title: '항목', target: '[data-tour="step-bar"]', tabHeading: '항목 관리' },
   { title: '실시간 미리보기', target: '[data-tour="preview-panel"]' },
@@ -69,13 +70,14 @@ try {
       const head = el.querySelector('h2, h3');
       const overflow = [...el.querySelectorAll('*')].some(n => n.scrollHeight > n.clientHeight + 1 && getComputedStyle(n).overflowY !== 'visible')
         || [...el.querySelectorAll('*')].some(n => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflowX !== 'visible');
-      return { title: head?.textContent?.trim() ?? '', top: r.top, bottom: r.bottom, left: r.left, right: r.right, overflow };
+      return { title: head?.textContent?.trim() ?? '', body: el.textContent ?? '', top: r.top, bottom: r.bottom, left: r.left, right: r.right, overflow };
     });
     const tag = `${label} step ${i + 1}`;
     if (info.title !== exp.title) fail(`${tag}: 제목 "${info.title}" ≠ 기대 "${exp.title}" (건너뛴 단계가 있을 수 있다)`);
     if (info.top < 0 || info.left < 0 || info.bottom > height || info.right > width)
       fail(`${tag}: 말풍선이 화면 밖으로 나갔다 ${JSON.stringify(info)}`);
     if (info.overflow) fail(`${tag}: 말풍선 안 내용이 넘친다`);
+    if (exp.bodyIncludes && !info.body.includes(exp.bodyIncludes)) fail(`${tag}: 본문에 "${exp.bodyIncludes}" 가 없다`);
     if (exp.target) {
       const box = await page.locator(exp.target).first().boundingBox();
       if (!box || box.width === 0 || box.height === 0) fail(`${tag}: 대상 ${exp.target} 이 화면에 없다`);

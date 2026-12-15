@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { detectPlanType, detectSubscriptionTiers, findMismatchedNotes, isPersonalOnlySubscription, planBadgeLabel, referenceNoteTierMode } from './planType';
-import { PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
+import { detectPlanType, detectSubscriptionTiers, findMismatchedNotes, isPersonalOnlySubscription, mismatchBelongsLabel, mixedPlanLabel, planBadgeLabel, referenceNoteTierMode } from './planType';
+import { ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
 
 const item = (category: string) => ({ category });
 
@@ -105,5 +105,51 @@ describe('subscription tiers and badge label', () => {
     expect(planBadgeLabel([prepaid, sub('구독형 Business')])).toBe('충전형 + 구독형 Business');
     expect(planBadgeLabel([prepaid, sub('구독형 Personal')])).toBe('충전형 + 구독형 Personal');
     expect(planBadgeLabel([prepaid, sub('구독형 Business'), sub('구독형 Personal')])).toBe('충전형 + 구독형 Business + Personal');
+  });
+});
+
+describe('구축형(onprem) 요금제 유형', () => {
+  it('구축형 품목만 있으면 onprem, 다른 유형과 섞이면 mixed', () => {
+    expect(detectPlanType([item('구축형')])).toBe('onprem');
+    expect(detectPlanType([item('구축형'), item('Professional Services')])).toBe('onprem');
+    expect(detectPlanType([item('구축형'), item('문서 충전')])).toBe('mixed');
+    expect(detectPlanType([item('구축형'), item('구독형')])).toBe('mixed');
+  });
+
+  it('구축형 견적에서 기본 세트는 경고가 없다', () => {
+    expect(findMismatchedNotes(ONPREM_REFERENCE_NOTES, 'onprem')).toEqual([]);
+  });
+
+  it('구축형 견적에 남은 충전형 세트 문장은 유형별 이름이 붙는다(충전형·SaaS)', () => {
+    const found = findMismatchedNotes(PREPAID_REFERENCE_NOTES, 'onprem');
+    expect(found.map(f => f.belongs)).toEqual(['SaaS', '충전형', '충전형', '충전형', 'SaaS', 'SaaS', 'SaaS']);
+    expect(mismatchBelongsLabel(found)).toBe('SaaS·충전형');
+  });
+
+  it('구독형 세트의 구독형 전용 문장은 「구독형」', () => {
+    const found = findMismatchedNotes(SUBSCRIPTION_REFERENCE_NOTES, 'onprem');
+    expect(found.filter(f => f.belongs === '구독형').map(f => f.index)).toEqual([1, 2, 3]);
+  });
+
+  it('충전형·구독형 견적에 남은 구축형 문장은 「구축형」', () => {
+    const pre = findMismatchedNotes(ONPREM_REFERENCE_NOTES, 'prepaid');
+    expect(pre.length).toBeGreaterThan(0);
+    expect(new Set(pre.map(f => f.belongs))).toEqual(new Set(['구축형']));
+    expect(findMismatchedNotes(ONPREM_REFERENCE_NOTES, 'subscription').length).toBe(pre.length);
+  });
+
+  it('배지는 들어 있는 유형을 순서대로 잇는다', () => {
+    expect(planBadgeLabel([item('구축형')])).toBe('구축형');
+    expect(planBadgeLabel([item('구축형'), item('문서 충전')])).toBe('충전형 + 구축형');
+  });
+});
+
+describe('mixedPlanLabel', () => {
+  it('두 유형이면 조사를 붙여 잇는다', () => {
+    expect(mixedPlanLabel([{ category: '문서 충전' }, { category: '구독형' }])).toBe('충전형과 구독형');
+    expect(mixedPlanLabel([{ category: '구독형' }, { category: '구축형' }])).toBe('구독형과 구축형');
+  });
+  it('세 유형이면 쉼표로 잇는다', () => {
+    expect(mixedPlanLabel([{ category: '문서 충전' }, { category: '구독형' }, { category: '구축형' }])).toBe('충전형, 구독형, 구축형');
   });
 });

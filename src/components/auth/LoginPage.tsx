@@ -15,12 +15,12 @@ export const LoginPage: React.FC = () => {
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-50 p-4">
+        <div className="flex min-h-screen items-center justify-center bg-[var(--forcs-background)] p-4">
             <motion.div
                 initial={{ opacity: 0, y: 30 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, ease: "easeOut" }}
-                className="w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-2xl"
+                className="editor-kr w-full max-w-xl overflow-hidden rounded-xl border border-[var(--forcs-border)] bg-white shadow-sm"
             >
                 <div className="p-12 text-center">
                     <div className="mb-10 flex justify-center">
@@ -39,7 +39,7 @@ export const LoginPage: React.FC = () => {
                     <div className="space-y-4">
                         <button
                             onClick={signInWithGoogle}
-                            className="group relative flex w-full items-center justify-center gap-4 rounded-xl border border-gray-200 bg-white px-6 py-4 text-lg font-semibold text-gray-700 shadow-md transition-all hover:border-[var(--forcs-blue)] hover:shadow-lg active:scale-[0.99]"
+                            className="group relative flex w-full items-center justify-center gap-4 rounded-lg border border-gray-300 bg-white px-6 py-4 text-lg font-semibold text-gray-700 transition-colors hover:border-[var(--forcs-navy)] hover:bg-gray-50 active:scale-[0.99]"
                         >
                             <svg className="h-6 w-6" viewBox="0 0 24 24">
                                 <path
@@ -65,8 +65,7 @@ export const LoginPage: React.FC = () => {
                         </button>
 
                         <div className="flex items-center justify-center gap-2 pt-4">
-                            <span className="h-1.5 w-1.5 rounded-full bg-green-500"></span>
-                            <p className="text-sm font-medium text-gray-500">
+                                                        <p className="text-sm font-medium text-gray-500">
                                 @forcs.com 도메인 전용
                             </p>
                         </div>

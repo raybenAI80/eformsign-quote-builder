@@ -1,9 +1,9 @@
 // 출력물(PDF·PNG·미리보기) 브라우저 검증 일괄 실행기.
 // 운영 번들과 같은 방식(CSS 가 <link> 로 서빙, 해시 파일)으로 NODE_ENV=development 빌드(?bypass-auth 가 통하게)를 만들어 vite preview 로 한 번만 띄우고
-// (QB_BASE_URL) 검증 도구 11종을 차례로 실행한다. 하나라도 실패하면 exit 1. dev 서버는 CSS 가 <style> 이라 CSS 로드 결함을 못 잡으므로 기본으로 쓰지 않는다(--dev-server 로만).
+// (QB_BASE_URL) 검증 도구 12종을 차례로 실행한다. 하나라도 실패하면 exit 1. dev 서버는 CSS 가 <style> 이라 CSS 로드 결함을 못 잡으므로 기본으로 쓰지 않는다(--dev-server 로만).
 //   1 verify-pagination    PDF 쪽 구성(한 장/여러 쪽)·메뉴·기억·병합·PNG
 //   2 verify-payment-info  결제 정보 블록(Enterprise 견적에서만)
-//   3 verify-seal-options  직인 표시 카드 순서·기본값
+//   3 verify-seal-options  직인 표시 카드 순서·기본값·이미지 없으면 직인 없음·업로드하면 표시
 //   4 verify-png-button    헤더 PNG 저장 버튼
 //   5 verify-footer-copy   하단 강점 칸 문구 줄 나눔
 //   6 verify-pdf-menu-copy PDF 저장 메뉴 문구
@@ -12,9 +12,10 @@
 //   9 verify-print         브라우저 인쇄(Ctrl+P): 쪽 수가 PDF 버튼과 같고 빈 쪽 없음·견적서만 나옴 (dev 서버 대상. 빌드 번들 대상은 verify-print.mjs 단독 실행)
 //  10 verify-sum-area      합계 영역 금액 글자가 화면 DOM 과 같은 위치(「원」 겹침 없음) — 링크 CSS 상태의 PDF·PNG 를 화면 요소 크롭과 픽셀 비교
 //  11 verify-saved-quotes 저장된 견적서(멀티 견적): 깨진 저장소에서도 앱이 뜸·저장 실패 안내·탭 두 개 동시 저장·구분 이름 왕복·50개 한도·긴 이름 행·PDF 글자 층 공백 검색(단일·병합)
+//  12 verify-onprem       구축형 견적서: 종류 선택·빠른 추가·협의 필요 행·구분 소계·합계/총계/머리 견적금액 일치·금액 한 줄·PDF/PNG 파일 이름·PDF 글자
 // 1~4 는 관찰값만 출력하는 도구라서 이 실행기가 결과(results.json·표준 출력)를 읽어 기대값과 대조한다. 5·6 은 도구가 직접 exit 1 한다.
 //
-// 실행: npm run verify:export [-- <출력 폴더>] [--only pagination,payment,seal,png,footer,menu,overage,styles,print,sumarea,savedquotes] [--dev-server]
+// 실행: npm run verify:export [-- <출력 폴더>] [--only pagination,payment,seal,png,footer,menu,overage,styles,print,sumarea,savedquotes,onprem] [--dev-server]
 //   출력 폴더 기본값은 <저장소>/.work/verify-export. --only 의 값은 출력 폴더가 아니다(parseArgs).
 //   환경변수 파일(.env·.env.local)은 저장소 루트에서, 없으면(worktree) 메인 체크아웃에서 찾아 읽는다. 값은 출력하지 않는다.
 //     둘 다 없으면(CI) VITE_SUPABASE_URL·VITE_SUPABASE_ANON_KEY 는 호출자가 가짜 값으로 준다(앱이 없으면 throw 한다).
@@ -80,6 +81,14 @@ function checkPagination(dir) {
   eq('새로고침 후 기억된 방식', S.reload?.stored, 'paged');
   eq('Enter 로 저장 후 메뉴 닫힘', S['kbd-enter']?.menuClosed, true);
   eq('paged 모드에서도 PNG 는 한 장 이미지(너비)', S['png-in-paged-mode']?.width, 2246);
+  // 구축형: 인건비가 쪽을 넘는 시나리오라 2쪽 이상, 이어지는 쪽마다 「(계속)」 구분 행 다음에 인건비 열 이름 행
+  if (!(pages('onprem') >= 2)) f.push(`onprem PDF 쪽 수: ${pages('onprem')} (기대 2 이상)`);
+  const cont = S.onprem?.laborCont ?? [];
+  if (!cont.length) f.push('onprem: 인건비가 이어지는 쪽이 없음(시나리오가 쪽을 넘지 않음)');
+  for (const c of cont) {
+    if (!/계속/.test(c.firstRow)) f.push(`onprem 쪽 ${c.page}: 첫 행이 「(계속)」 구분 행이 아님 (${c.firstRow})`);
+    if (!c.secondRowIsColHead) f.push(`onprem 쪽 ${c.page}: 인건비 열 이름 행이 다시 나오지 않음`);
+  }
   walk(S, o => {
     if (o.ok === false) f.push('PDF 분석 실패(ok=false)');
     if (Array.isArray(o.dy)) for (const d of o.dy) {
@@ -87,7 +96,7 @@ function checkPagination(dir) {
       if (d.dxRight != null && Math.abs(Number(d.dxRight)) > 0.5) f.push(`글자 위치 어긋남 dxRight=${d.dxRight}mm (쪽 ${d.page})`);
     }
     if (o.clipped != null && o.clipped !== 0) f.push(`잘린 행 clipped=${o.clipped} (쪽 ${o.page})`);
-    if (o.lastRowIsCat === true) f.push(`쪽 끝에 구분 행만 남음 (쪽 ${o.page})`);
+    if (o.lastRowIsCat === true) f.push(`쪽 끝에 구분 행·열 이름 행만 남음 (쪽 ${o.page})`);
   });
   if (r.consoleErrors?.length) f.push(`콘솔 오류 ${r.consoleErrors.length}건`);
   return f;
@@ -129,9 +138,22 @@ function checkSeal(dir) {
   if (r.initial.preview.stamp !== 0 || r.initial.preview.omitText !== 0) f.push('기본값인데 미리보기에 직인 영역이 그려짐');
   if (r.pdf?.[2] && !/: 0 hit/.test(r.pdf[2])) f.push('기본값 PDF 에 「직인 생략」 글자가 있음');
   if (r['select-직인 생략']?.preview?.omitText !== 1) f.push('직인 생략을 골랐는데 「(직인 생략)」이 안 보임');
-  if (!(r['select-직인 표시']?.preview?.stamp >= 1)) f.push('직인 표시를 골랐는데 직인이 안 보임');
+  const st = r['select-직인 표시']?.preview;
+  if (st?.stamp !== 0) f.push('직인 표시를 골랐지만 이미지가 없는데 직인이 그려짐');
+  if (st?.uploadHint !== 1) f.push('직인 표시 + 이미지 없음인데 편집기에 업로드 안내가 없음');
+  if (!(r.uploaded?.preview?.stamp >= 1)) f.push('직인 이미지를 올렸는데 견적서에 직인이 안 보임');
+  for (const k of ['initial', 'select-직인 생략', 'select-직인 표시', 'uploaded', 'select-숨김', 'afterReset']) {
+    if (r[k]?.preview?.fakeStamp) f.push(`${k}: 가짜 도장 그림(.qd-seal)이 그려짐`);
+  }
   const hid = r['select-숨김']?.preview;
   if (hid?.stamp !== 0 || hid?.omitText !== 0) f.push('숨김을 골랐는데 직인 영역이 남음');
+  for (const k of ['hidden', 'omitted']) {
+    const o = r.onprem?.[k];
+    if (!(o?.mark && o.text === '(인)직인생략' && o.border === 'dashed' && o.guide === 1 && o.size?.[0] === 52 && o.size?.[1] === 42 && Number(o.z) >= 1)) f.push(`구축형 ${k}: 「(인)」+점선 「직인 생략」 레이어(52×42, 위에 얹힘) 또는 안내가 없음 ${JSON.stringify(o)}`);
+  }
+  const ost = r.onprem?.stamped;
+  if (ost?.mark || ost?.guide) f.push('구축형 직인 표시(이미지 없음)인데 직인 생략 표시·안내가 남음');
+  for (const k of ['hidden', 'omitted', 'stamped']) if (r.onprem?.[k]?.fake) f.push(`구축형 ${k}: 가짜 도장 그림이 그려짐`);
   if (!r.afterReset?.cards?.[0]?.selected) f.push('초기화 후 기본값이 숨김으로 돌아오지 않음');
   return f;
 }
@@ -160,6 +182,7 @@ const STEPS = [
   { key: 'print', tool: 'verify-print.mjs', check: () => [] },
   { key: 'sumarea', tool: 'verify-sum-area.mjs', check: () => [] },
   { key: 'savedquotes', tool: 'verify-saved-quotes.mjs', check: () => [] },
+  { key: 'onprem', tool: 'verify-onprem.mjs', check: () => [] },
 ];
 
 const port = Number(process.env.QB_PORT ?? 3019);

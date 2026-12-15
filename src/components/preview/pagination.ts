@@ -13,7 +13,8 @@
  */
 
 export interface PaginationRow {
-  kind: 'cat' | 'item';
+  /** cat = 구분 행, colhead = 구분 안의 열 이름 행(구축형 인건비), item = 그 밖의 행(품목·소계·참고) */
+  kind: 'cat' | 'colhead' | 'item';
   /** 행 높이(px, 화면 배율 1 기준) */
   h: number;
 }
@@ -38,6 +39,8 @@ export interface PageSpec {
   end: number;
   /** 이 쪽 맨 위에 "(계속)" 으로 다시 그릴 구분 행의 rows 인덱스. 없으면 null */
   carry: number | null;
+  /** carry 다음에 다시 그릴 열 이름 행의 rows 인덱스(구분 안에 열 이름 행이 있을 때). 없으면 null */
+  carryHead: number | null;
 }
 
 /** 마지막 쪽에 함께 둘 품목 수(합계만 덩그러니 남는 쪽을 막는다) */
@@ -63,10 +66,19 @@ const findCatAtOrBefore = (rows: PaginationRow[], idx: number): number | null =>
   return null;
 };
 
+/** 구분 행 cat 바로 뒤의 열 이름 행 인덱스(그 구분 안, before 앞에 있을 때만) */
+const findColHead = (rows: PaginationRow[], cat: number, before: number): number | null => {
+  for (let k = cat + 1; k < before && rows[k].kind !== 'cat'; k++) if (rows[k].kind === 'colhead') return k;
+  return null;
+};
+
+/** 쪽 끝에 홀로 남기지 않을 행(구분 행·열 이름 행) */
+const isLeader = (r: PaginationRow): boolean => r.kind === 'cat' || r.kind === 'colhead';
+
 export function paginate(input: PaginationInput): PageSpec[] {
   const { rows, pageH, firstHeadH, contHeadH, tailH, reservedH } = input;
   const n = rows.length;
-  if (n === 0) return [{ start: 0, end: 0, carry: null }];
+  if (n === 0) return [{ start: 0, end: 0, carry: null, carryHead: null }];
 
   const pages: PageSpec[] = [];
   let i = 0;
@@ -77,11 +89,13 @@ export function paginate(input: PaginationInput): PageSpec[] {
     const headH = first ? firstHeadH : contHeadH;
     // 직전 쪽에서 이어지는 품목이면 구분 행을 맨 위에 다시 둔다
     const carry = rows[i].kind === 'item' ? carryIdx : null;
-    const lead = carry !== null ? rows[carry].h : 0;
+    // 구분 안에 열 이름 행이 있으면(구축형 인건비) 그 행도 다음 쪽 맨 위에 다시 둔다. 없으면 표 머리만 보여 열 뜻이 틀린다.
+    const carryHead = carry !== null ? findColHead(rows, carry, i) : null;
+    const lead = (carry !== null ? rows[carry].h : 0) + (carryHead !== null ? rows[carryHead].h : 0);
 
     // 남은 행 전부 + 합계·푸터가 이 쪽에 들어가면 마지막 쪽
     if (headH + lead + sumH(rows, i, n) + tailH + SAFETY_PX <= pageH) {
-      pages.push({ start: i, end: n, carry });
+      pages.push({ start: i, end: n, carry, carryHead });
       break;
     }
 
@@ -106,16 +120,16 @@ export function paginate(input: PaginationInput): PageSpec[] {
       }
     }
 
-    // 구분 행으로 끝나면 그 행을 다음 쪽으로 넘긴다(구분 행만 쪽 끝에 남기지 않는다)
-    while (j > i && rows[j - 1].kind === 'cat') j--;
+    // 구분 행·열 이름 행으로 끝나면 그 행을 다음 쪽으로 넘긴다(품목 없이 쪽 끝에 남기지 않는다)
+    while (j > i && isLeader(rows[j - 1])) j--;
 
     // 한 행도 못 넣는 경우(행 하나가 쪽보다 큼 등): 진행을 보장하려고 구분 행 + 다음 행까지 강제로 넣는다
     if (j <= i) {
       j = i + 1;
-      if (rows[i].kind === 'cat' && j < n) j++;
+      while (j < n && isLeader(rows[j - 1])) j++;
     }
 
-    pages.push({ start: i, end: j, carry });
+    pages.push({ start: i, end: j, carry, carryHead });
     carryIdx = j < n && rows[j].kind === 'item' ? findCatAtOrBefore(rows, j - 1) : null;
     i = j;
   }
@@ -163,7 +177,7 @@ export function measureFlowPaper(paper: HTMLElement): FlowMeasure | null {
 
   const trs = Array.from(table.querySelectorAll<HTMLElement>('tbody tr')).filter(tr => !tr.classList.contains('qd-empty'));
   const rows: PaginationRow[] = trs.map(tr => ({
-    kind: tr.classList.contains('qd-cat') ? 'cat' : 'item',
+    kind: tr.classList.contains('qd-cat') ? 'cat' : tr.classList.contains('qd-op-lhead') ? 'colhead' : 'item',
     h: px(tr.getBoundingClientRect().height),
   }));
 

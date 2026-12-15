@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { MismatchedNote, PlanType } from '../utils/planType';
-import { otherPlanLabel, PLAN_TYPE_LABEL } from '../utils/planType';
+import { mismatchBelongsLabel, PLAN_TYPE_LABEL } from '../utils/planType';
 
 interface NotesMismatchModalProps {
     isOpen: boolean;
@@ -41,31 +41,31 @@ export const NotesMismatchModal: React.FC<NotesMismatchModalProps> = ({
     if (!isOpen || planType === 'none' || planType === 'mixed') return null;
 
     const own = PLAN_TYPE_LABEL[planType];
-    const other = otherPlanLabel(planType);
+    const other = mismatchBelongsLabel(mismatches);
 
     return createPortal(
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+            className="editor-kr fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40"
             onMouseDown={e => {
                 if (e.target === e.currentTarget) onClose();
             }}
         >
             <div
-                className="notes-kr w-full max-w-[520px] rounded-2xl bg-white p-7 shadow-2xl"
+                className="notes-kr w-full max-w-[520px] rounded-xl bg-white p-7 shadow-xl"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="notes-mismatch-title"
                 data-testid="notes-mismatch-modal"
             >
                 <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                    <div className="flex h-6 w-6 flex-none items-center justify-center text-amber-600">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
                             <line x1="12" y1="9" x2="12" y2="13" />
                             <line x1="12" y1="17" x2="12.01" y2="17" />
                         </svg>
                     </div>
-                    <h3 id="notes-mismatch-title" className="text-[19px] font-extrabold tracking-tight text-gray-900" style={{ fontFamily: 'var(--font-heading)' }}>
+                    <h3 id="notes-mismatch-title" className="text-[19px] font-semibold tracking-tight text-gray-900" style={{ fontFamily: 'var(--font-heading)' }}>
                         참고사항을 확인해 주세요
                     </h3>
                 </div>
@@ -76,9 +76,9 @@ export const NotesMismatchModal: React.FC<NotesMismatchModalProps> = ({
                     {mismatches.map(m => (
                         <li
                             key={m.index}
-                            className="rounded-lg border border-amber-200 border-l-4 border-l-amber-400 bg-amber-50 px-3 py-2 text-[13.5px] leading-normal text-amber-900"
+                            className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-[13.5px] leading-normal text-gray-800"
                         >
-                            <b className="font-bold">{m.index + 1}번</b> {firstLine(m.text)}
+                            <b className="font-semibold">{m.index + 1}번</b> {firstLine(m.text)}
                         </li>
                     ))}
                 </ul>

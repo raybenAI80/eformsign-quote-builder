@@ -5,6 +5,8 @@
 
 > 2026-12-03 main 병합 메모: 이 문서는 2026-10-23 기준 조사이고, 그 뒤 main 에 들어온 변경(PR #1~#24 — 출력 디자인 교체, PDF 저장 방식 선택, 헤더 PNG 버튼, 참고사항 불일치 확인창, 천 단위 입력칸, 저장된 견적서 검증·검색, 죽은 코드 삭제 등)은 아래 표의 `파일:줄` 에 반영되지 않았다. 줄 번호는 참고만 하고 실제 소스를 먼저 확인한다. 이 병합에서 직접 바뀐 항목(저장 견적 50건 한도, CSV·react-pdf 코드 삭제, PNG 버튼)만 고쳐 두었다.
 
+> 2026-12-15 구축형 견적서 메모: `PreviewPanel.tsx` 는 지금 9줄짜리 껍데기이고(`QuotePreviewD` 를 그대로 그린다), 아래 표의 `PreviewPanel.tsx:줄` 근거는 옛 구조의 줄 번호다. 미리보기 마크업은 `components/preview/QuotePreviewD.tsx`, 표시값 계산은 `components/preview/previewModel.ts`(`getPreviewModel`), 제목은 `quoteTitle.ts`, 하단 종류는 `quoteFooterKind.ts` 를 본다. 견적서 종류(`brandingMode`)는 4종이 되었고 구축형은 4-3절에 따로 적었다.
+
 경로 약칭: `src/` 아래 파일은 `src/` 를 생략하고 쓴다. 예) `hooks/useQuote.ts:268` = `src/hooks/useQuote.ts` 268줄.
 
 ## 목차
@@ -95,7 +97,7 @@
 | 3 | `items` | 항목 (뱃지 `N건`) | `editors/ItemEditor.tsx` + `SortableItemRow.tsx` |
 | 4 | `history` | 기록 (뱃지 `N개`) | `editors/HistoryEditor.tsx` |
 
-탭 칩의 체크 표시: `stepStates`(`App.tsx:142-147`). basic은 `metaErrors` 없을 때, items는 오류 없고 1건 이상일 때, options는 항상 ok(브랜딩 모드는 기본값이 있다), history는 이력 1건 이상일 때.
+단계 표시(`layout/StepBar.tsx`, 2026-12-15 팔레트 A): 현재 단계만 네이비로 채우고 완료 체크·점·펄스·오류색은 그리지 않는다. `stepStates` 는 props 로 받기만 하고 화면에 쓰지 않는다. 상태 계산은 그대로 `stepStates`(`App.tsx:142-147`): basic은 `metaErrors` 없을 때, items는 오류 없고 1건 이상일 때, options는 항상 ok(브랜딩 모드는 기본값이 있다), history는 이력 1건 이상일 때.
 
 스크린샷: `01-tab-options.png`, `02-tab-basic.png`, `03-tab-items.png`, `04-tab-history.png`.
 
@@ -103,12 +105,13 @@
 
 | 입력 | 필드 | 값 | 기본값 | 근거 |
 |---|---|---|---|---|
-| 브랜딩 설정 카드 3개 | `meta.brandingMode` | `ai`(AI 견적서, 부제 `AI 초거대 지원과제`), `default`(일반 견적서, `이폼사인 SaaS`), `public`(공공 견적서, `이폼사인 CSAP`) | `ai` | `:20-29`, `:69-98` |
+| 견적서 종류 카드 4개 | `meta.brandingMode` | `default`(일반 견적서), `public`(공공 견적서), `ai`(AI 견적서), `onprem`(구축형 견적서, 부제 `이폼사인 On-premise`). 카드에 `data-branding` 속성 | `default` | `OptionEditor.tsx` |
+| 유지보수 설정(구축형만) | `meta.maintenanceRate`, `meta.freeMaintenanceMonths` | 요율 15%(기본)·20%(업데이트 포함)·직접 입력(0~100), 무상 유지보수 개월(기본 12, 0~120) | 15, 12 | `OptionEditor.tsx` `OnpremMaintenanceSettings` |
 | 할인율 컬럼 표시 토글 | `meta.showDiscount` | on/off. 끄면 할인율 열을 숨기고 계산은 그대로 | on | `:105-122` |
 | 끝전 절사 4버튼 | `meta.roundingUnit` | 0(사용 안 함), 10000(만원), 100000(십만원), 1000000(백만원) | 0 | `:133-152` |
 | 직인 표시 3버튼 | `meta.sealMode` | `stamped`(직인 표시), `omitted`(직인 생략), `hidden`(숨김) | `omitted` | `:168-187` |
-| 직인 이미지 업로드 | `meta.sealImage` | PNG·JPG·WebP, 500KB 이하, base64로 `meta`에 저장. `stamped`일 때만 노출 | 없음 | `:190-265` |
-| 직인 크기·가로·세로 슬라이더 | `sealSize` 20~120(2단위), `sealOffsetX` ±40, `sealOffsetY` ±40 | 이미지가 있을 때만 | 48, 0, 0 | `:209-228` |
+| 직인 이미지 업로드 | `meta.sealImage` | PNG·JPG·WebP(SVG 불가), 원본 10MB 이하. 브라우저 안에서 긴 변 512px 로 줄이고, 「흰 배경 지우기」(기본 켬, 채도 없는 흰·연회색만 투명, 인주색 유지)를 하고, 바깥 투명 여백을 잘라 PNG data URL 로 `meta`에 저장(`utils/sealImage.ts` `processSealFile`, 2026-12-15). `stamped`일 때만 노출, 이미지가 없으면 업로드 안내 문구 | 없음 | `:190-265` |
+| 직인 크기·가로·세로 슬라이더 | `sealSize` 20~120(2단위) = 직인 상자 **높이**(가로는 이미지 비율대로, 최대 높이의 2.5배. 넘으면 비율 유지하며 높이를 줄임 — `fitSealBox`, `preview/SealImage.tsx` 가 너비·높이를 직접 계산해 PDF 에서도 찌그러지지 않음), `sealOffsetX` ±40, `sealOffsetY` ±40. 정사각 이미지는 예전 저장값과 똑같이 보인다 | 이미지가 있을 때만 | 48, 0, 0 | `:209-228` |
 | 직인 삭제 버튼 | sealImage·크기·오프셋 비움 | | | `:200-206` |
 | 견적 템플릿 목록 | `presets` | 카드 클릭 또는 `불러오기` → 모달(새로 작성하기·이어서 작성하기). `삭제`(확인 모달) | 빈 목록 | `:279-354` |
 | 템플릿 없을 때 버튼 | `기본 정보 입력하러 가기 →` | basic 탭으로 이동 | | `:285-291` |
@@ -216,7 +219,7 @@
 | 축 | 필드 | 값 | 어디서 바꾸나 | 출력에 미치는 영향 |
 |---|---|---|---|---|
 | 섹터 | `meta.sector` | `general`(일반 기업용), `public`(정부·공공기관용), `subsidy`(지원사업용) | 항목 탭 상단 3탭 | `subsidy`만 계산식과 출력 구조가 바뀐다. `public`은 빠른 추가 목록만 바꾼다 |
-| 브랜딩 | `meta.brandingMode` | `ai`, `default`, `public` | 옵션 설정 탭 카드 | 제목과 PDF 파일명만 바뀐다 |
+| 견적서 종류(브랜딩) | `meta.brandingMode` | `default`, `public`, `ai`, `onprem` | 옵션 설정 탭 카드 | 제목·PDF/PNG 파일 이름·PDF 정보(메타데이터)·하단 종류(`default`=F2, 나머지=F1)를 정한다. `onprem` 은 표 구성·합계·계산까지 바뀐다(4-3절). 출력 종류는 이 값 하나로 판정한다 |
 | 할인열 표시 | `meta.showDiscount` | on/off | 옵션 설정 탭 토글 | 항목 표의 할인율 열, 정가 병기, 요약의 정가·할인 줄 |
 | 끝전 절사 | `meta.roundingUnit` | 0/만/십만/백만 | 옵션 설정 탭 | 요약에 `단수 절사` 줄, 합계 |
 
@@ -244,8 +247,9 @@
 | 브랜딩 ai | `brandingMode === 'ai'` | | 제목이 `이폼사인 [AI 아이콘] 견적서` | | `PreviewPanel.tsx:253-262` |
 | 브랜딩 default | | | `이폼사인 견적서` | | `:263` |
 | 브랜딩 public | | | `공공용 이폼사인 견적서` | | `:263` |
+| 구축형 | `brandingMode === 'onprem'` | 고객 구분·지원율·끝전 절사를 쓰지 않는다(`quoteCalcOptions`). 「협의 필요」 행은 0원으로 계산해 합계에서 뺀다 | 열: 구분·항목·단위·수량·표준단가·할인율·제안금액. 구분(섹션)별 「① 라이선스(영구)」 행과 소계 행 | 「①+② 합계 (VAT 별도)」, 「총계 (VAT 포함)」. 결제 정보 없음 | `QuotePreviewD.tsx`, `utils/onpremQuote.ts` |
 | 결제 정보 | 품목 중 `section==='SaaS'`이고 항목명에 `Enterprise` 포함 | | 좌측 파란 패널에 은행·계좌·예금주·대금지불조건·사업자등록증·통장사본 링크 | | `:75-77`, `:207-236` |
-| 직인 | `sealMode` | | `stamped`: 이미지(없으면 `주식회사 포시에스 인` 원형 자리 표시), `omitted`: `(직인 생략)`, `hidden`: 아무것도 없음 | | `:141-169` |
+| 직인 | `sealMode` | | `stamped`: 업로드한 이미지(`meta.sealImage`)만. 이미지가 없으면 아무것도 그리지 않고 대표이사명만(2026-12-15 사용자 지시: 가짜 도장 그림 삭제. 편집기는 업로드 칸과 안내 「직인 이미지를 올리면 견적서에 표시됩니다…」를 보인다), `omitted`: `(직인 생략)`, `hidden`: 아무것도 없음 | | `:141-169` |
 
 항목 탭 하단 합계 바도 같은 규칙으로 문구를 바꾼다(지원 금액 vs 할인 금액, `ItemEditor.tsx:446-460`).
 
@@ -256,6 +260,20 @@
 실화면 확인값: 항목 5건(정가합계 2,680,000), 지원율 70%에서 부가세 268,000, 지원 금액 -1,876,000, 합계 1,072,000. 계산식과 일치한다.
 
 ---
+
+### 4-3. 구축형 견적서 (`brandingMode: 'onprem'`, 2026-12-15)
+
+이폼사인 On-premise(설치형) 영업 견적이다. 정본 코드는 `utils/onpremQuote.ts`(구분별 묶음·소계·한글 금액·유지보수 문구), `hooks/useQuote.ts`(`quoteCalcOptions`, `onpremMetaDefaults`), `components/preview/QuotePreviewD.tsx`(구축형 표·머리 정보), 테스트는 `utils/onpremQuote.test.ts` 와 `hooks/useQuote.test.ts` 이다.
+
+- **머리(촘촘한 머리, 2026-12-15 사용자 결정 A안)**: 구축형은 SaaS 의 3칸 머리 대신 `preview/QuoteHeadCompact.tsx` 를 그린다(선택은 `preview/headLayout.ts` `resolveHeadLayout`, 구축형만 `compact`). 윗줄 = 로고·제목·견적번호/견적일/견적 기한. 그 아래 「라벨: 값」 표 하나 — 첫 줄 프로젝트명(`meta.projectName`, 고객사명과 같은 크기·굵기, 비면 줄째 숨김), 왼쪽 받는 쪽(고객사·담당자) / 오른쪽 공급자(회사·사업자등록번호·대표이사+직인, 주소·연락처, 영업 담당자), 마지막 줄 견적금액(한글+숫자, VAT 포함, 머리에서 유일한 네이비 강조) | 대금지불조건(`meta.paymentTerms`, 기본 「직불, 원청 기준에 따름」). 이 머리면 총계 아래 견적금액 줄은 그리지 않는다(같은 값 두 번 금지). 머리 높이는 SaaS 3칸 머리보다 40% 이상 낮아야 한다(verify-onprem 검사). SaaS(일반·공공·AI) 머리는 바꾸지 않았다. 개발 서버에서만 `?qdHeader=compact|classic` 로 두 머리를 같은 데이터로 비교한다(`tools/measure-head-fit.mjs`).
+- **비고·구분 참고 문구·인건비**: 구축형 표 끝 열은 비고(품목 `remark`, 여러 줄). 구분 표 아래에 참고 문구(`meta.onpremSectionNotes`, 키가 없으면 라이선스·인건비 기본 문구, 빈 문자열이면 숨김). 인건비 구분에는 열 이름 행(구분·항목·등급·M/M·공급단가·할인율·최종 공급가·비고)이 따로 붙고, 품목 `grade` 가 단위 자리에, M/M(소수 1자리)이 수량 자리에 보인다. 줄 앞 「!」는 빨간 글자(#C62828)로 강조한다(실제 구축형 견적서도 빨간 글자로 강조).
+- **표**: 품목 `section` 이 `License`(라이선스(영구))·`ThirdParty`(3rd Party)·`Labor`(인건비)·`Tenant`(테넌트(연간)) 인 품목을 이 순서로 묶는다. 빈 구분은 숨기고 보이는 구분에만 ①②③ 번호를 붙인다. 구분마다 소계 행이 있고, 행이 모두 「협의 필요」인 구분의 소계는 「협의 필요」로 보인다.
+- **품목 필드**: `division`(구분 칸: 운영계·개발계·DR 등, 직접 입력 가능), `unit`(단위: 4Core·M/M 등), `negotiable`(협의 필요 — 단가 칸은 「-」, 금액 칸은 「협의 필요」, 합계에서 뺀다).
+- **빠른 추가**: 항목 탭에서 구축형이면 고객 구분 탭과 SaaS 목록을 숨기고 구축형 목록만 보인다. 「On-premise (4Core)」 운영계·개발계는 표준단가 200,000,000원, 설명에 서버 5종. 나머지(Account·3rd Party·이폼사인 연동 인건비·테넌트)는 이름과 단위만 넣는다. 연동 인건비는 처음부터 「협의 필요」다.
+- **참고사항**: 구축형 기본 문구 11문장(`constants.ts` `ONPREM_REFERENCE_NOTES`)과 사용자 기본값 키 `eformsign_custom_reference_notes_onprem`. 요금제 유형 판별은 category `'구축형'` 으로 `onprem` 이 된다. 자리표시자 `{프로젝트명}`·`{무상유지보수기간}`·`{유지보수요율}`·`{연간유지보수비}` 는 저장 문구에 그대로 두고 미리보기·PDF 에서만 바꾼다(`renderReferenceNote`). 연간 유지보수비 = 라이선스 구분 공급가 × 요율이며 합계에는 넣지 않는다.
+- **저장·초기화**: `projectName` 은 고객 값이라 `RESET_CUSTOMER_META_KEYS` 에 있다(새로고침·초기화에서 비움). `paymentTerms`·`maintenanceRate`·`freeMaintenanceMonths` 는 견적 설정이라 유지된다. 예전에 저장한 견적을 불러오면 `onpremMetaDefaults` 가 빈 값을 기본값으로 채운다.
+- **저장 검사**: 구축형인데 프로젝트명이 비면 PDF·PNG 저장 전에 「[견적 정보] 구축형 견적서의 프로젝트명을 입력해 주세요.」로 막는다.
+- **검증**: `tools/verify-onprem.mjs`(`verify:export` 12번째 단계).
 
 ## 5. 품목과 가격 계산
 
@@ -441,7 +459,7 @@
 - 링크: 클래스 `pdf-target-link`가 붙은 `<a>`(사업자등록증, 통장사본)만 클릭 영역으로 PDF에 넣는다(`:176-223`). 다른 링크는 넣지 않는다.
 - 저장: 파일 선택 API가 있으면 그 파일에 쓰고, 없거나 실패하면 `downloadjs`로 내려받는다.
 - 폰트 로드 실패(`fontLoader.ts:46-58`): jsdelivr 접속이 안 되면 `폰트 로딩 실패` 오류로 PDF 전체가 실패한다(토스트 `PDF 저장 중 오류가 발생했습니다.`).
-- 파일명(`App.tsx:189-195`): `이폼사인_{공공용|일반용} 견적서_{고객사}_{견적일}_{영업담당자}.pdf`. `공공용`은 `brandingMode === 'public'`일 때만이고 `ai`와 `default`는 `일반용`이다. 각 값에서 `/ \ : * ? " < > |`를 `_`로 바꾸고, 최종 파일명에서는 괄호도 `_`로 바꾼다.
+- 파일명(`App.tsx`): `이폼사인_{공공용|일반용|구축형} 견적서_{고객사}_{견적일}_{영업담당자}.pdf`. `공공용`은 `brandingMode === 'public'`, `구축형`은 `'onprem'` 일 때이고 `ai`와 `default`는 `일반용`이다. 각 값에서 `/ \ : * ? " < > |`를 `_`로 바꾸고, 최종 파일명에서는 괄호도 `_`로 바꾼다.
 - 토스트: `PDF 생성 중... (폰트 로딩)` → `(이미지 캡처)` → `(PDF 변환)` → `(텍스트 레이어)` → `PDF가 저장되었습니다. (검색 가능)` 또는 `다운로드 폴더에 저장되었습니다.`
 
 ### 9-3. 병합 PDF

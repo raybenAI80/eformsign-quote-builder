@@ -48,11 +48,13 @@ const Strengths: React.FC = () => (
   </>
 );
 
-export const QuoteFooterD: React.FC<{ kind: QuoteFooterKind }> = ({ kind }) => {
+/** compact = 촘촘한 간격(구축형). 마크업·문구는 같고 루트에 qd-foot-c 클래스만 더한다. */
+export const QuoteFooterD: React.FC<{ kind: QuoteFooterKind; compact?: boolean }> = ({ kind, compact = false }) => {
+  const c = compact ? ' qd-foot-c' : '';
   if (kind === 'public') {
     // F1 콜로폰: 서명 | 강점 4칸 | 엠블럼 한 줄
     return (
-      <div className="qd-foot qd-foot-pub" data-footer="public">
+      <div className={`qd-foot qd-foot-pub${c}`} data-footer="public">
         <div className="qd-sig">
           <p className="qd-sig-eye">For Client’s Success, FORCS</p>
           <h2 className="qd-sig-name">
@@ -70,7 +72,7 @@ export const QuoteFooterD: React.FC<{ kind: QuoteFooterKind }> = ({ kind }) => {
   }
   // F2 브랜드 밴드: 왼쪽 위 엠블럼, 왼쪽 아래 강점, 오른쪽 네이비 밴드 + 일러스트
   return (
-    <div className="qd-foot qd-foot-gen" data-footer="general">
+    <div className={`qd-foot qd-foot-gen${c}`} data-footer="general">
       <div className="qd-gen-left">
         <div className="qd-gen-emb">
           <Emblems />

@@ -202,25 +202,149 @@
   color: var(--qd-g);
   white-space: nowrap;
 }
-.qd-seal {
-  display: inline-flex;
-  flex: none;
-  width: 48px;
-  height: 48px;
-  border: 2px solid #C62828;
-  border-radius: 50%;
-  color: #C62828;
-  font-size: 9px;
-  font-weight: 400;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  line-height: 1.2;
-  transform: rotate(-5deg);
-}
 .qd-seal-img {
   object-fit: contain;
   flex: none;
+}
+
+/*
+ * 촘촘한 머리(.qd-hd, QuoteHeadCompact.tsx). 구축형 머리(2026-12-15 A안). SaaS 는 개발 서버 ?qdHeader=compact 비교 때만.
+ * 로고·제목·견적번호 한 줄 + 「라벨: 값」 표. 칸 제목 띠 없이 라벨을 작은 회색 글자로 값 왼쪽에 둔다(모든 줄 라벨 폭 66px).
+ * 위 2px·아래 1px 네이비 선(표 머리와 같은 말투), 줄 사이 1px #CCC, 여백은 4px 단위. 직인 이미지는 대표이사 이름 옆 줄 안에 둔다.
+ */
+.qd-hd-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+}
+.qd-hd-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.qd-hd-logo-e {
+  width: 120px;
+  height: auto;
+}
+.qd-hd-logo-f {
+  width: 96px;
+  height: auto;
+}
+.qd-hd .qd-thin-vr {
+  height: 26px;
+}
+.qd-paper h1.qd-hd-title {
+  font-size: 26px;
+}
+.qd-hd-title img {
+  height: 28px;
+}
+.qd-hd-tbl {
+  border-top: 2px solid var(--qd-n);
+  border-bottom: 1px solid var(--qd-n);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--qd-ink);
+}
+.qd-hd-k {
+  flex: none;
+  color: var(--qd-g);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.qd-hd-meta {
+  margin-left: auto;
+  margin-right: 24px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--qd-ink);
+  text-align: right;
+}
+.qd-paper .qd-hd-meta p {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin: 0;
+}
+.qd-hd-meta .qd-hd-k {
+  margin-right: 6px;
+}
+.qd-hd-proj {
+  border-bottom: 1px solid var(--qd-l);
+}
+.qd-hd small {
+  font-size: 11.5px;
+  color: var(--qd-g);
+}
+.qd-hd-grid {
+  display: grid;
+  grid-template-columns: 0.84fr 1.16fr;
+}
+/* 줄 사이 가로 선: 첫 줄(첫 칸 둘)을 뺀 모든 칸 위. 한쪽만 있는 줄은 표 폭 전체를 쓴다 */
+.qd-hd-c {
+  border-top: 1px solid var(--qd-l);
+}
+.qd-hd-c:nth-child(-n + 2) {
+  border-top: 0;
+}
+.qd-hd-c-r {
+  border-left: 1px solid var(--qd-l);
+}
+.qd-hd-c-solo {
+  grid-column: 1 / -1;
+  border-left: 0;
+}
+/* 짝의 한쪽이 직인 때문에 높아지면 다른 쪽 글자도 세로 가운데에 맞춘다 */
+.qd-hd-c {
+  display: flex;
+  align-items: center;
+}
+.qd-hd-c > .qd-hd-r {
+  flex: 1;
+  min-width: 0;
+}
+.qd-hd-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+}
+.qd-hd-r .qd-hd-k {
+  width: 66px;
+}
+.qd-hd-v {
+  flex: 1;
+  min-width: 0;
+}
+.qd-hd-dot {
+  color: var(--qd-g);
+}
+.qd-paper .qd-hd-nm {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--qd-ink);
+}
+/* 머리에서 네이비로 강조하는 값은 견적금액 하나뿐이다 */
+.qd-paper .qd-hd-amt {
+  font-weight: 600;
+  color: var(--qd-n);
+}
+.qd-hd-amt .qd-hd-vat {
+  font-weight: 400;
+  color: var(--qd-g);
+}
+
+/* 대표이사 값: 이름과 직인을 한 줄에 세로 가운데로 둔다 */
+.qd-hd-r:has(.qd-hd-ceo) {
+  /* 직인 줄은 위 가로 선(1px)이 새로 생겨 그만큼 위·아래 여백을 줄여 머리 높이를 지킨다 */
+  padding-block: 3.5px;
+}
+.qd-paper .qd-hd-ceo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .qd-paper table.qd-items {
@@ -310,6 +434,93 @@
   font-size: 14px;
 }
 .qd-r {
+  text-align: right;
+}
+
+/* 구축형(On-premise) 견적서: 머리 정보(프로젝트·대금지불조건·견적금액)와 구분별 표의 소계 행.
+   색·글꼴은 기존 네이비 양식 변수만 쓴다. 금액 칸은 억 단위에서도 두 줄로 꺾이지 않게 묶는다. */
+.qd-paper .qd-three .qd-op-kv {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.qd-paper .qd-three .qd-op-kv span {
+  color: var(--qd-g);
+}
+.qd-sm .qd-op-words {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--qd-n);
+  text-align: right;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.qd-items.qd-op th.qd-op-l {
+  text-align: left;
+}
+.qd-items.qd-op th:first-child,
+.qd-items.qd-op td.qd-op-div {
+  text-align: left;
+}
+.qd-items.qd-op .qd-op-c {
+  text-align: center;
+}
+.qd-items.qd-op td.qd-op-div {
+  color: var(--qd-ink);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.qd-items.qd-op td.qd-amt {
+  white-space: nowrap;
+}
+.qd-items tr.qd-op-sub td {
+  padding: 8px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--qd-n);
+  border-top: 1px solid var(--qd-l);
+  border-bottom: 1px solid var(--qd-n);
+  text-align: right;
+}
+.qd-items tr.qd-op-sub td:first-child {
+  padding-left: 8px;
+}
+/* 구축형 비고 칸·구분 참고 문구. 「!」로 시작한 줄은 직인 빨강(#C62828)으로 강조한다(실제 견적서가 빨간 글자로 강조). */
+.qd-items.qd-op td.qd-op-rmk {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--qd-g);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.qd-items tr.qd-op-lhead td {
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--qd-n);
+  border-bottom: 1px solid var(--qd-l);
+}
+/* 첫 칸 「구분」을 표 머리 「구분」(th:first-child, 왼쪽 여백 0)과 같은 왼쪽 끝에 둔다. 위 규칙이 td:first-child 보다 세서 따로 0 으로 맞춘다 */
+.qd-items tr.qd-op-lhead td:first-child {
+  padding-left: 0;
+}
+.qd-items tr.qd-op-secnote td {
+  padding: 6px 8px 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--qd-ink);
+  border-bottom: 0;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.qd-paper .qd-em {
+  color: #C62828;
+  font-weight: 600;
+}
+.qd-sm .qd-op-neg {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--qd-g);
   text-align: right;
 }
 
@@ -707,4 +918,111 @@
   font-size: 12px;
   line-height: 14px;
   color: var(--qd-g);
+}
+
+/*
+ * 하단 촘촘한 간격(.qd-foot-c). 구축형 기본, 마크업·문구는 그대로(footerLayout.ts). 위 .qd-foot 규칙은 고치지 않고 이 블록이 덮는다.
+ * 머리(compact)와 같은 밀도: 높이 자동, 위 12px·아래 28px(쪽 번호 .qd-pageno 가 아래 8~22px 에 선다), 엠블럼 32px, 수치 18/24px,
+ * 설명 12/16px 유지(글자 하한), 서명 이름 18/22px, 구분선 위아래 12px, 서명 열 200px. 4px 단위.
+ */
+.qd-paper .qd-body:has(+ .qd-foot-c) {
+  padding-bottom: 12px;
+}
+.paper.qd-paper .qd-foot.qd-foot-c {
+  height: auto;
+  padding: 12px 0 28px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-emb {
+  height: 32px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-st b {
+  height: 24px;
+  font-size: 18px;
+  line-height: 24px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-st b i {
+  font-size: 14px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-st span {
+  margin-top: 4px;
+  min-height: 32px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-st + .qd-st::before {
+  top: 12px;
+  bottom: 12px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-sig-name {
+  margin-top: 4px;
+  font-size: 18px;
+  line-height: 22px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-pub-str::before,
+.qd-paper .qd-foot.qd-foot-c .qd-pub-emb::before {
+  top: 12px;
+  bottom: 12px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-pub-emb {
+  gap: 8px;
+}
+/* 일반용 F2 에 비교용으로 켠 경우(?qdFooter=compact): 같은 비율로 줄인다. 운영 기본은 아님 */
+.paper.qd-paper .qd-foot-gen.qd-foot-c {
+  height: 148px;
+  padding: 12px 0 28px;
+}
+.qd-paper .qd-foot-c .qd-gen-left {
+  top: 12px;
+  bottom: 28px;
+}
+.qd-paper .qd-foot-c .qd-gen-emb .qd-emb {
+  height: 32px;
+}
+.qd-paper .qd-foot-c .qd-gen-str .qd-st {
+  height: 56px;
+}
+.qd-paper .qd-foot-c .qd-band {
+  bottom: 28px;
+  height: 56px;
+}
+.qd-paper .qd-foot-c .qd-gen-ch {
+  bottom: 28px;
+  height: 108px;
+}
+
+/*
+ * 직인 생략 표시(구축형 compact 머리 대표이사 줄). 「(인)」 위에 도장처럼 얹힌 레이어: 회색 점선 네모와 두 줄 글자 「직인 생략」.
+ * 크기는 42×52px(업로드 직인 기본 높이 48px 에서 사용자 요청으로 조금 줄임, 2026-12-15). 줄 높이에 맞추지 않고 위아래 줄 경계를 넘어 겹친다.
+ * 절대 위치라 머리 높이는 그대로다. 배경은 투명이라 겹친 표 선·글자가 비친다. 가짜 도장 그림(빨간 원 등)은 그리지 않는다(2026-12-15 사용자 지시).
+ */
+.qd-paper .qd-hd-in {
+  position: relative;
+  z-index: 2;
+  display: inline-block;
+  white-space: nowrap;
+  word-break: keep-all;
+  margin-left: 10px;
+  color: #c4c4c4; /* 「(인)」은 연하게 두어 겹친 「직인 생략」 글자가 읽히게 한다 */
+}
+.qd-paper .qd-hd-omit {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 42px;
+  margin-left: -18px; /* 가운데보다 8px 오른쪽: 왼쪽 점선이 대표이사 이름 끝 글자에 닿지 않게 한다. 네모는 여전히 「(인)」을 덮는다 */
+  margin-top: -21px;
+  box-sizing: border-box;
+  border: 1.5px dashed #8c8c8c;
+  background: transparent;
+  color: #6f6f6f;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 15px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }

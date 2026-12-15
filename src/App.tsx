@@ -1,10 +1,10 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { Toaster, toast } from 'sonner';
 
-import { useQuote, calculateQuote, getLocalToday, normalizeItems } from './hooks/useQuote';
+import { useQuote, calculateQuote, getLocalToday, normalizeItems, onpremMetaDefaults, quoteCalcOptions } from './hooks/useQuote';
 import { useSavedQuotes } from './hooks/useSavedQuotes';
 import { SAVE_FULL_MESSAGE, SAVE_STORAGE_FAIL_MESSAGE, MUTATE_STORAGE_FAIL_MESSAGE, shortenName } from './utils/savedQuotesStorage';
-import type { CategoryLabel } from './constants';
+import { mergeCategoryLabels, type CategoryLabel } from './constants';
 import { exportToImage, exportToPdf, exportMergedPdf, estimatePdfFitScale } from './utils/exportPdf';
 import { readPdfLayout, writePdfLayout, type PdfLayout } from './utils/pdfLayoutPref';
 import { measureFlowPaper, paginate } from './components/preview/pagination';
@@ -130,6 +130,7 @@ function QuoteBuilder() {
     if (!meta.issueSequence) metaErrors.push('[견적 정보] 발행 순번을 입력해 주세요.');
     if (!meta.customerName?.trim()) metaErrors.push('[고객사] 고객사명을 입력해 주세요.');
     if (!meta.customerManager?.trim()) metaErrors.push('[고객사] 고객사 담당자를 입력해 주세요.');
+    if (meta.brandingMode === 'onprem' && !meta.projectName?.trim()) metaErrors.push('[견적 정보] 구축형 견적서의 프로젝트명을 입력해 주세요.');
     if (!meta.contactName?.trim()) metaErrors.push('[영업 담당자 정보] 영업 담당자 이름을 입력해 주세요.');
     if (!meta.contactEmail?.trim()) metaErrors.push('[영업 담당자 정보] 이메일을 입력해 주세요.');
     if (!meta.contactMobile?.trim()) metaErrors.push('[영업 담당자 정보] 휴대전화 번호를 입력해 주세요.');
@@ -226,7 +227,7 @@ function QuoteBuilder() {
   // PDF·PNG 저장이 같은 파일 이름(확장자 제외)을 쓴다.
   const buildExportFilename = () => {
     const sanitize = (str: string) => str.replace(/[\/\\:*?"<>|]/g, '_').trim();
-    const typeLabel = meta.brandingMode === 'public' ? '공공용' : '일반용';
+    const typeLabel = meta.brandingMode === 'public' ? '공공용' : meta.brandingMode === 'onprem' ? '구축형' : '일반용';
     return `이폼사인_${typeLabel} 견적서_${sanitize(meta.customerName)}_${sanitize(meta.quoteDate)}_${sanitize(meta.contactName)}`;
   };
 
@@ -314,12 +315,13 @@ function QuoteBuilder() {
       // Notes saved by the old editor may have the customer name baked in; restore the placeholder.
       actions.setMeta(() => ({
         ...quote.meta,
+        ...onpremMetaDefaults(quote.meta),
         referenceNotes:
           restoreCustomerPlaceholders(quote.meta.referenceNotes, quote.meta.customerName) ?? quote.meta.referenceNotes,
       }));
       actions.setItems(normalizeItems(quote.items));
-      // 저장 당시의 구분 이름을 되돌린다. 이 필드가 없는 옛 저장본은 현재 화면의 구분 이름을 그대로 둔다.
-      if (quote.categoryLabels) actions.setCategoryLabels(quote.categoryLabels.map(l => ({ ...l })));
+      // 저장 당시의 구분 이름을 되돌린다(새 구분은 기본 이름으로 채운다). 이 필드가 없는 옛 저장본은 현재 화면의 구분 이름을 그대로 둔다.
+      if (quote.categoryLabels) actions.setCategoryLabels(mergeCategoryLabels(quote.categoryLabels));
       setShowSavedPanel(false);
       toast.success(`"${shortenName(quote.name)}" 견적서를 불러왔습니다. 미리보기가 업데이트되었습니다.`);
     },
@@ -375,6 +377,11 @@ function QuoteBuilder() {
             isEditing={true}
             showDiscount={meta.showDiscount}
             sector={meta.sector}
+            isOnprem={meta.brandingMode === 'onprem'}
+            sectionNotes={meta.onpremSectionNotes}
+            onSectionNotesChange={(section, text) =>
+              actions.setMeta(prev => ({ ...prev, onpremSectionNotes: { ...prev.onpremSectionNotes, [section]: text } }))
+            }
             onSectorChange={(s) => actions.setMeta(prev => ({ ...prev, sector: s }))}
             subsidyRate={meta.subsidyRate}
             onSubsidyRateChange={(rate) => actions.setMeta(prev => ({ ...prev, subsidyRate: rate }))}
@@ -410,7 +417,7 @@ function QuoteBuilder() {
 
   return (
     <>
-      <Toaster position="top-center" richColors />
+      <Toaster position="bottom-right" toastOptions={{ className: "editor-kr", style: { borderRadius: 12, borderColor: "var(--forcs-border)", color: "var(--forcs-text)" } }} />
 
       <MainLayout
         showPreview={showPreview}
@@ -452,7 +459,7 @@ function QuoteBuilder() {
               meta={previewSnapshot ? previewSnapshot.meta : meta}
               calculation={
                 previewSnapshot
-                  ? calculateQuote(previewSnapshot.items, previewSnapshot.meta.vatRate, { sector: previewSnapshot.meta.sector, subsidyRate: previewSnapshot.meta.subsidyRate, roundingUnit: previewSnapshot.meta.roundingUnit })
+                  ? calculateQuote(previewSnapshot.items, previewSnapshot.meta.vatRate, quoteCalcOptions(previewSnapshot.meta))
                   : calculation
               }
               categoryLabels={categoryLabels}
@@ -488,7 +495,7 @@ function QuoteBuilder() {
             meta={previewSnapshot ? previewSnapshot.meta : meta}
             calculation={
               previewSnapshot
-                ? calculateQuote(previewSnapshot.items, previewSnapshot.meta.vatRate, { sector: previewSnapshot.meta.sector, subsidyRate: previewSnapshot.meta.subsidyRate, roundingUnit: previewSnapshot.meta.roundingUnit })
+                ? calculateQuote(previewSnapshot.items, previewSnapshot.meta.vatRate, quoteCalcOptions(previewSnapshot.meta))
                 : calculation
             }
             categoryLabels={categoryLabels}
@@ -502,7 +509,7 @@ function QuoteBuilder() {
               meta={previewSnapshot ? previewSnapshot.meta : meta}
               calculation={
                 previewSnapshot
-                  ? calculateQuote(previewSnapshot.items, previewSnapshot.meta.vatRate, { sector: previewSnapshot.meta.sector, subsidyRate: previewSnapshot.meta.subsidyRate, roundingUnit: previewSnapshot.meta.roundingUnit })
+                  ? calculateQuote(previewSnapshot.items, previewSnapshot.meta.vatRate, quoteCalcOptions(previewSnapshot.meta))
                   : calculation
               }
               categoryLabels={categoryLabels}
@@ -544,7 +551,7 @@ function QuoteBuilder() {
           <div id="pdf-merge-panel" style={{ width: '297mm' }}>
             <PreviewPanel
               meta={mergeRenderData.meta}
-              calculation={calculateQuote(mergeRenderData.items, mergeRenderData.meta.vatRate, { sector: mergeRenderData.meta.sector, subsidyRate: mergeRenderData.meta.subsidyRate, roundingUnit: mergeRenderData.meta.roundingUnit })}
+              calculation={calculateQuote(mergeRenderData.items, mergeRenderData.meta.vatRate, quoteCalcOptions(mergeRenderData.meta))}
               // 저장 당시의 구분 이름으로 그린다. 옛 저장본(필드 없음)은 현재 화면의 구분 이름으로 대신한다.
               categoryLabels={mergeRenderData.categoryLabels ?? categoryLabels}
               showPolicies={true}

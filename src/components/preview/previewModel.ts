@@ -2,6 +2,7 @@ import { QuoteMeta, CalculationResult, CalculatedRow } from '../../types';
 import { SUPPLIER_PROFILE, getCategoryLabel, CategorySection } from '../../constants';
 import { addValidityEndLocal, parseLocalDate } from '../../hooks/useQuote';
 import { applyBusinessOverageNotice } from './overageNotice';
+import { calculateOnpremQuote, type OnpremQuote } from '../../utils/onpremQuote';
 
 /**
  * 견적서 미리보기의 표시 규칙.
@@ -44,6 +45,20 @@ export const LABELS = {
   contact: '영업 담당자',
   itemDesc: '항목',
   qty: '수량(건)',
+  // 구축형 표 머리
+  opDivision: '구분',
+  opUnit: '단위',
+  opQty: '수량',
+  opPrice: '표준단가(원)',
+  opAmount: '제안금액(원)',
+  opRemark: '비고',
+  opGrade: '등급',
+  opMm: 'M/M',
+  opLaborPrice: '공급단가(원)',
+  opLaborAmount: '최종 공급가(원)',
+  projectName: '프로젝트',
+  paymentTerms: '대금지불조건',
+  quoteAmount: '견적금액',
   price: '단가(원)',
   amount: '금액(원)',
   subtotal: '공급가액',
@@ -86,6 +101,8 @@ export interface CategoryGroup {
 }
 
 export interface PreviewModel {
+  /** 구축형 견적서(brandingMode 'onprem')의 구분별 묶음·소계·총계. 다른 종류면 null */
+  onprem: OnpremQuote | null;
   isStamped: boolean;
   isSubsidy: boolean;
   discountLabel: string;
@@ -112,7 +129,9 @@ export const getPreviewModel = (
   categoryLabels?: { section: string; label: string }[]
 ): PreviewModel => {
   const showDiscount = meta.showDiscount !== false;
-  const isSubsidy = meta.sector === 'subsidy';
+  const isOnprem = meta.brandingMode === 'onprem';
+  // 구축형은 지원사업 계산을 쓰지 않는다(quoteCalcOptions 와 같은 규칙)
+  const isSubsidy = !isOnprem && meta.sector === 'subsidy';
 
   // 견적 기한: 견적일 당일을 포함해 N개월 (기본 1개월). N개월 뒤 같은 날의 전날이 만료일이고,
   // 그 날짜가 없으면(월말 초과) 해당 월 말일 (로컬 날짜 기준)
@@ -132,7 +151,15 @@ export const getPreviewModel = (
     });
   }
 
+  const onprem = isOnprem
+    ? calculateOnpremQuote({
+        calculation: { ...calculation, rows: calculation.rows.map(r => withOverageNotice(r, meta.quoteDate)) },
+        categoryLabels,
+      })
+    : null;
+
   return {
+    onprem,
     isStamped: meta.sealMode === 'stamped',
     isSubsidy,
     discountLabel: isSubsidy ? '지원율' : '할인율',
@@ -140,11 +167,12 @@ export const getPreviewModel = (
     showRowDiscount: showDiscount && !isSubsidy,
     validityMonths,
     dueDateStr: addValidityEndLocal(meta.quoteDate, validityMonths),
-    hasEnterprise: hasEnterpriseItem(calculation.rows),
+    // 구축형 견적서에는 결제 정보(계좌·서류 링크)를 넣지 않는다
+    hasEnterprise: !isOnprem && hasEnterpriseItem(calculation.rows),
     groups,
     showDiscountLines: !isSubsidy && showDiscount && calculation.discountAmount > 0,
     showSubsidyLine: isSubsidy && calculation.subsidyAmount > 0,
-    showRoundingLine: !isSubsidy && calculation.roundingCut > 0,
+    showRoundingLine: !isSubsidy && !isOnprem && calculation.roundingCut > 0,
     contactEmailText: meta.contactEmail
       ? (meta.contactEmail.includes('@') ? meta.contactEmail : `${meta.contactEmail}@forcs.com`)
       : SUPPLIER_PROFILE.salesEmail,

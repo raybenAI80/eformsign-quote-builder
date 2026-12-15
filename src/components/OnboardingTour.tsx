@@ -30,7 +30,7 @@ const steps: Step[] = [
                 <h3 className="font-bold text-gray-900 mb-2">작업 단계</h3>
                 <p className="text-gray-600 text-sm">견적서는 탭 4개로 나눠 작성합니다.</p>
                 <ul className="mt-2 text-sm text-gray-600 space-y-1">
-                    <li>• <strong>옵션 설정</strong>: 견적서 종류(일반·공공·AI), 할인율 열 표시, 끝전 절사, 직인 표시, 저장한 템플릿 불러오기</li>
+                    <li>• <strong>옵션 설정</strong>: 견적서 종류(일반·공공·AI·구축형), 할인율 열 표시, 끝전 절사, 직인 표시, 저장한 템플릿 불러오기</li>
                     <li>• <strong>기본 정보</strong>: 견적 일자·기한, 고객사, 영업 담당자, <span className="whitespace-nowrap">참조 사항</span></li>
                     <li>• <strong>항목</strong>: 품목 추가, 수량·단가·할인 입력</li>
                     <li>• <strong>기록</strong>: 버전 저장과 불러오기, 템플릿으로 저장</li>
@@ -212,7 +212,7 @@ export const OnboardingTour: React.FC<OnboardingTourPropsWithTab> = ({ run, onCo
             locale={koreanLocale}
             styles={{
                 options: {
-                    primaryColor: '#0070B0',
+                    primaryColor: '#0B3C66',
                     zIndex: 10000,
                 },
                 tooltip: {
@@ -236,7 +236,7 @@ export const OnboardingTour: React.FC<OnboardingTourPropsWithTab> = ({ run, onCo
                     marginRight: 8,
                 },
                 buttonSkip: {
-                    color: '#999',
+                    color: '#5B6672',
                 },
             }}
         />

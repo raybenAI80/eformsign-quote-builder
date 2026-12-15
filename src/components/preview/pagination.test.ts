@@ -20,13 +20,13 @@ const itemsIn = (rows: PaginationRow[], s: { start: number; end: number }) => ro
 
 describe('paginate', () => {
   it('행이 없으면 빈 1쪽', () => {
-    expect(paginate(base([]))).toEqual([{ start: 0, end: 0, carry: null }]);
+    expect(paginate(base([]))).toEqual([{ start: 0, end: 0, carry: null, carryHead: null }]);
   });
 
   it('한 장에 들어가면 1쪽, 이어짐 없음', () => {
     const rows = [...group(0, 3)];
     const pages = paginate(base(rows));
-    expect(pages).toEqual([{ start: 0, end: rows.length, carry: null }]);
+    expect(pages).toEqual([{ start: 0, end: rows.length, carry: null, carryHead: null }]);
   });
 
   it('26건이 두 구분에 걸치면 2쪽, 모든 행이 한 번씩만 들어간다', () => {
@@ -128,5 +128,46 @@ describe('paginate', () => {
     expect(pages.length).toBeGreaterThanOrEqual(3);
     const total = pages.reduce((s, pg) => s + itemsIn(rows, pg), 0);
     expect(total).toBe(50);
+  });
+
+  describe('구분 안의 열 이름 행(구축형 인건비)', () => {
+    const colhead = (h = 30): PaginationRow => ({ kind: 'colhead', h });
+    // 라이선스 구분(품목 4) + 인건비 구분(열 이름 행 + 품목 12)
+    const onpremRows = (): PaginationRow[] => [cat(), ...Array.from({ length: 4 }, () => item(120)), cat(), colhead(), ...Array.from({ length: 12 }, () => item(70))];
+
+    it('인건비가 쪽을 넘으면 다음 쪽에 구분 행과 열 이름 행을 함께 다시 둔다', () => {
+      const rows = onpremRows();
+      const pages = paginate(base(rows));
+      expect(pages.length).toBeGreaterThan(1);
+      const cont = pages.find(pg => pg.carry === 5);
+      expect(cont).toBeDefined();
+      expect(cont!.carryHead).toBe(6);
+    });
+
+    it('이어 그린 열 이름 행 높이까지 넣어도 쪽을 넘지 않는다', () => {
+      const input = base(onpremRows());
+      const pages = paginate(input);
+      pages.forEach((pg, idx) => {
+        const headH = idx === 0 ? input.firstHeadH : input.contHeadH;
+        const lead = (pg.carry !== null ? input.rows[pg.carry].h : 0) + (pg.carryHead !== null ? input.rows[pg.carryHead].h : 0);
+        const body = input.rows.slice(pg.start, pg.end).reduce((s, r) => s + r.h, 0);
+        const bottom = idx === pages.length - 1 ? input.tailH : input.reservedH;
+        expect(headH + lead + body + bottom + SAFETY_PX).toBeLessThanOrEqual(input.pageH);
+      });
+    });
+
+    it('열 이름 행이나 구분 행으로 쪽이 끝나지 않는다', () => {
+      // 열 이름 행 바로 뒤에서 쪽이 넘어가도록 라이선스 품목 높이를 맞춘다
+      for (let h = 100; h <= 200; h += 5) {
+        const rows = [cat(), ...Array.from({ length: 4 }, () => item(h)), cat(), colhead(), ...Array.from({ length: 12 }, () => item(70))];
+        const pages = paginate(base(rows));
+        for (const pg of pages.slice(0, -1)) expect(rows[pg.end - 1].kind).toBe('item');
+      }
+    });
+
+    it('열 이름 행이 없는 구분은 carryHead 가 null', () => {
+      const rows = [...group(0, 30)];
+      expect(paginate(base(rows)).every(pg => pg.carryHead === null)).toBe(true);
+    });
   });
 });
