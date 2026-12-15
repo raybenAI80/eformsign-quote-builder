@@ -158,8 +158,30 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                         {showPreview && (
                             <div
                                 onMouseDown={handleMouseDown}
-                                className={`hidden lg:flex relative w-4 flex-shrink-0 cursor-col-resize bg-transparent group h-full z-10 items-center justify-center -ml-2 -mr-2`}
-                                title="드래그하여 영역 크기 조절"
+                                // 키보드로도 조절: 좌우 화살표 2%씩(Shift 10%), Home·End 는 끝까지. 범위는 끌기와 같은 30~60%
+                                role="separator"
+                                tabIndex={0}
+                                aria-orientation="vertical"
+                                aria-label="편집 영역과 미리보기 너비 조절"
+                                aria-valuemin={30}
+                                aria-valuemax={60}
+                                aria-valuenow={Math.round(splitPosition)}
+                                aria-valuetext={`편집 영역 ${Math.round(splitPosition)}%`}
+                                onKeyDown={e => {
+                                    const step = e.shiftKey ? 10 : 2;
+                                    const next =
+                                        e.key === 'ArrowLeft' ? splitPosition - step
+                                        : e.key === 'ArrowRight' ? splitPosition + step
+                                        : e.key === 'Home' ? 30
+                                        : e.key === 'End' ? 60
+                                        : null;
+                                    if (next === null) return;
+                                    e.preventDefault();
+                                    setSplitPosition(Math.max(30, Math.min(60, next)));
+                                }}
+                                data-testid="split-divider"
+                                className={`hidden lg:flex relative w-4 flex-shrink-0 cursor-col-resize bg-transparent group h-full z-10 items-center justify-center -ml-2 -mr-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--forcs-focus)]`}
+                                title="드래그하거나 좌우 화살표로 영역 크기 조절"
                                 style={{ width: '12px' }}
                             >
                                 <div className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 transition-colors ${isDragging ? 'bg-[var(--forcs-navy)]' : 'bg-[var(--forcs-border)] group-hover:bg-[var(--forcs-navy-line)]'}`} />
@@ -178,6 +200,15 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                                 display: !showPreview ? 'none' : 'flex'
                             }}
                         >
+                            {/* 1024px 미만에서는 편집기·헤더를 숨긴다(설계 그대로). 왜 편집할 수 없는지 알려 준다 */}
+                            <p
+                                className="editor-kr lg:hidden m-2 mb-0 rounded-lg border border-[var(--forcs-border)] bg-white px-3 py-2 text-sm text-gray-700"
+                                role="note"
+                                data-testid="narrow-screen-notice"
+                                style={{ textWrap: 'balance' }}
+                            >
+                                편집과 PDF·PNG 저장은 폭 <span className="whitespace-nowrap">1024px</span> 이상 화면에서 할 수 있습니다.
+                            </p>
                             <div
                                 ref={previewRef}
                                 className="p-1 sm:p-2 flex justify-start lg:justify-center items-start overflow-x-hidden flex-1"

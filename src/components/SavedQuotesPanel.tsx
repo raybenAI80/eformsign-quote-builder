@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
+import { useModalDialog } from './common/useModalDialog';
 import { Icon } from './common/Icon';
 import { SavedQuote } from '../types';
 import type { PdfLayout } from '../utils/pdfLayoutPref';
@@ -37,6 +38,9 @@ export default function SavedQuotesPanel({
   // 검색어는 이 패널 안에서만 산다: 패널을 닫으면 컴포넌트가 사라지므로 다시 열면 비어 있다
   const [query, setQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const titleId = useId();
+  // Esc 닫기, Tab 이 창 안에서 돌기, 닫히면 「멀티 견적」 버튼으로 초점 복귀(ConfirmModal 과 같은 창 동작)
+  const dialogRef = useModalDialog<HTMLDivElement>({ isOpen: true, onClose });
 
   const toggleSelect = (id: string) => {
     setSelectedIds(prev =>
@@ -75,16 +79,24 @@ export default function SavedQuotesPanel({
 
   return (
     <div className="editor-kr fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="relative w-full max-w-2xl mx-4 bg-white rounded-xl shadow-xl flex flex-col max-h-[85vh]">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        data-testid="saved-quotes-dialog"
+        className="relative w-full max-w-2xl mx-4 bg-white rounded-xl shadow-xl flex flex-col max-h-[85vh]"
+      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
-          <h2 className="text-base font-semibold text-gray-800">멀티 견적</h2>
+          <h2 id={titleId} className="text-base font-semibold text-gray-800">멀티 견적</h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
-            aria-label="닫기"
+            className="rounded-lg p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+            aria-label="멀티 견적 닫기"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
@@ -111,7 +123,7 @@ export default function SavedQuotesPanel({
               저장
             </button>
           </div>
-          <p className="mt-1.5 text-[11px] text-gray-400">
+          <p className="mt-1.5 text-[11px] text-gray-500">
             저장됨 {savedQuotes.length}/{SAVED_QUOTES_LIMIT}개
           </p>
           {isFull && (
@@ -125,7 +137,7 @@ export default function SavedQuotesPanel({
         {savedQuotes.length > 0 && (
           <div className="px-5 pt-3 pb-1">
             <div className="relative">
-              <svg className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <svg className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
               </svg>
               <input
@@ -154,7 +166,7 @@ export default function SavedQuotesPanel({
                   aria-label="검색어 지우기"
                   title="검색어 지우기"
                   data-testid="saved-search-clear"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 rounded transition-colors"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-gray-500 hover:text-gray-600 rounded transition-colors"
                 >
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -173,13 +185,13 @@ export default function SavedQuotesPanel({
         {/* Quote list */}
         <div data-testid="saved-list-scroll" className="flex-1 min-h-[8.5rem] overflow-y-auto px-5 py-3">
           {savedQuotes.length === 0 ? (
-            <div className="text-center text-sm text-gray-400 py-10">
+            <div className="text-center text-sm text-gray-500 py-10">
               저장된 견적서가 없습니다.
             </div>
           ) : visibleQuotes.length === 0 ? (
             <div
               data-testid="saved-search-empty"
-              className="text-center text-sm text-gray-400 py-10 px-2 [word-break:keep-all] [overflow-wrap:break-word]"
+              className="text-center text-sm text-gray-500 py-10 px-2 [word-break:keep-all] [overflow-wrap:break-word]"
             >
               ‘{truncateQueryForDisplay(query)}’에 맞는 견적서가 없습니다.
             </div>
@@ -199,6 +211,11 @@ export default function SavedQuotesPanel({
                   >
                     {/* Checkbox with order number */}
                     <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={isSelected}
+                      aria-label={isSelected ? `${q.name} 병합 선택 (${orderIdx + 1}번째)` : `${q.name} 병합 선택`}
+                      data-testid="saved-select"
                       onClick={() => toggleSelect(q.id)}
                       className={`relative flex-shrink-0 w-6 h-6 rounded border-2 flex items-center justify-center text-xs font-semibold transition-colors ${
                         isSelected
@@ -220,19 +237,19 @@ export default function SavedQuotesPanel({
                           {q.name}
                         </span>
                         {q.meta.customerName && (
-                          <span title={q.meta.customerName} className="max-w-[40%] flex-shrink-0 text-xs text-gray-400 truncate">
+                          <span title={q.meta.customerName} className="max-w-[40%] flex-shrink-0 text-xs text-gray-500 truncate">
                             {q.meta.customerName}
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-3 mt-0.5">
-                        <span className="text-xs text-gray-400">{formatSavedAt(q.savedAt)}</span>
+                        <span className="text-xs text-gray-500">{formatSavedAt(q.savedAt)}</span>
                         {q.summary && (
                           <span className="text-xs text-indigo-700 font-medium">
                             합계 {nf.format(q.summary.grand)}원
                           </span>
                         )}
-                        <span className="text-xs text-gray-400">항목 {q.items.length}개</span>
+                        <span className="text-xs text-gray-500">항목 {q.items.length}건</span>
                       </div>
                     </div>
 
@@ -341,7 +358,7 @@ export default function SavedQuotesPanel({
           )}
 
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-gray-500">
               {selectedIds.length > 0 ? `${selectedIds.length}개 선택됨` : '병합할 견적서를 체크하세요'}
             </span>
             <button
