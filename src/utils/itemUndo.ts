@@ -13,7 +13,7 @@ export interface RemovedItem {
   epoch: number;
 }
 
-// 견적 세대. 초기화·견적서 종류 변경·템플릿/저장 견적 불러오기 때 올린다(invalidateItemUndo)
+// 견적 세대. 초기화·견적서 종류 변경·템플릿/저장 견적 불러오기·구축형 구성 바꾸기 때 올린다(invalidateItemUndo)
 let undoEpoch = 0;
 const listeners = new Set<() => void>();
 

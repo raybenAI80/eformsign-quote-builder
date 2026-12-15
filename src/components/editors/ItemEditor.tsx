@@ -21,7 +21,7 @@ import { generateId } from '../../hooks/useQuote';
 import { ONPREM_LAYOUTS, ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection, type OnpremLayoutId } from '../../constants';
 import { toKRW } from '../../utils/formatters';
 import { SortableItemRow } from './SortableItemRow';
-import { removeItemById, restoreRemovedItem, isItemUndoValid, onItemUndoInvalidated } from '../../utils/itemUndo';
+import { removeItemById, restoreRemovedItem, isItemUndoValid, onItemUndoInvalidated, invalidateItemUndo } from '../../utils/itemUndo';
 import { withObjectParticle } from '../../utils/josa';
 import { useModalDialog } from '../common/useModalDialog';
 
@@ -110,7 +110,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
   // 휴지통 버튼과 Delete 키가 같은 동작을 쓴다(예전에는 Delete 키만 확인창이 떴다).
   // 최신 목록은 ref 로 읽는다(같은 프레임에 두 번 지워도 각자 자기 자리를 기억한다).
   // 여러 개를 지우면 앞서 지운 품목의 자리까지 담은 순서(lastUndoOrderRef)를 이어 받아, 어떤 순서로 되돌려도 원래 순서가 된다.
-  // 초기화·견적서 종류 변경·불러오기(invalidateItemUndo)가 오면 떠 있는 되돌리기 알림을 닫고, 눌러도 아무것도 하지 않는다.
+  // 초기화·견적서 종류 변경·불러오기·구축형 구성 바꾸기(invalidateItemUndo)가 오면 떠 있는 되돌리기 알림을 닫고, 눌러도 아무것도 하지 않는다.
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const lastUndoOrderRef = useRef<readonly string[] | undefined>(undefined);
@@ -193,6 +193,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
   // 구축형 구성 프리셋: 이미 On-premise (4Core) 행이 있으면 바꾸기 전에 확인한다
   const applyLayout = (layout: OnpremLayoutId, label: string) => {
     const run = () => {
+      invalidateItemUndo(); // 품목 목록이 통째로 바뀌므로 떠 있는 삭제 되돌리기는 무효
       actions.setItems(prev => applyOnpremLayout(prev, layout, generateId));
       toast.success(`라이선스를 ${label} 구성으로 넣었습니다.`);
     };
