@@ -37,5 +37,14 @@ export const AutoGrowTextarea: React.FC<AutoGrowTextareaProps> = ({ minRows = 2,
     return () => ro.disconnect();
   }, [fit]);
 
+  // 글꼴(Pretendard)이 늦게 들어오면 줄바꿈 위치가 바뀌는데 칸 너비는 그대로라 위 감시가 다시 재지 않는다.
+  // 2026-12-15 측정: 1440 폭에서 대체 글꼴로 잰 높이 219px 가 글꼴 적용 뒤 내용 179px 보다 두 줄 컸다. 글꼴을 다 받으면 다시 잰다.
+  useLayoutEffect(() => {
+    if (typeof document === 'undefined' || !('fonts' in document)) return;
+    const fonts = document.fonts;
+    fonts.addEventListener('loadingdone', fit);
+    return () => fonts.removeEventListener('loadingdone', fit);
+  }, [fit]);
+
   return <textarea ref={ref} rows={minRows} value={value} style={{ resize: 'none', overflow: 'hidden', ...style }} {...rest} />;
 };
