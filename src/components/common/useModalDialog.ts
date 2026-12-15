@@ -52,16 +52,21 @@ export function useModalDialog<T extends HTMLElement>({ isOpen, onClose, initial
     focusFirst();
     const raf = requestAnimationFrame(focusFirst);
 
+    // Esc 는 버블 단계에서 받는다. 창 안 입력칸이 Esc 를 먼저 쓰면(예: 멀티 견적 검색칸은 검색어만 지운다)
+    // preventDefault·stopPropagation 으로 창 닫기를 막을 수 있게 한다. 캡처 단계에서 받으면 입력칸보다 먼저 돌아
+    // 검색어를 지우려던 Esc 가 창 전체를 닫았다(2026-12-15 verify-saved-quotes [S] Esc 단계).
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (openStack[openStack.length - 1] !== token) return;
+      if (!containerRef.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onCloseRef.current();
+    };
     const onKeyDown = (e: KeyboardEvent) => {
       if (openStack[openStack.length - 1] !== token) return;
       const root = containerRef.current;
       if (!root) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onCloseRef.current();
-        return;
-      }
       if (e.key !== 'Tab') return;
       const items = focusableIn(root);
       if (items.length === 0) {
@@ -81,10 +86,12 @@ export function useModalDialog<T extends HTMLElement>({ isOpen, onClose, initial
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onEscape);
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keydown', onEscape);
       const idx = openStack.indexOf(token);
       if (idx !== -1) openStack.splice(idx, 1);
       if (returnTo && returnTo.isConnected) returnTo.focus({ preventScroll: true });

@@ -57,7 +57,7 @@ try {
   });
   await step('category-editor', async () => {
     await tab(page, '항목');
-    await page.locator('button[title="카테고리 라벨 편집"]').click(); await wait(page, 500);
+    await page.locator('button[title="항목 라벨 편집"]').click(); await wait(page, 500);
     await save(page, M, 'm06-category-labels');
     await page.keyboard.press('Escape');
     await page.mouse.click(10, 990); await wait(page, 300);
