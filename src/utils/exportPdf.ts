@@ -603,10 +603,10 @@ export const exportMergedPdf = async (
             const writable = await fileHandle.createWritable();
             await writable.write(blob);
             await writable.close();
-            toast.success(`${quotes.length}개 견적서 병합 PDF 저장 완료!`, { id: 'pdf-merge' });
+            toast.success(`${quotes.length}개 견적서 병합 PDF를 저장했습니다`, { id: 'pdf-merge' });
         } else {
             download(blob, safeFileName, 'application/pdf');
-            toast.success(`${quotes.length}개 견적서 병합 PDF 다운로드 완료!`, { id: 'pdf-merge' });
+            toast.success(`${quotes.length}개 견적서 병합 PDF를 내려받았습니다`, { id: 'pdf-merge' });
         }
         void logUsage('pdf_export', { kind: 'merged', quote_count: quotes.length });
         return true;

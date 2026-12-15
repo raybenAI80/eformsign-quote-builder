@@ -33,7 +33,7 @@ try {
     const cards = () => page.evaluate(() => {
       const h = [...document.querySelectorAll('span')].find(s => s.textContent.trim() === '직인 표시');
       const wrap = h.closest('div.mt-5').querySelector('div.flex.gap-2');
-      return [...wrap.querySelectorAll('button')].map(b => ({ label: b.innerText.trim(), selected: b.className.includes('border-[var(--forcs-blue)]') }));
+      return [...wrap.querySelectorAll('button')].map(b => ({ label: b.innerText.trim(), selected: b.getAttribute('aria-pressed') === 'true' }));
     });
     const sealInPreview = () => page.evaluate(() => ({
       stamp: document.querySelectorAll('aside .qd-seal-img').length,

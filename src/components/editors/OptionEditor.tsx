@@ -162,91 +162,88 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
           {/* 직인 표시 설정 */}
           <div className="mt-5 pt-5 border-t border-gray-100">
             <div className="mb-2">
-              <span className="text-sm font-bold text-gray-800">직인 표시</span>
+              <span className="text-sm font-semibold text-gray-800">직인 표시</span>
               <p className="text-xs text-gray-500 mt-0.5">
                 대표이사명 옆 직인 영역의 표시 방식을 선택합니다.
               </p>
             </div>
             <div className="flex gap-2 mt-2">
               {([
-                { id: 'hidden' as const, label: '숨김', icon: '👁️‍🗨️' },
-                { id: 'omitted' as const, label: '직인 생략', icon: '📝' },
-                { id: 'stamped' as const, label: '직인 표시', icon: '🔴' },
-              ]).map(opt => (
+                { id: 'hidden' as const, label: '숨김', icon: 'eyeOff' },
+                { id: 'omitted' as const, label: '직인 생략', icon: 'penLine' },
+                { id: 'stamped' as const, label: '직인 표시', icon: 'stamp' },
+              ] satisfies { id: QuoteMeta['sealMode']; label: string; icon: IconName }[]).map(opt => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setMeta(prev => ({ ...prev, sealMode: opt.id }))}
-                  className={`flex-1 rounded-xl border-2 px-3 py-2.5 text-center transition-all ${
+                  aria-pressed={meta.sealMode === opt.id}
+                  className={`flex flex-1 flex-col items-center gap-1 rounded-lg border px-3 py-2.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--forcs-focus)] ${
                     meta.sealMode === opt.id
-                      ? 'border-[var(--forcs-blue)] bg-blue-50 text-[var(--forcs-blue)] shadow-sm'
-                      : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                      ? 'border-[var(--forcs-navy)] bg-[var(--forcs-navy-soft)] text-[var(--forcs-navy)]'
+                      : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'
                   }`}
                 >
-                  <div className="text-lg mb-0.5">{opt.icon}</div>
-                  <div className="text-xs font-bold">{opt.label}</div>
+                  <Icon name={opt.icon} />
+                  <div className="text-xs font-semibold">{opt.label}</div>
                 </button>
               ))}
             </div>
 
             {/* 직인 이미지 업로드 (직인 표시 모드일 때만) */}
             {meta.sealMode === 'stamped' && (
-              <div className="mt-3 rounded-lg border border-dashed border-gray-300 bg-gray-50 p-3">
+              <div className="mt-3 rounded-lg border border-dashed border-[var(--forcs-navy-line)] bg-gray-50 p-3">
                 {meta.sealImage ? (
                   <div className="space-y-3">
                     <div className="flex items-center gap-3">
-                      <div className="rounded border border-gray-200 bg-white p-1">
+                      <div className="rounded-lg border border-[var(--forcs-border)] bg-white p-1">
                         <SealImage src={meta.sealImage} boxHeight={meta.sealSize ?? SEAL_DEFAULT_SIZE} alt="직인 미리보기" className="block" />
                       </div>
                       <div className="flex-1">
-                        <p className="text-xs font-bold text-gray-700">직인 이미지 등록됨</p>
-                        <p className="text-[10px] text-gray-400 mt-0.5">크기는 직인 높이입니다. 가로는 이미지 비율대로 맞춥니다</p>
+                        <p className="text-xs font-semibold text-gray-700">직인 이미지 등록됨</p>
+                        <p className="text-[11px] text-gray-500 mt-0.5">크기는 직인 높이입니다. 가로는 이미지 비율대로 맞춥니다</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setMeta(prev => ({ ...prev, sealImage: undefined, sealSize: undefined, sealOffsetX: undefined, sealOffsetY: undefined }))}
-                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100 transition-colors"
+                        className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors"
                       >
                         삭제
                       </button>
                     </div>
                     {/* 크기/위치 조절 */}
-                    <div className="grid grid-cols-3 gap-3 pt-2 border-t border-gray-200">
+                    <div className="grid grid-cols-3 gap-3 pt-3 border-t border-[var(--forcs-border)]">
                       <label className="block">
-                        <span className="text-[10px] font-bold text-gray-500 block mb-1">크기 ({meta.sealSize ?? 48}px)</span>
+                        <span className="text-[11px] font-semibold text-gray-600 block mb-1">크기 ({meta.sealSize ?? 48}px)</span>
                         <input type="range" min={20} max={120} step={2} value={meta.sealSize ?? 48}
                           onChange={(e) => setMeta(prev => ({ ...prev, sealSize: Number(e.target.value) }))}
-                          className="w-full accent-[var(--forcs-blue)]" />
+                          className="w-full accent-[var(--forcs-navy)]" />
                       </label>
                       <label className="block">
-                        <span className="text-[10px] font-bold text-gray-500 block mb-1">가로 ({meta.sealOffsetX ?? 0}px)</span>
+                        <span className="text-[11px] font-semibold text-gray-600 block mb-1">가로 ({meta.sealOffsetX ?? 0}px)</span>
                         <input type="range" min={-40} max={40} step={1} value={meta.sealOffsetX ?? 0}
                           onChange={(e) => setMeta(prev => ({ ...prev, sealOffsetX: Number(e.target.value) }))}
-                          className="w-full accent-[var(--forcs-blue)]" />
+                          className="w-full accent-[var(--forcs-navy)]" />
                       </label>
                       <label className="block">
-                        <span className="text-[10px] font-bold text-gray-500 block mb-1">세로 ({meta.sealOffsetY ?? 0}px)</span>
+                        <span className="text-[11px] font-semibold text-gray-600 block mb-1">세로 ({meta.sealOffsetY ?? 0}px)</span>
                         <input type="range" min={-40} max={40} step={1} value={meta.sealOffsetY ?? 0}
                           onChange={(e) => setMeta(prev => ({ ...prev, sealOffsetY: Number(e.target.value) }))}
-                          className="w-full accent-[var(--forcs-blue)]" />
+                          className="w-full accent-[var(--forcs-navy)]" />
                       </label>
                     </div>
                   </div>
                 ) : (
                   <label className="flex flex-col items-center gap-2 cursor-pointer py-2">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-200 text-gray-500">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                        <polyline points="17 8 12 3 7 8" />
-                        <line x1="12" y1="3" x2="12" y2="15" />
-                      </svg>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--forcs-navy-soft)] text-[var(--forcs-navy)]">
+                      <Icon name="upload" size={20} />
                     </div>
-                    <span className="text-xs font-bold text-gray-600">직인 이미지 업로드</span>
+                    <span className="text-xs font-semibold text-[var(--forcs-navy)]">직인 이미지 업로드</span>
                     {/* 직인은 올린 이미지로만 보인다. 올리기 전에는 견적서에 대표이사 이름만 나온다 */}
                     <span className="text-xs text-gray-600 text-center" data-testid="seal-upload-hint">
                       직인 이미지를 올리면 견적서에 표시됩니다. 올리기 전에는 대표이사 이름만 나옵니다.
                     </span>
-                    <span className="text-[10px] text-gray-400">PNG·JPG·WebP · 10MB 이하 · 큰 이미지는 자동으로 줄입니다</span>
+                    <span className="text-[11px] text-gray-500">PNG·JPG·WebP · 10MB 이하 · 큰 이미지는 자동으로 줄입니다</span>
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -274,6 +271,7 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
                   <label className="mt-2 flex items-center justify-center gap-2 text-xs text-gray-600 cursor-pointer">
                     <input
                       type="checkbox"
+                      className="h-4 w-4 accent-[var(--forcs-navy)]"
                       data-testid="seal-remove-white"
                       checked={removeSealWhite}
                       onChange={(e) => setRemoveSealWhite(e.target.checked)}
