@@ -19,8 +19,7 @@ export type UsageAction =
   | 'png_export'
   | 'csv_export'
   | 'json_export'
-  | 'quote_save'
-  | 'quote_temp_save';
+  | 'quote_save';
 
 export type UsageMeta = Record<string, string | number | boolean>;
 
