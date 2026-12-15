@@ -11,9 +11,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadPlaywright, startVite, fillBasic, fillSales, downloadTo, launchBrowser, runPython, dismissOnboarding, parseArgs } from './lib/quote-driver.mjs';
 
-const { positional, flags } = parseArgs(process.argv.slice(2), ['heads']);
+const { positional, flags } = parseArgs(process.argv.slice(2), ['heads', 'footer']);
 const OUT = resolve(positional[0] ?? '.work/header-ab');
 const HEADS = String(flags.heads ?? 'classic,compact').split(',');
+// --footer classic|compact : URL 에 &qdFooter= 를 붙여 하단 간격을 강제한다(생략하면 견적서 종류 기본값)
+const FOOTER = flags.footer ? String(flags.footer) : '';
 mkdirSync(OUT, { recursive: true });
 const { chromium } = loadPlaywright();
 const results = { heads: {}, failures: [] };
@@ -34,6 +36,8 @@ const measurePaper = (page, root) => page.evaluate(({ root, AVAIL_W, AVAIL_H, PT
   const ptPerPx = (imgW / w) * PT_PER_MM;
   const table = paper.querySelector('table.qd-items');
   const pr = paper.getBoundingClientRect();
+  const foot = paper.querySelector('.qd-foot');
+  const notes = paper.querySelector('.qd-notes');
   const tableTop = table.getBoundingClientRect().top - pr.top;
   const head = tableTop - parseFloat(cs.paddingTop) - parseFloat(getComputedStyle(table).marginTop);
   const size = sel => {
@@ -46,6 +50,8 @@ const measurePaper = (page, root) => page.evaluate(({ root, AVAIL_W, AVAIL_H, PT
     paperW: w,
     paperH: h,
     headH: Math.round(head),
+    footH: foot ? +foot.getBoundingClientRect().height.toFixed(1) : null,
+    notesToFoot: notes && foot ? +(foot.getBoundingClientRect().top - notes.getBoundingClientRect().bottom).toFixed(1) : null,
     tableTop: Math.round(tableTop),
     fitScale: +((imgW / AVAIL_W) * 100).toFixed(1), // 용지 폭에 맞췄을 때 대비 %
     ptPerPx: +ptPerPx.toFixed(4),
@@ -387,7 +393,7 @@ try {
       await ctx.addInitScript(() => { try { delete window.showSaveFilePicker; delete Window.prototype.showSaveFilePicker; } catch { /* 없음 */ } });
       const page = await ctx.newPage();
       page.on('dialog', d => d.accept());
-      await page.goto(`${vite.base}/?bypass-auth&qdHeader=${head}`);
+      await page.goto(`${vite.base}/?bypass-auth&qdHeader=${head}${FOOTER ? `&qdFooter=${FOOTER}` : ''}`);
       await dismissOnboarding(page);
       await page.addStyleTag({ content: '[data-sonner-toaster]{display:none!important}' });
       await fillScenario(page);

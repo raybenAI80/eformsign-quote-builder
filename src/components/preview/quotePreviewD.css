@@ -915,3 +915,71 @@
   line-height: 14px;
   color: var(--qd-g);
 }
+
+/*
+ * 하단 촘촘한 간격(.qd-foot-c). 구축형 기본, 마크업·문구는 그대로(footerLayout.ts). 위 .qd-foot 규칙은 고치지 않고 이 블록이 덮는다.
+ * 머리(compact)와 같은 밀도: 높이 자동, 위 12px·아래 28px(쪽 번호 .qd-pageno 가 아래 8~22px 에 선다), 엠블럼 32px, 수치 18/24px,
+ * 설명 12/16px 유지(글자 하한), 서명 이름 18/22px, 구분선 위아래 12px, 서명 열 200px. 4px 단위.
+ */
+.qd-paper .qd-body:has(+ .qd-foot-c) {
+  padding-bottom: 12px;
+}
+.paper.qd-paper .qd-foot.qd-foot-c {
+  height: auto;
+  padding: 12px 0 28px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-emb {
+  height: 32px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-st b {
+  height: 24px;
+  font-size: 18px;
+  line-height: 24px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-st b i {
+  font-size: 14px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-st span {
+  margin-top: 4px;
+  min-height: 32px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-st + .qd-st::before {
+  top: 12px;
+  bottom: 12px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-sig-name {
+  margin-top: 4px;
+  font-size: 18px;
+  line-height: 22px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-pub-str::before,
+.qd-paper .qd-foot.qd-foot-c .qd-pub-emb::before {
+  top: 12px;
+  bottom: 12px;
+}
+.qd-paper .qd-foot.qd-foot-c .qd-pub-emb {
+  gap: 8px;
+}
+/* 일반용 F2 에 비교용으로 켠 경우(?qdFooter=compact): 같은 비율로 줄인다. 운영 기본은 아님 */
+.paper.qd-paper .qd-foot-gen.qd-foot-c {
+  height: 148px;
+  padding: 12px 0 28px;
+}
+.qd-paper .qd-foot-c .qd-gen-left {
+  top: 12px;
+  bottom: 28px;
+}
+.qd-paper .qd-foot-c .qd-gen-emb .qd-emb {
+  height: 32px;
+}
+.qd-paper .qd-foot-c .qd-gen-str .qd-st {
+  height: 56px;
+}
+.qd-paper .qd-foot-c .qd-band {
+  bottom: 28px;
+  height: 56px;
+}
+.qd-paper .qd-foot-c .qd-gen-ch {
+  bottom: 28px;
+  height: 108px;
+}
