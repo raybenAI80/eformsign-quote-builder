@@ -10,6 +10,7 @@ import {
 } from '../types';
 import { parseNum, clamp, safeParse } from '../utils/helpers';
 import { normalizeUnitPrice } from '../utils/thousands';
+import { removeLegacyStorageKeys } from '../utils/legacyStorageCleanup';
 import { DATA_KEY, SUPPLIER_PROFILE, CategoryLabel, DEFAULT_CATEGORY_LABELS, DEFAULT_REFERENCE_NOTES } from '../constants';
 
 interface StoredQuoteData {
@@ -389,6 +390,9 @@ export const useQuote = () => {
   const saveTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
+    // Free space held by keys old versions wrote and nothing reads (e.g. the removed 「임시저장」 copy).
+    removeLegacyStorageKeys();
+
     const raw =
       localStorage.getItem(DATA_KEY) || localStorage.getItem('eformsign_quote_simple') || '';
     if (!raw) return;

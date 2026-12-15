@@ -10,7 +10,6 @@ import { readPdfLayout, writePdfLayout, type PdfLayout } from './utils/pdfLayout
 import { measureFlowPaper, paginate } from './components/preview/pagination';
 import type { PdfLayoutInfo } from './components/PdfSaveMenu';
 import { buildPdfTitle, buildPdfKeywords } from './utils/pdfMetadata';
-import { logUsage } from './utils/usageLog';
 import { UsageNotice } from './components/common/UsageNotice';
 
 // Layout & Editors
@@ -349,22 +348,6 @@ function QuoteBuilder() {
     [pdfLayout]
   );
 
-  const handleTempSave = () => {
-    try {
-      const dataToSave = {
-        meta,
-        items,
-        categoryLabels,
-        savedAt: new Date().toISOString(),
-      };
-      localStorage.setItem('eformsign_quote_temp_save', JSON.stringify(dataToSave));
-      toast.success('현재 작성 내용이 임시 저장되었습니다.');
-      void logUsage('quote_temp_save');
-    } catch (error) {
-      toast.error('임시 저장에 실패했습니다.');
-    }
-  };
-
   const handleReset = () => {
     openConfirm(
       '견적 초기화',
@@ -443,7 +426,6 @@ function QuoteBuilder() {
             onReset={handleReset}
             showPreview={showPreview}
             onTogglePreview={() => setShowPreview(!showPreview)}
-            onTempSave={handleTempSave}
             onStartTour={handleStartTour}
             savedQuotesCount={savedQuotes.length}
             onOpenSavedQuotes={() => setShowSavedPanel(true)}

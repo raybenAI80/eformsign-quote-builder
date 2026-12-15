@@ -117,7 +117,7 @@
 
 ### 3-2. 기본 정보 탭 (`BasicInfoEditor.tsx`)
 
-필수 여부는 `App.tsx:115-140` `validation`이 결정한다. 필수 입력이 하나라도 비면 PDF 내보내기가 첫 번째 오류 토스트로 막힌다(`ensureValid`, `App.tsx:149-154`). 병합 PDF·저장·템플릿 저장·임시저장은 검증하지 않는다.
+필수 여부는 `App.tsx:115-140` `validation`이 결정한다. 필수 입력이 하나라도 비면 PDF 내보내기가 첫 번째 오류 토스트로 막힌다(`ensureValid`, `App.tsx:149-154`). 병합 PDF·저장·템플릿 저장은 검증하지 않는다.
 
 견적 정보 카드
 
@@ -370,9 +370,9 @@
 |---|---|---|---|---|
 | `eformsign_quote_simple_contacts_v2_ascii` (`DATA_KEY`) | `{meta, items, presets, history, categoryLabels}` 자동 저장본. 직인 이미지 base64 포함 | `useQuote.ts:386-399`(앱 로드) | `:401-417`(변경 300ms 후), 삭제 `:496` | 구 키 `eformsign_quote_simple`도 읽는다. 초기화가 키를 지워도 같은 틱 뒤 effect가 다시 쓴다 |
 | `eq_saved_quotes` | 저장 견적(멀티 견적) 배열, 최대 50건(`SAVED_QUOTES_LIMIT`) | `utils/savedQuotesStorage.ts` `loadFromStorage`(형식 검증 통과분만) | `commitSavedQuotes`(쓰기 직전 저장소를 다시 읽고, 쓰기에 성공했을 때만 `ok`), 훅은 `hooks/useSavedQuotes.ts` | 저장소에 먼저 쓰고 성공했을 때만 화면 목록을 바꾼다. 50건이 차면 가장 오래된 것을 지우지 않고 `saveQuote`가 `{ ok: false, reason: 'full' }`을 돌려주며, 용량 초과(`QuotaExceededError`)면 `reason: 'storage'`다. 두 경우 모두 목록이 그대로이고 `quote_save` 사용 기록도 남기지 않는다. `App.tsx` `handleSaveCurrentQuote`가 `SAVE_FULL_MESSAGE`·`SAVE_STORAGE_FAIL_MESSAGE` 오류 토스트를 띄우고 `false`를 돌려주며, 패널은 입력한 이름을 지우지 않는다. 이름 변경·삭제도 쓰기 실패 시 `{ ok: false }`를 돌려주고 목록을 바꾸지 않는다. 다른 탭의 변경은 `storage` 이벤트로 따라간다. 직인 이미지(base64, 최대 약 667KB)가 저장 견적마다 복사되므로 공간을 많이 쓴다 |
-| `eformsign_quote_onboarding_completed` | `'true'`면 투어 자동 시작 안 함 | `OnboardingTour.tsx:229-231` | `:169` | `사용가이드` 버튼이 지우고 다시 시작 |
+| `eformsign_quote_onboarding_completed` | `'true'`면 투어 자동 시작 안 함 | `OnboardingTour.tsx:247-249` | `:181` | `사용가이드` 버튼이 지우고 다시 시작 |
 | `eformsign_custom_reference_notes` | 사용자 지정 참조사항 기본값 배열 | `BasicInfoEditor.tsx:445` | `:463` | |
-| `eformsign_quote_temp_save` | 임시저장 `{meta, items, categoryLabels, savedAt}` | 없음 | `App.tsx:253` | 읽는 코드가 없다. 쓰기 전용이라 `임시저장`은 복구 경로가 없다 |
+| `eformsign_quote_temp_save` | (삭제된 키) 옛 헤더 `임시저장` 버튼이 `{meta(직인 이미지 base64 포함), items, categoryLabels, savedAt}`를 쓰던 곳 | 없음 | 없음. 앱 로드 때 `utils/legacyStorageCleanup.ts` `removeLegacyStorageKeys`가 지운다(`useQuote.ts` 로드 effect) | 2026-12-15 버튼 삭제. 읽는 코드가 없어 다시 불러올 수 없었고, 같은 내용은 자동 저장(`DATA_KEY`)이 이미 보관한다. 남은 키는 저장 공간만 차지해 지운다(키가 없거나 저장소가 막혀도 오류 없음) |
 | `eformsign_quote_ui_v2_ascii` (`UI_KEY`) | 정의만 있고 사용 없음 | | | 죽은 상수 |
 | Supabase 세션 키 | `persistSession: true`로 Supabase가 관리 | | | |
 
@@ -402,7 +402,6 @@
 | 이력 불러오기 | `restoreSnapshot` | 스냅샷 값 | 스냅샷 값 | 스냅샷 값 | 스냅샷 값 | 스냅샷 값 | 유지 | 유지 | 유지 | 유지 |
 | 이력 미리보기 | `setPreviewSnapshot` | 변경 없음 | | | | | | | | 미리보기와 PDF 숨은 패널만 스냅샷으로 교체. 편집 데이터는 그대로 |
 | 저장 견적 불러오기 | `App.tsx:210-223` | 저장본 값 | 저장본 값 | 저장본 값 | 저장본 값(`ensureMetaDefaults` 미적용) | 저장본 값 | 유지 | 유지 | 유지 | 유지 |
-| 임시저장 | `App.tsx:245-258` | 쓰기만 | | | | | | | | 복구 경로 없음 |
 | 템플릿 삭제·이력 삭제·전체 삭제 | 각 버튼 | 변경 없음 | | | | 변경 없음 | 해당 항목만 | 해당 항목만 | | |
 
 ¹ 담당자 9필드 `RESET_PRESERVED_META_KEYS`: `contactInitials`, `contactName`, `contactTitle`, `contactDirect`, `contactMobile`, `contactEmail`, `salesManager`, `salesEmail`, `salesContact`(`useQuote.ts:186-196`).
@@ -495,14 +494,15 @@
 
 | 요소 | 내용 | 근거 |
 |---|---|---|
-| 투어 | `react-joyride` 7스텝: 환영 → 작업 단계 → 기본 정보 → 항목 관리(섹터·프리셋·할인단가·서식·지원사업 설명) → 실시간 미리보기 → 내보내기 & 저장 → 완료. 첫 방문 1초 뒤 자동 시작, 헤더 `사용가이드`로 재시작(완료 키를 지움). 2번째 스텝에서 다음을 누르면 basic, 3번째 스텝에서 다음을 누르면 items 탭으로 자동 이동(되돌리면 basic) | `OnboardingTour.tsx`, `App.tsx:41-59` |
-| 투어 문구 | 내보내기 스텝은 PDF·임시저장·멀티 견적만 설명한다(현재 버튼과 일치). 이미지·CSV 설명은 없다 | `OnboardingTour.tsx:98-117` |
+| 투어 | `react-joyride` 8스텝: 환영 → 작업 단계(탭 4개 설명) → 기본 정보 → 항목(고객 구분·충전형 단가·할인단가/할인율·단가 글자·비고 서식·지원사업) → 실시간 미리보기 → 저장과 내보내기 → 멀티 견적(`data-tour="multi-quote"`, 헤더 멀티 견적 버튼) → 완료. 첫 방문 1초 뒤 자동 시작, 헤더 `사용가이드`로 재시작(완료 키를 지움). 2번째 스텝에서 다음을 누르면 basic, 3번째 스텝에서 다음을 누르면 items 탭으로 자동 이동(되돌리면 basic). 검사 `node tools/verify-onboarding-tour.mjs --base http://localhost:3001`(1366x768에서 단계 순서·대상·말풍선 화면 안·탭 전환·완료 키, 단계별 화면 저장. 로컬에 playwright-core 가 없으면 `PLAYWRIGHT_CORE` 로 위치를 준다) | `OnboardingTour.tsx`, `App.tsx:52-70`, `Header.tsx`(`data-tour`) |
+| 투어 문구 | 2026-12-15 현재 기능에 맞춰 다시 씀. 저장과 내보내기 스텝은 PDF(▾ 저장 방식 기억)·PNG·필수 항목 확인·초기화·미리보기를 설명한다(`임시저장` 버튼은 2026-12-15 삭제). 멀티 견적 스텝은 50개 한도·가득 참/저장 공간 부족 안내·검색·페이지 순서·병합 PDF, 미리보기 스텝은 요약 할인율의 크레딧 제외와 결제 정보 Enterprise 조건, 완료 스텝은 사용 기록 안내(`UsageNotice` 와 같은 문구). 기능이 바뀌면 이 문구와 검사의 기대 제목(`EXPECTED`)도 함께 고친다 | `OnboardingTour.tsx` |
 | 토스트 | `sonner`, 상단 중앙, `richColors`. 저장·삭제·추가·오류 알림 전부 | `App.tsx:322` |
 | 확인 모달 | `ConfirmModal`(Esc로 닫기, 파괴적 동작은 빨강). 사용처: 초기화, 행 삭제, 템플릿·이력 삭제·불러오기 | `components/ConfirmModal.tsx`, `App.tsx:82-113` |
 | 항목 라벨 편집 모달 | 3-3절 | |
 | 템플릿 불러오기 모달 | 3-1절 | |
 | 멀티 견적 패널 | 9-3절 | |
-| 헤더 반응형 | 헤더 폭에 따라 버튼 라벨을 숨긴다(380·500·580·650·720·800px 기준) | `Header.tsx:47-53` |
+| 헤더 버튼 | 왼쪽 `사용가이드`, 오른쪽 사용자 칩(`로그아웃`) 다음 `미리보기` 스위치, `초기화`, `멀티 견적`, `PNG`, `PDF`(+▾ 저장 방식 메뉴). `임시저장` 버튼은 2026-12-15 삭제(읽는 화면이 없었다. 8-1절). 검사 `node tools/verify-header-buttons.mjs --base http://localhost:<port>`(버튼 순서·「임시저장」 글자 없음·옛 키 삭제·버튼이 헤더 안에 들어오는지, 헤더 화면 저장) | `Header.tsx` |
+| 헤더 반응형 | 헤더 폭에 따라 버튼 라벨을 숨긴다(380·500·580·650·720px 기준) | `Header.tsx:47-53` |
 | 단축키 | `Ctrl+D` 행 복제, `Delete` 행 삭제(항목 탭), `Esc` 모달 닫기 | `ItemEditor.tsx:80-100` |
 | `alert` | `기본값으로 저장` 한 곳만 `window.alert` 사용 | `BasicInfoEditor.tsx:464` |
 | 미리보기 토글 | 헤더 스위치. 꺼지면 편집 영역이 전체 폭 | `Header.tsx:121-134` |
@@ -663,7 +663,7 @@
 
 | 항목 | 소스로 읽은 것 | 실제 화면 | 판정 |
 |---|---|---|---|
-| 내보내기 메뉴 | `App.tsx`가 `Header`에 `onExportCSV`·`onExportImage`를 넘김 | 헤더 버튼은 사용가이드, 미리보기, 임시저장, 초기화, 멀티 견적, PDF 6개뿐. 버튼 목록을 DOM으로 확인했고 CSV·이미지·내보내기 텍스트가 없다 | 지시문의 "내보내기 메뉴"는 없다 |
+| 내보내기 메뉴 | `App.tsx`가 `Header`에 `onExportCSV`·`onExportImage`를 넘김 | 헤더 버튼은 사용가이드, 미리보기, 임시저장, 초기화, 멀티 견적, PDF 6개뿐. 버튼 목록을 DOM으로 확인했고 CSV·이미지·내보내기 텍스트가 없다(2026-10-23 기록. 지금은 PNG 버튼이 생겼고 임시저장은 2026-12-15 삭제, 12절 「헤더 버튼」) | 지시문의 "내보내기 메뉴"는 없다 |
 | 저장 견적·템플릿·이력 모달 | 저장 견적은 모달, 템플릿·이력은 탭 안의 카드 목록 | 멀티 견적만 모달이다. 템플릿은 옵션 탭 목록 + 불러오기 방식 선택 모달, 이력은 기록 탭 | 소스와 일치 |
 | 1024px 미만 | `Header` `hidden lg:block`, 미리보기 켜짐이면 편집 숨김 | 800px 에뮬레이션에서 `header`와 편집 `main` 모두 `display:none`, 미리보기만 보임 | 일치. 이 폭에서는 조작할 수 있는 버튼이 없다 |
 | 지원사업용 미리보기 | 행 할인 무시, 정가 표시 | 100% 할인 품목(추가 문서, 문서 세팅, 사용자 교육)도 정가가 그대로 금액으로 표시됨. 지원율 70%: 부가세 268,000, 지원 금액 -1,876,000, 합계 1,072,000 | 일치 |

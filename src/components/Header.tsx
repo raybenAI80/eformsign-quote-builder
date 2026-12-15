@@ -17,7 +17,6 @@ interface HeaderProps {
   onReset: () => void;
   showPreview: boolean;
   onTogglePreview: () => void;
-  onTempSave: () => void;
   onStartTour?: () => void;
   savedQuotesCount?: number;
   onOpenSavedQuotes?: () => void;
@@ -32,7 +31,6 @@ export const Header: React.FC<HeaderProps> = ({
   onReset,
   showPreview,
   onTogglePreview,
-  onTempSave,
   onStartTour,
   savedQuotesCount = 0,
   onOpenSavedQuotes,
@@ -57,7 +55,6 @@ export const Header: React.FC<HeaderProps> = ({
   // Width breakpoints for showing text
   const showBrandText = headerWidth > 380;
   const showPreviewText = headerWidth > 650; // Increased breakpoint
-  const showTempSaveText = headerWidth > 800; // Increased breakpoint
   const showResetText = headerWidth > 580; // Increased breakpoint
   const showPdfText = headerWidth > 500; // Increased breakpoint
   const showMultiQuoteText = headerWidth > 720;
@@ -143,20 +140,6 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
 
-            {/* Temp Save */}
-            <button
-              onClick={onTempSave}
-              className="inline-flex items-center gap-1 rounded-md border border-blue-300 bg-blue-50 text-blue-700 px-2 sm:px-2.5 py-1.5 text-xs font-bold shadow-sm hover:bg-blue-100"
-              title="임시저장"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                <polyline points="17 21 17 13 7 13 7 21" />
-                <polyline points="7 3 7 8 15 8" />
-              </svg>
-              {showTempSaveText && <span>임시저장</span>}
-            </button>
-
             {/* Reset */}
             <button
               className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 sm:px-2.5 py-1.5 text-xs font-bold text-gray-700 shadow-sm hover:border-[#f97316] hover:text-[#f97316]"
@@ -175,6 +158,7 @@ export const Header: React.FC<HeaderProps> = ({
             {onOpenSavedQuotes && (
               <button
                 onClick={onOpenSavedQuotes}
+                data-tour="multi-quote"
                 className="relative inline-flex items-center gap-1 rounded-md border border-indigo-300 bg-indigo-50 px-2 sm:px-2.5 py-1.5 text-xs font-bold text-indigo-700 shadow-sm hover:bg-indigo-100 hover:border-indigo-400 transition-colors"
                 title="멀티 견적 — 여러 견적서 저장 및 병합 PDF"
               >
