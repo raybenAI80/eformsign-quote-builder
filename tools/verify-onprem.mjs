@@ -1,7 +1,7 @@
 // 구축형(On-premise) 견적서 브라우저 시나리오 검증.
 // 옵션 탭 「구축형 견적서」 선택 → 프로젝트명 입력 → 항목 탭 구축형 빠른 추가(운영계·개발계 라이선스, 연동 인건비=협의 필요)
 // → 할인율·수량 입력, 인건비 행 등급·M/M(소수)·단가, 비고(강조 줄 포함), 구분 아래 참고 문구(강조 줄 추가) → 구축형 참고사항 불러오기
-// → 미리보기(제목·머리 견적금액·구분 소계·총계·협의 필요·인건비 열 이름 행·비고 칸·구분 참고 문구·강조 빨강·결제 정보 없음·F1 하단·금액 한 줄)
+// → 미리보기(제목·머리 A안·머리 견적금액·구분 소계·총계·협의 필요·인건비 열 이름 행·비고 칸·구분 참고 문구·강조 빨강·결제 정보 없음·F1 하단·금액 한 줄)
 // → PDF·PNG 저장 → PDF 글자 대조. 기대와 다르면 exit 1.
 // 실행: PW_CHROME=<chrome-headless-shell.exe> node --env-file=<.env> --env-file=<.env.local> tools/verify-onprem.mjs <출력 폴더>
 //   (QB_BASE_URL 이 있으면 vite 를 새로 띄우지 않는다. verify:export 가 쓴다)
@@ -59,8 +59,27 @@ const readPaper = (page, root) => page.evaluate(root => {
   const amountCells = [...paper.querySelectorAll('table.qd-op td.qd-amt')];
   return {
     title: paper.querySelector('.qd-title, .qd-thin-t')?.textContent?.trim() ?? null,
-    headAmount: paper.querySelector('[data-testid="onprem-head-amount"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
-    headAmountLines: paper.querySelector('[data-testid="onprem-head-amount"]') ? lines(paper.querySelector('[data-testid="onprem-head-amount"]')) : null,
+    // A안 머리(구축형 기본)는 견적금액을 머리 아래 줄에 둔다. 아니면 총계 아래 한 줄
+    headAmount: (() => {
+      const a = paper.querySelector('[data-testid="quote-head-amount"] .qd-hd-amt');
+      if (a) return `견적금액: ${a.textContent.replace(/\s+/g, ' ').trim()}`;
+      return paper.querySelector('[data-testid="onprem-head-amount"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+    })(),
+    headAmountLines: (() => {
+      const el = paper.querySelector('[data-testid="quote-head-amount"] .qd-hd-amt') ?? paper.querySelector('[data-testid="onprem-head-amount"]');
+      return el ? lines(el) : null;
+    })(),
+    amountTwice: Boolean(paper.querySelector('[data-testid="quote-head-amount"]') && paper.querySelector('[data-testid="onprem-head-amount"]')),
+    headLayout: paper.querySelector('[data-testid="quote-head-compact"]') ? 'compact' : 'classic',
+    // 프로젝트명은 머리 표 첫 줄, 고객사명과 같은 크기·굵기(강조색은 견적금액만)
+    projectStyle: (() => {
+      const pj = paper.querySelector('[data-testid="onprem-project"] .qd-hd-nm');
+      const nm = paper.querySelector('.qd-hd-grid .qd-hd-nm');
+      if (!pj || !nm) return null;
+      const f = el => { const c = getComputedStyle(el); return [c.fontSize, c.fontWeight, c.color].join(' '); };
+      const first = paper.querySelector('.qd-hd-tbl > div');
+      return { same: f(pj) === f(nm), first: Boolean(first && first.contains(pj)), pj: f(pj) };
+    })(),
     head: [paper.querySelector('[data-testid="onprem-project"]')?.innerText, paper.querySelector('[data-testid="onprem-payment"]')?.innerText].join(' | '),
     oldHeadBox: Boolean(paper.querySelector('[data-testid="onprem-head"]')),
     tableTop: Math.round(paper.querySelector('table.qd-items').getBoundingClientRect().top - paper.getBoundingClientRect().top),
@@ -165,6 +184,9 @@ try {
       expect(key, v.title === '이폼사인 구축형 견적서', `제목 ${v.title}`);
       expect(key, v.headAmount === HEAD_AMOUNT, `머리 견적금액 ${v.headAmount}`);
       expect(key, v.headAmountLines === 1, `견적금액 줄이 ${v.headAmountLines}줄`);
+      expect(key, v.headLayout === 'compact', `구축형 머리가 촘촘한 머리(A안)가 아님: ${v.headLayout}`);
+      expect(key, !v.amountTwice, '견적금액이 머리와 총계 아래 두 곳에 있음');
+      expect(key, v.projectStyle?.same && v.projectStyle?.first, `프로젝트명이 머리 표 첫 줄·고객사명과 같은 모양이 아님: ${JSON.stringify(v.projectStyle)}`);
       expect(key, norm(v.head).includes(PROJECT) && norm(v.head).includes('직불, 원청 기준에 따름'), `머리 칸에 프로젝트·대금지불조건이 없음: ${v.head}`);
       expect(key, !v.oldHeadBox, '별도 머리 상자(onprem-head)가 남아 있음');
       expect(key, JSON.stringify(v.headers) === JSON.stringify(['구분', '항목', '단위', '수량', '표준단가(원)', '할인율', '제안금액(원)', '비고']), `표 머리 ${v.headers}`);
@@ -205,8 +227,12 @@ try {
     await page.locator('[data-branding="onprem"]').click();
     await page.waitForTimeout(500);
     results.steps.headHeight = { onpremTableTop: results.steps.pdfView?.tableTop, saasTableTop: saasTop, diff: (results.steps.pdfView?.tableTop ?? 0) - saasTop };
-    // 목표: 일반 견적서 머리와 같거나 한 줄(약 24px) 이내로만 늘어난다
-    expect('headHeight', results.steps.headHeight.diff <= 24, `구축형 머리가 일반 견적서보다 ${results.steps.headHeight.diff}px 높음`);
+    // 목표(2026-12-15 머리 재구성): 구축형 머리(용지 위 여백·표 위 여백 제외)가 일반 견적서 3칸 머리보다 40% 이상 낮다
+    const headOf = top => top - 44 - 24;
+    results.steps.headHeight.onpremHead = headOf(results.steps.pdfView?.tableTop ?? 9999);
+    results.steps.headHeight.saasHead = headOf(saasTop);
+    results.steps.headHeight.reductionPct = +((1 - results.steps.headHeight.onpremHead / results.steps.headHeight.saasHead) * 100).toFixed(1);
+    expect('headHeight', results.steps.headHeight.reductionPct >= 40, `구축형 머리 감소 ${results.steps.headHeight.reductionPct}% (40% 이상이어야 함)`);
 
     // 6. PDF 저장 → 파일 이름·글자 대조
     const pdfFile = join(OUT, 'onprem.pdf');

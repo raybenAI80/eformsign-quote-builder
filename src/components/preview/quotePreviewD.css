@@ -202,25 +202,147 @@
   color: var(--qd-g);
   white-space: nowrap;
 }
-.qd-seal {
-  display: inline-flex;
-  flex: none;
-  width: 48px;
-  height: 48px;
-  border: 2px solid #C62828;
-  border-radius: 50%;
-  color: #C62828;
-  font-size: 9px;
-  font-weight: 400;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  line-height: 1.2;
-  transform: rotate(-5deg);
-}
 .qd-seal-img {
   object-fit: contain;
   flex: none;
+}
+
+/*
+ * 촘촘한 머리(.qd-hd, QuoteHeadCompact.tsx). 구축형 머리(2026-12-15 A안). SaaS 는 개발 서버 ?qdHeader=compact 비교 때만.
+ * 로고·제목·견적번호 한 줄 + 「라벨: 값」 표. 칸 제목 띠 없이 라벨을 작은 회색 글자로 값 왼쪽에 둔다(모든 줄 라벨 폭 66px).
+ * 위 2px·아래 1px 네이비 선(표 머리와 같은 말투), 줄 사이 1px #CCC, 여백은 4px 단위. 직인 이미지는 대표이사 이름 옆 줄 안에 둔다.
+ */
+.qd-hd-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+}
+.qd-hd-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.qd-hd-logo-e {
+  width: 120px;
+  height: auto;
+}
+.qd-hd-logo-f {
+  width: 96px;
+  height: auto;
+}
+.qd-hd .qd-thin-vr {
+  height: 26px;
+}
+.qd-paper h1.qd-hd-title {
+  font-size: 26px;
+}
+.qd-hd-title img {
+  height: 28px;
+}
+.qd-hd-tbl {
+  border-top: 2px solid var(--qd-n);
+  border-bottom: 1px solid var(--qd-n);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--qd-ink);
+}
+.qd-hd-k {
+  flex: none;
+  color: var(--qd-g);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.qd-hd-meta {
+  margin-left: auto;
+  margin-right: 24px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--qd-ink);
+  text-align: right;
+}
+.qd-paper .qd-hd-meta p {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin: 0;
+}
+.qd-hd-meta .qd-hd-k {
+  margin-right: 6px;
+}
+.qd-hd-proj {
+  border-bottom: 1px solid var(--qd-l);
+}
+.qd-hd small {
+  font-size: 11.5px;
+  color: var(--qd-g);
+}
+.qd-hd-grid {
+  display: grid;
+  grid-template-columns: 0.84fr 1.16fr;
+}
+.qd-hd-c:nth-child(n + 3) {
+  border-top: 1px solid var(--qd-l);
+}
+.qd-hd-c-r {
+  border-left: 1px solid var(--qd-l);
+}
+/* 짝의 한쪽이 직인 때문에 높아지면 다른 쪽 글자도 세로 가운데에 맞춘다 */
+.qd-hd-c {
+  display: flex;
+  align-items: center;
+}
+.qd-hd-c > .qd-hd-r {
+  flex: 1;
+  min-width: 0;
+}
+.qd-hd-r {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 12px;
+}
+.qd-hd-r .qd-hd-k {
+  width: 66px;
+}
+.qd-hd-v {
+  flex: 1;
+  min-width: 0;
+}
+.qd-hd-dot {
+  color: var(--qd-g);
+}
+.qd-paper .qd-hd-nm {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--qd-ink);
+}
+/* 머리에서 네이비로 강조하는 값은 견적금액 하나뿐이다 */
+.qd-paper .qd-hd-amt {
+  font-weight: 600;
+  color: var(--qd-n);
+}
+.qd-hd-amt .qd-hd-vat {
+  font-weight: 400;
+  color: var(--qd-g);
+}
+
+/* 공급사 첫 줄: 회사·사업자등록번호는 왼쪽, 대표이사(+직인)는 오른쪽 끝 */
+.qd-hd-sup1 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 16px;
+}
+.qd-paper .qd-hd-ceo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 0;
+}
+.qd-hd-ceo .qd-hd-k {
+  width: auto;
 }
 
 .qd-paper table.qd-items {

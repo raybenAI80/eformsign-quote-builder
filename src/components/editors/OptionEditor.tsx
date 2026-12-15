@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { nf } from '../../utils/formatters';
 import { ONPREM_MAINTENANCE_RATES, ONPREM_UPDATE_INCLUDED_RATE } from '../../constants';
 import { onpremSettings } from '../../utils/onpremQuote';
+import { SEAL_DEFAULT_SIZE, checkSealFile, processSealFile } from '../../utils/sealImage';
+import { SealImage } from '../preview/SealImage';
 
 interface OptionEditorProps {
   meta: QuoteMeta;
@@ -41,6 +43,8 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
   openConfirm,
   onTabChange,
 }) => {
+  // 직인 업로드 때 흰 배경을 투명하게 할지(기본 켬). 업로드 처리에만 쓰는 선택이라 meta 에 저장하지 않는다
+  const [removeSealWhite, setRemoveSealWhite] = useState(true);
   const [loadModal, setLoadModal] = useState<{ isOpen: boolean; presetId: string | null }>({
     isOpen: false,
     presetId: null,
@@ -198,10 +202,12 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
                 {meta.sealImage ? (
                   <div className="space-y-3">
                     <div className="flex items-center gap-3">
-                      <img src={meta.sealImage} alt="직인 미리보기" className="object-contain rounded border border-gray-200 bg-white p-1" style={{ width: `${meta.sealSize ?? 48}px`, height: `${meta.sealSize ?? 48}px` }} />
+                      <div className="rounded border border-gray-200 bg-white p-1">
+                        <SealImage src={meta.sealImage} boxHeight={meta.sealSize ?? SEAL_DEFAULT_SIZE} alt="직인 미리보기" className="block" />
+                      </div>
                       <div className="flex-1">
                         <p className="text-xs font-bold text-gray-700">직인 이미지 등록됨</p>
-                        <p className="text-[10px] text-gray-400 mt-0.5">PNG/JPG 투명 배경 권장</p>
+                        <p className="text-[10px] text-gray-400 mt-0.5">크기는 직인 높이입니다. 가로는 이미지 비율대로 맞춥니다</p>
                       </div>
                       <button
                         type="button"
@@ -243,28 +249,43 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
                       </svg>
                     </div>
                     <span className="text-xs font-bold text-gray-600">직인 이미지 업로드</span>
-                    <span className="text-[10px] text-gray-400">PNG/JPG · 투명 배경 권장 · 최대 500KB</span>
+                    {/* 직인은 올린 이미지로만 보인다. 올리기 전에는 견적서에 대표이사 이름만 나온다 */}
+                    <span className="text-xs text-gray-600 text-center" data-testid="seal-upload-hint">
+                      직인 이미지를 올리면 견적서에 표시됩니다. 올리기 전에는 대표이사 이름만 나옵니다.
+                    </span>
+                    <span className="text-[10px] text-gray-400">PNG·JPG·WebP · 10MB 이하 · 큰 이미지는 자동으로 줄입니다</span>
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
                       className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
+                      onChange={async (e) => {
+                        const input = e.currentTarget;
+                        const file = input.files?.[0];
+                        input.value = ''; // 같은 파일을 다시 올릴 수 있게
                         if (!file) return;
-                        if (file.size > 500 * 1024) {
-                          toast.error('직인 이미지는 500KB 이하만 가능합니다.');
-                          return;
-                        }
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          const result = reader.result as string;
-                          setMeta(prev => ({ ...prev, sealImage: result }));
+                        const problem = checkSealFile(file);
+                        if (problem) { toast.error(problem); return; }
+                        try {
+                          // 브라우저 안에서만 처리: 긴 변 512px 로 줄이고, 흰 배경 지우기(선택), 바깥 투명 여백 자르기
+                          const seal = await processSealFile(file, { removeWhite: removeSealWhite });
+                          setMeta(prev => ({ ...prev, sealImage: seal.dataUrl }));
                           toast.success('직인 이미지가 등록되었습니다.');
-                        };
-                        reader.readAsDataURL(file);
-                        e.target.value = ''; // reset for re-upload
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : '직인 이미지를 처리하지 못했습니다.');
+                        }
                       }}
                     />
+                  </label>
+                )}
+                {!meta.sealImage && (
+                  <label className="mt-2 flex items-center justify-center gap-2 text-xs text-gray-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      data-testid="seal-remove-white"
+                      checked={removeSealWhite}
+                      onChange={(e) => setRemoveSealWhite(e.target.checked)}
+                    />
+                    흰 배경 지우기 (스캔·사진 직인용, 인주색은 그대로 둡니다)
                   </label>
                 )}
               </div>

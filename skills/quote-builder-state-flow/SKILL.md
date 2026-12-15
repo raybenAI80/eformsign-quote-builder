@@ -112,6 +112,7 @@ vitest 통과와 배포 번들 grep 은 완료 근거가 아니다. 아래를 �
 - **네 번째 요금제 유형**: `detectPlanType` 은 category `'구축형'`(`ONPREM_CATEGORY`) 이면 `onprem` 이다. 두 유형 이상이 섞이면 혼합이다. 기본 문구는 `ONPREM_REFERENCE_NOTES`(11문장), 사용자 기본값 키는 `eformsign_custom_reference_notes_onprem` 이다(`NOTE_SET_TYPES` 에 4번째로 들어 있다).
 - **불일치 규칙**: 구축형 전용 문장(On-premise·End-User·유지보수·`{프로젝트명}`)이 SaaS 견적에 있거나, SaaS 전용 문장(클라우드 서비스 업데이트·www.eformsign.com 이용약관·전자계약 서비스 eformsign 도입·Trial 기간)이 구축형 견적에 있으면 경고한다. 문장마다 어느 유형 문구인지(`belongs`)를 들고 있고, 경고 문구는 `mismatchBelongsLabel` 이 만든다.
 - **자리표시자**: `{프로젝트명}`·`{무상유지보수기간}`·`{유지보수요율}`·`{연간유지보수비}` 는 렌더 때만 바꾼다. 바꾸는 곳은 `renderReferenceNote(note, customerName, vars)` 한 곳이고 `buildOnpremNoteVars(meta, licenseSupply)` 가 값을 만든다. 구축형이 아닌 견적서에서는 `vars` 를 넘기지 않아 글자가 그대로 남는다.
+- **머리 모양**: 구축형은 촘촘한 머리(`QuoteHeadCompact.tsx`), SaaS 3종은 3칸 머리. 판정은 `headLayout.ts` `resolveHeadLayout(brandingMode)` 하나다(개발 서버만 `?qdHeader=` 비교 쿼리). 직인은 업로드 이미지로만 그린다(가짜 도장 없음).
 - **세 축 규칙은 그대로다**: 구축형 출력(표·합계·머리 정보·결제 정보 숨김)은 `brandingMode === 'onprem'` 하나로 판정한다. 품목 category 로 출력 종류를 추정하지 않는다. 계산 옵션은 `quoteCalcOptions(meta)` 를 거쳐야 한다(`calculateQuote` 호출 5곳이 모두 이 함수를 쓴다). 구축형은 고객 구분 `general`·지원율 0·끝전 절사 0 으로 고정한다.
 - **검증**: `tools/verify-onprem.mjs`(verify:export 12단계). 기능 지도 4-3절에 화면·저장 규칙을 적었다.
 

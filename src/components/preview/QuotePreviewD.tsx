@@ -2,6 +2,8 @@ import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from '
 import { toKRW, nf } from '../../utils/formatters';
 import type { CalculatedRow, QuoteMeta } from '../../types';
 import { SUPPLIER_PROFILE } from '../../constants';
+import { SealImage } from './SealImage';
+import { SEAL_DEFAULT_SIZE } from '../../utils/sealImage';
 import { renderReferenceNote } from '../../utils/referenceNotes';
 import {
   PreviewPanelProps,
@@ -14,6 +16,8 @@ import {
   getPreviewModel,
 } from './previewModel';
 import { QuoteFooterD } from './QuoteFooterD';
+import { QuoteHeadCompact } from './QuoteHeadCompact';
+import { headLayoutFor } from './headLayout';
 import { selectFooterKind } from './quoteFooterKind';
 import { applyReferenceNoteOverage } from './overageNotice';
 import { referenceNoteTierMode } from '../../utils/planType';
@@ -82,7 +86,7 @@ interface QuotePaperProps extends PreviewPanelProps {
   className?: string;
   /** 이 용지에 그릴 표 행. 생략하면 전부 */
   rows?: RenderRow[];
-  /** 'full' = 로고·제목·거래 정보 3칸, 'thin' = 2쪽부터의 얇은 연속 머리 */
+  /** 'full' = 1쪽 머리(견적서 종류에 따라 3칸 또는 촘촘한 표, headLayout.ts), 'thin' = 2쪽부터의 얇은 연속 머리 */
   head?: 'full' | 'thin';
   /** 합계·결제정보·비고·하단. 마지막 쪽(또는 한 장)에만 true */
   showTail?: boolean;
@@ -127,8 +131,22 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
   // 구독형이 Personal 뿐이면 Personal 수치로, Business 와 Personal 이 함께 있으면 두 수치를 나란히 렌더 때 보인다(저장 문구는 그대로)
   const noteTier = referenceNoteTierMode(calculation.rows);
 
+  const headLayout = headLayoutFor(meta.brandingMode);
+  // 촘촘한 머리의 견적금액. 구축형은 한글 금액까지, SaaS(비교용 쿼리로만 켬)는 숫자만. 이 머리면 총계 아래 견적금액 줄은 두지 않는다(같은 값 두 번 금지).
+  const headAmount = onprem ? (
+    <>
+      {`금 ${toKoreanAmountWords(onprem.grandTotal)} 원정 `}
+      <span className="qd-nb qd-num">{`(${nf.format(Math.round(onprem.grandTotal))})`}</span>
+      <span className="qd-hd-vat">{' / VAT 포함'}</span>
+    </>
+  ) : (
+    <>
+      <span className="qd-nb qd-num">{toKRW(calculation.grand)}</span>
+      <span className="qd-hd-vat">{' (VAT 포함)'}</span>
+    </>
+  );
   const colSpan = (onprem ? 7 : 4) + (showRowDiscount ? 1 : 0);
-  const sealSize = meta.sealSize ?? 48;
+  const sealSize = meta.sealSize ?? SEAL_DEFAULT_SIZE; // 직인 상자 높이(px). 가로는 이미지 비율대로
 
   const renderTitle = () => {
     if (meta.brandingMode === 'ai') {
@@ -147,25 +165,17 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
     </>
   );
 
+  // 직인은 업로드한 이미지로만 보인다(2026-12-15 사용자 지시: 가짜 도장 그림 금지). 「직인 표시」인데 이미지가 없으면 대표이사명만.
   const renderSeal = () => {
     if (isStamped) {
       return meta.sealImage ? (
-        <img
+        <SealImage
           className="qd-seal-img"
           src={meta.sealImage}
-          alt="직인"
-          style={{
-            width: `${sealSize}px`,
-            height: `${sealSize}px`,
-            marginLeft: `${meta.sealOffsetX ?? 0}px`,
-            marginTop: `${meta.sealOffsetY ?? 0}px`,
-          }}
+          boxHeight={sealSize}
+          style={{ marginLeft: `${meta.sealOffsetX ?? 0}px`, marginTop: `${meta.sealOffsetY ?? 0}px` }}
         />
-      ) : (
-        <span className="qd-seal">
-          주식회사<br />포시에스<br />인
-        </span>
-      );
+      ) : null;
     }
     return meta.sealMode === 'omitted' ? <span className="qd-ceo-omit">(직인 생략)</span> : null;
   };
@@ -191,6 +201,20 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
               </span>
             </div>
           </div>
+        ) : headLayout === 'compact' ? (
+          <QuoteHeadCompact
+            meta={meta}
+            title={renderTitle()}
+            renderDate={renderDate}
+            validityMonths={validityMonths}
+            dueDateStr={dueDateStr}
+            contactEmailText={contactEmailText}
+            hasContactPhone={hasContactPhone}
+            seal={renderSeal()}
+            projectName={onpremInfo?.projectName.trim() || undefined}
+            paymentTerms={onpremInfo?.paymentTerms.trim() || undefined}
+            amount={headAmount}
+          />
         ) : (
         <>
         <div className="qd-logos">
@@ -469,12 +493,14 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
               <span>총계 (VAT 포함)</span>
               <span className="qd-num" data-testid="onprem-grand-total">{toKRW(onprem.grandTotal)}</span>
             </div>
-            {/* 견적금액(한글)은 머리에 따로 두지 않고 총계 바로 아래 한 줄로만 보인다 */}
+            {/* 견적금액(한글): 촘촘한 머리면 머리 아래 줄에, 아니면 총계 바로 아래 한 줄로 */}
+            {headLayout !== 'compact' && (
             <p className="qd-op-words" data-testid="onprem-head-amount">
               {`${LABELS.quoteAmount}: 금 ${toKoreanAmountWords(onprem.grandTotal)} 원정 `}
               <span className="qd-nb qd-num">{`(${nf.format(Math.round(onprem.grandTotal))})`}</span>
               {' / VAT 포함'}
             </p>
+            )}
             {onprem.hasNegotiable && <p className="qd-op-neg">협의 필요 항목은 합계에 넣지 않았습니다.</p>}
           </div>
           ) : (
@@ -592,7 +618,9 @@ const PagedQuotePreview: React.FC<PreviewPanelProps> = props => {
         prev &&
         prev.rowCount === m.rows.length &&
         prev.specs.length === specs.length &&
-        prev.specs.every((p, i) => p.start === specs[i].start && p.end === specs[i].end && p.carry === specs[i].carry);
+        prev.specs.every(
+          (p, i) => p.start === specs[i].start && p.end === specs[i].end && p.carry === specs[i].carry && p.carryHead === specs[i].carryHead
+        );
       return same ? prev : { specs, rowCount: m.rows.length };
     });
   }, []);
@@ -620,7 +648,7 @@ const PagedQuotePreview: React.FC<PreviewPanelProps> = props => {
 
   // 측정이 끝나기 전·행 수가 어긋난 한 순간에는 한 장으로 그린다
   const specs: PageSpec[] =
-    layout && layout.rowCount === rows.length ? layout.specs : [{ start: 0, end: rows.length, carry: null }];
+    layout && layout.rowCount === rows.length ? layout.specs : [{ start: 0, end: rows.length, carry: null, carryHead: null }];
   const total = specs.length;
 
   return (
@@ -632,7 +660,12 @@ const PagedQuotePreview: React.FC<PreviewPanelProps> = props => {
         const pageRows: RenderRow[] = rows.slice(spec.start, spec.end);
         if (spec.carry !== null) {
           const c = rows[spec.carry];
-          if (c.type === 'cat') pageRows.unshift({ ...c, key: `${c.key}-cont-${idx}`, cont: true });
+          const lead: RenderRow[] = [];
+          if (c.type === 'cat') lead.push({ ...c, key: `${c.key}-cont-${idx}`, cont: true });
+          // 구축형 인건비가 쪽을 넘으면 열 이름 행(등급·M/M·공급단가…)도 다시 둔다
+          const h = spec.carryHead !== null ? rows[spec.carryHead] : null;
+          if (h && h.type === 'laborHead') lead.push({ ...h, key: `${h.key}-cont-${idx}` });
+          pageRows.unshift(...lead);
         }
         return (
           <QuotePaper

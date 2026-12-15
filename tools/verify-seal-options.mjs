@@ -1,4 +1,6 @@
 // 옵션 탭 「직인 표시」 카드 순서(숨김·직인 생략·직인 표시)와 기본 선택(숨김), 선택 동작, 미리보기·PDF 직인 표시를 검증한다.
+// 직인은 업로드한 이미지로만 보인다(2026-12-15): 「직인 표시」인데 이미지가 없으면 견적서에는 아무것도 없고 편집기에 업로드 안내가 보인다.
+// 시험용 직인은 테스트 전용 가상 이미지(작은 PNG)를 업로드 칸으로 넣는다.
 // 실행: PW_CHROME=<chrome-headless-shell.exe> PYI=<python> node --env-file=<.env> --env-file=<.env.local> tools/verify-seal-options.mjs <출력 폴더>
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -34,9 +36,13 @@ try {
       return [...wrap.querySelectorAll('button')].map(b => ({ label: b.innerText.trim(), selected: b.className.includes('border-[var(--forcs-blue)]') }));
     });
     const sealInPreview = () => page.evaluate(() => ({
-      stamp: document.querySelectorAll('aside .qd-seal, aside .qd-seal-img').length,
+      stamp: document.querySelectorAll('aside .qd-seal-img').length,
+      fakeStamp: document.querySelectorAll('aside .qd-seal').length, // 예전 가짜 도장 그림. 0 이어야 한다
       omitText: document.querySelectorAll('aside .qd-ceo-omit').length,
+      uploadHint: document.querySelectorAll('[data-testid="seal-upload-hint"]').length,
     }));
+    // 테스트 전용 가상 직인: 16×16 빨간 PNG(실제 직인 아님)
+    const TEST_SEAL_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAF0lEQVR4nGO4YiNDEmIY1TCqYVTDcNYAADYL0+zvu+efAAAAAElFTkSuQmCC', 'base64');
     const out = {};
     out.initial = { cards: await cards(), preview: await sealInPreview() };
     const section = page.locator('div.mt-5', { hasText: '대표이사명 옆 직인 영역' }).first();
@@ -47,7 +53,14 @@ try {
       await section.locator('button', { hasText: label }).click();
       await page.waitForTimeout(300);
       out['select-' + label] = { cards: (await cards()).filter(c => c.selected).map(c => c.label), preview: await sealInPreview() };
-      if (label === '직인 표시') await section.screenshot({ path: join(OUT, 'seal-cards-stamped.png') });
+      if (label === '직인 표시') {
+        await section.screenshot({ path: join(OUT, 'seal-cards-stamped.png') });
+        // 업로드 칸으로 시험용 이미지를 넣으면 그때 직인이 보인다
+        await section.locator('input[type="file"]').setInputFiles({ name: 'test-seal.png', mimeType: 'image/png', buffer: TEST_SEAL_PNG });
+        await page.waitForTimeout(500);
+        out.uploaded = { preview: await sealInPreview() };
+        await section.screenshot({ path: join(OUT, 'seal-cards-uploaded.png') });
+      }
     }
     // 초기화(새 견적서) 후 기본값 복귀: 직인 표시를 고른 뒤 초기화
     await section.locator('button', { hasText: '직인 표시' }).click();

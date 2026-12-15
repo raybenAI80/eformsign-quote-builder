@@ -1,5 +1,6 @@
 // PDF 쪽 구성(한 장 / 여러 쪽) 브라우저 시나리오 검증. 단위 테스트만으로는 알 수 없는 것(실제 쪽 DOM, 저장된 PDF, 메뉴 동작, 기억)을 잰다.
-// 시나리오: 한 장 3건 → 메뉴 → 여러 쪽 3건 → 26건 여러 쪽 → 한 장 26건 → 새로고침 기억 → 50건·1줄 행 섞임·공공 → 병합 PDF.
+// 시나리오: 한 장 3건 → 메뉴 → 여러 쪽 3건 → 26건 여러 쪽 → 한 장 26건 → 새로고침 기억 → 50건·1줄 행 섞임·공공 → 병합 PDF
+//   → 구축형 여러 쪽(인건비가 쪽을 넘을 때 다음 쪽에 구분 행 「(계속)」과 인건비 열 이름 행이 다시 나오는지).
 // 결과: <출력 폴더>/results.json, *.pdf, *.png. PDF 분석은 tools/inspect-pdf.py, tools/measure-pdf-alignment.py 가 맡는다(PYI=python 경로).
 //
 // 실행: PW_CHROME=<chrome-headless-shell.exe> PYI=<python> node --env-file=<.env> --env-file=<.env.local> tools/verify-pagination.mjs <출력 폴더> [--only a,b,...]
@@ -44,16 +45,17 @@ const pagesDiag = (page, root) => page.evaluate(root => {
     const kids = [...body.children];
     const lastKid = kids[kids.length - 1];
     const trs = [...pg.querySelectorAll('table.qd-items tbody tr')];
-    const rows = trs.map(tr => ({ cat: tr.classList.contains('qd-cat'), text: tr.querySelector('td').textContent.trim() }));
+    const rows = trs.map(tr => ({ cat: tr.classList.contains('qd-cat'), colhead: tr.classList.contains('qd-op-lhead'), text: tr.querySelector('td').textContent.trim() }));
     const foot = pg.querySelector('.qd-foot');
     const tail = pg.querySelector('.qd-notes') ?? pg.querySelector('.qd-sumrow');
     const pn = pg.querySelector('.qd-pageno');
     const tbl = pg.querySelector('table.qd-items').getBoundingClientRect();
     return {
       page: i + 1, w: pg.offsetWidth, h: pg.offsetHeight,
-      head: pg.querySelector('.qd-titlebar') ? 'full' : pg.querySelector('.qd-thin') ? 'thin' : 'none',
-      items: rows.filter(r => !r.cat).length, cats: rows.filter(r => r.cat).map(r => r.text),
-      firstRow: rows[0]?.text ?? null, lastRowIsCat: rows.length ? rows[rows.length - 1].cat : null,
+      head: pg.querySelector('.qd-titlebar, .qd-hd') ? 'full' : pg.querySelector('.qd-thin') ? 'thin' : 'none',
+      items: rows.filter(r => !r.cat && !r.colhead).length, cats: rows.filter(r => r.cat).map(r => r.text),
+      firstRow: rows[0]?.text ?? null, secondRowIsColHead: rows[1]?.colhead ?? false,
+      lastRowIsCat: rows.length ? rows[rows.length - 1].cat || rows[rows.length - 1].colhead : null,
       hasSum: !!pg.querySelector('.qd-sumrow'), hasNotes: !!pg.querySelector('.qd-notes'),
       footKind: foot?.dataset.footer ?? null, pageNo: pn?.textContent ?? null,
       clipped: pg.scrollHeight - pg.clientHeight, // > 0 이면 잘린 내용이 있다
@@ -286,6 +288,43 @@ try {
       }
       const dl = await downloadTo(page, () => page.getByRole('button', { name: /병합 PDF/ }).last().click(), join(OUT, 'merged.pdf'), 300000);
       log('merge', { dl, pdf: pdfFacts(join(OUT, 'merged.pdf')) });
+    }
+
+    // 10. 구축형 여러 쪽: 라이선스 2행 + 인건비 16행. 인건비가 쪽을 넘으면 다음 쪽 맨 위에 「② 인건비 (계속)」+ 열 이름 행
+    if (want('onprem')) {
+      step = 'onprem';
+      await page.getByRole('button', { name: /초기화/ }).first().click();
+      await page.waitForTimeout(300);
+      await page.getByRole('button', { name: /^초기화$|계속|확인/ }).last().click().catch(() => {});
+      await page.waitForTimeout(500);
+      await fillBasic(page, '(주)가상구축'); await fillSales(page);
+      await gotoTab(page, /옵션/);
+      await page.locator('[data-branding="onprem"]').click();
+      await page.waitForTimeout(400);
+      await gotoTab(page, /항목/);
+      for (const key of ['onpremLicenseProd', 'onpremLicenseDev', ...Array.from({ length: 16 }, () => 'onpremIntegration')]) {
+        await page.locator(`[data-quick-add="${key}"]`).click();
+        await page.waitForTimeout(120);
+      }
+      await gotoTab(page, /기본 정보/);
+      await page.locator('#onprem-project-name').fill('가상 쪽 나눔 시험 사업'); // 구축형은 프로젝트명이 비면 저장을 막는다
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: join(OUT, 'onprem-before-save.png') });
+      const dl = await downloadTo(page, async () => {
+        await pdfBtn(page).click();
+        // 참고사항이 SaaS 문장 그대로라 불일치 확인창이 뜬다. 쪽 나눔만 보는 시험이라 그대로 저장한다
+        const modal = page.getByTestId('notes-mismatch-modal');
+        if (await modal.waitFor({ timeout: 4000 }).then(() => true, () => false)) await modal.getByRole('button', { name: '그대로 저장' }).click();
+      }, join(OUT, 'paged-onprem.pdf'), 240000).catch(async e => {
+        // 저장이 막히면 원인(안내창·알림 문구)을 남기고 실패시킨다
+        await page.screenshot({ path: join(OUT, 'onprem-save-blocked.png') });
+        const why = await page.evaluate(() => [...document.querySelectorAll('[data-sonner-toast], [role="dialog"], [role="alertdialog"]')].map(el => el.innerText.trim().slice(0, 200)));
+        throw new Error(`구축형 PDF 저장이 안 됨: ${JSON.stringify(why)} (${e.message.split('\n')[0]})`);
+      });
+      const pgs = await pagesDiag(page, '#pdf-pages-panel');
+      const laborCont = (pgs ?? []).filter(p => p.page > 1 && /인건비/.test(p.firstRow ?? ''));
+      log('onprem', { dl, pdf: pdfFacts(join(OUT, 'paged-onprem.pdf')), pages: pgs, laborCont: laborCont.map(p => ({ page: p.page, firstRow: p.firstRow, secondRowIsColHead: p.secondRowIsColHead })) });
+      await page.locator('#pdf-pages-panel .qd-page').nth(1).screenshot({ path: join(OUT, 'paged-onprem-page2.png') }).catch(() => {});
     }
 
     writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 2));

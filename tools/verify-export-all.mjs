@@ -3,7 +3,7 @@
 // (QB_BASE_URL) 검증 도구 12종을 차례로 실행한다. 하나라도 실패하면 exit 1. dev 서버는 CSS 가 <style> 이라 CSS 로드 결함을 못 잡으므로 기본으로 쓰지 않는다(--dev-server 로만).
 //   1 verify-pagination    PDF 쪽 구성(한 장/여러 쪽)·메뉴·기억·병합·PNG
 //   2 verify-payment-info  결제 정보 블록(Enterprise 견적에서만)
-//   3 verify-seal-options  직인 표시 카드 순서·기본값
+//   3 verify-seal-options  직인 표시 카드 순서·기본값·이미지 없으면 직인 없음·업로드하면 표시
 //   4 verify-png-button    헤더 PNG 저장 버튼
 //   5 verify-footer-copy   하단 강점 칸 문구 줄 나눔
 //   6 verify-pdf-menu-copy PDF 저장 메뉴 문구
@@ -81,6 +81,14 @@ function checkPagination(dir) {
   eq('새로고침 후 기억된 방식', S.reload?.stored, 'paged');
   eq('Enter 로 저장 후 메뉴 닫힘', S['kbd-enter']?.menuClosed, true);
   eq('paged 모드에서도 PNG 는 한 장 이미지(너비)', S['png-in-paged-mode']?.width, 2246);
+  // 구축형: 인건비가 쪽을 넘는 시나리오라 2쪽 이상, 이어지는 쪽마다 「(계속)」 구분 행 다음에 인건비 열 이름 행
+  if (!(pages('onprem') >= 2)) f.push(`onprem PDF 쪽 수: ${pages('onprem')} (기대 2 이상)`);
+  const cont = S.onprem?.laborCont ?? [];
+  if (!cont.length) f.push('onprem: 인건비가 이어지는 쪽이 없음(시나리오가 쪽을 넘지 않음)');
+  for (const c of cont) {
+    if (!/계속/.test(c.firstRow)) f.push(`onprem 쪽 ${c.page}: 첫 행이 「(계속)」 구분 행이 아님 (${c.firstRow})`);
+    if (!c.secondRowIsColHead) f.push(`onprem 쪽 ${c.page}: 인건비 열 이름 행이 다시 나오지 않음`);
+  }
   walk(S, o => {
     if (o.ok === false) f.push('PDF 분석 실패(ok=false)');
     if (Array.isArray(o.dy)) for (const d of o.dy) {
@@ -88,7 +96,7 @@ function checkPagination(dir) {
       if (d.dxRight != null && Math.abs(Number(d.dxRight)) > 0.5) f.push(`글자 위치 어긋남 dxRight=${d.dxRight}mm (쪽 ${d.page})`);
     }
     if (o.clipped != null && o.clipped !== 0) f.push(`잘린 행 clipped=${o.clipped} (쪽 ${o.page})`);
-    if (o.lastRowIsCat === true) f.push(`쪽 끝에 구분 행만 남음 (쪽 ${o.page})`);
+    if (o.lastRowIsCat === true) f.push(`쪽 끝에 구분 행·열 이름 행만 남음 (쪽 ${o.page})`);
   });
   if (r.consoleErrors?.length) f.push(`콘솔 오류 ${r.consoleErrors.length}건`);
   return f;
@@ -130,7 +138,13 @@ function checkSeal(dir) {
   if (r.initial.preview.stamp !== 0 || r.initial.preview.omitText !== 0) f.push('기본값인데 미리보기에 직인 영역이 그려짐');
   if (r.pdf?.[2] && !/: 0 hit/.test(r.pdf[2])) f.push('기본값 PDF 에 「직인 생략」 글자가 있음');
   if (r['select-직인 생략']?.preview?.omitText !== 1) f.push('직인 생략을 골랐는데 「(직인 생략)」이 안 보임');
-  if (!(r['select-직인 표시']?.preview?.stamp >= 1)) f.push('직인 표시를 골랐는데 직인이 안 보임');
+  const st = r['select-직인 표시']?.preview;
+  if (st?.stamp !== 0) f.push('직인 표시를 골랐지만 이미지가 없는데 직인이 그려짐');
+  if (st?.uploadHint !== 1) f.push('직인 표시 + 이미지 없음인데 편집기에 업로드 안내가 없음');
+  if (!(r.uploaded?.preview?.stamp >= 1)) f.push('직인 이미지를 올렸는데 견적서에 직인이 안 보임');
+  for (const k of ['initial', 'select-직인 생략', 'select-직인 표시', 'uploaded', 'select-숨김', 'afterReset']) {
+    if (r[k]?.preview?.fakeStamp) f.push(`${k}: 가짜 도장 그림(.qd-seal)이 그려짐`);
+  }
   const hid = r['select-숨김']?.preview;
   if (hid?.stamp !== 0 || hid?.omitText !== 0) f.push('숨김을 골랐는데 직인 영역이 남음');
   if (!r.afterReset?.cards?.[0]?.selected) f.push('초기화 후 기본값이 숨김으로 돌아오지 않음');

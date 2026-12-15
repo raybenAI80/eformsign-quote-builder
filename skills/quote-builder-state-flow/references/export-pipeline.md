@@ -42,7 +42,7 @@
 
 ## 4. 함정 목록
 
-- **구축형 표의 쪽 나누기**: 구축형 표도 `table.qd-items tbody tr` 행 목록을 그대로 쓴다. 구분 행은 `qd-cat` 클래스, 소계 행은 `qd-op-sub`(품목 행으로 센다)라서 `pagination.ts` 를 고치지 않았다. 새 행 종류를 넣을 때 `qd-cat` 을 붙이면 「구분 행만 쪽 끝에 홀로 남지 않게」 규칙이 그 행에도 걸린다. 금액 칸(`td.qd-amt`)은 `white-space:nowrap` 이라 억 단위도 한 줄이다(verify-onprem 이 화면·PDF 렌더 양쪽에서 확인).
+- **구축형 표의 쪽 나누기**: 구축형 표도 `table.qd-items tbody tr` 행 목록을 그대로 쓴다. 구분 행은 `qd-cat`, 소계 행은 `qd-op-sub`(품목 행으로 센다), 인건비 열 이름 행은 `qd-op-lhead`(`measureFlowPaper` 가 `colhead` 로 읽는다). 2026-12-15: 쪽이 구분 안에서 넘어가면 다음 쪽 맨 위에 「(계속)」 구분 행과 그 구분의 열 이름 행을 다시 그린다(`PageSpec.carryHead`). 구분 행·열 이름 행은 「쪽 끝에 홀로 남지 않게」 규칙이 같이 걸린다(`isLeader`). verify-pagination `onprem` 단계가 인건비 16행으로 쪽을 넘겨 확인한다. 금액 칸(`td.qd-amt`)은 `white-space:nowrap` 이라 억 단위도 한 줄이다(verify-onprem 이 화면·PDF 렌더 양쪽에서 확인).
 
 1. **같은 id 두 개**: 화면 미리보기와 PDF용 숨김 렌더가 둘 다 `#preview-panel` 을 갖는다. `querySelector('#preview-panel')` 는 화면 쪽, Playwright 로케이터는 strict mode 위반이 난다 → `.first()` 또는 `#pdf-preview-panel .qd-paper`. 쪽 용지 `.qd-page` 에는 id 를 주지 않는다.
 2. **미리보기를 끄면 캡처가 조용히 실패**: `#preview-panel` 이 `display:none`. PNG 는 이때 `#pdf-preview-panel` 을 캡처한다(`App.tsx`).
@@ -54,7 +54,7 @@
 8. **1024px 미만에서는 헤더 전체가 숨겨져** PDF·PNG 버튼이 모두 없다(PC 전용 도구라 의도한 동작. 좁은 화면용 저장 버튼은 만들지 않는다, 2026-10-30 결정).
 9. **`PYI` 환경변수**: PDF 분석(pymupdf)은 시스템 `python` 에 있다. shim `pyi` 는 pymupdf 가 없다. 검증 도구를 돌릴 때 `PYI` 를 비운다.
 10. **worktree 에는 환경변수 파일이 없다**: 메인 체크아웃 `D:\pjt\eformsign-견적서-빌더` 의 `.env`·`.env.local` 을 `node --env-file` 로 vite 에만 주입한다. 값을 출력하지 않는다.
-11. **결제 정보·직인은 데이터에서 온다**: 결제 정보는 SaaS 행에 `Enterprise` 가 있을 때만(`hasEnterpriseItem`), 직인은 `meta.sealMode`(`hidden` 기본 / `omitted` / `stamped`)로 정한다. 예전 저장본에 `sealMode` 가 없으면 직인 영역을 그리지 않는다.
+11. **결제 정보·직인은 데이터에서 온다**: 결제 정보는 SaaS 행에 `Enterprise` 가 있을 때만(`hasEnterpriseItem`), 직인은 `meta.sealMode`(`hidden` 기본 / `omitted` / `stamped`)로 정한다. `stamped` 는 업로드한 이미지가 있을 때만 그린다(2026-12-15부터 가짜 도장 그림 없음, verify-seal-options 는 시험용 가상 PNG 를 업로드 칸으로 넣어 확인). 예전 저장본에 `sealMode` 가 없으면 직인 영역을 그리지 않는다.
 
 12. **복제 iframe 이 CSS 파일을 다시 받다 실패하면 PDF·PNG 가 서식 없는 HTML 이 된다**(2026-11-05 사용자 보고): 로고가 쪽 폭으로 커지고 칸 구분 없이 글자가 붙고 하단 그림이 따로 나온다. html2canvas 는 문서를 iframe 에 복제하고 운영 번들의 `<link rel=stylesheet href=/assets/index-해시.css>` 를 다시 요청한다. 앱을 연 채 새 배포가 나가 옛 해시 파일이 404 가 되면(또는 오프라인) 복제본만 CSS 가 없다. 화면은 이미 로드된 CSS 라 정상이어서 저장 전까지 모른다. vite dev 는 CSS 가 `<style>` 이라 이 경로를 못 탄다(`verify:export` 7종이 통과한 이유). 새 `html2canvas` 호출을 추가하면 `onclone` 에 `prepareClonedDocument(cloned)`(함정 14: 글꼴 로드 대기 포함)를 넣고 `node tools/verify-pdf-styles.mjs` 로 확인한다.
 13. **브라우저 인쇄(Ctrl+P)는 빈 쪽·잘린 쪽이 나왔다**(2026-11-05 확정·수정): 옛 `@media print` 는 `body *` 를 `visibility:hidden` 으로 숨기고 `#preview-panel` 만 보이게 했다. 원인 셋. ① 여러 쪽 저장 방식(`pageMode="paged"`)의 미리보기에는 `#preview-panel` 이 없어 보일 요소가 없다(전부 빈 쪽). ② 미리보기를 끄면 `#preview-panel` 이 `display:none` 이라 역시 빈 쪽. ③ 한 장 방식에서도 화면용 축소(`MainLayout` 의 `transform: scale(0.627)`)가 인쇄에 그대로 남고, `visibility:hidden` 상위 요소들이 높이 2629px 을 차지해 쪽이 3~4장으로 늘고 끝쪽은 빈 쪽이며, `@page` 가 A4 가로였다. 수정(`index.css` 의 `@media print`, `App.tsx` 의 `beforeprint` 훅): 화면 미리보기 대신 PDF 저장이 쓰는 화면 밖 사본 `#pdf-export-container` 를 인쇄하고(미리보기 켬·끔과 무관, 저장 방식을 따라 한 장 용지 또는 `.qd-page` 쪽 용지), 그 밖의 `#root` 자식·포털(토스트·온보딩·저장 목록)은 `display:none`. 사본은 가로 297mm 이므로 `zoom` 0.707 로 A4 세로(210mm)에 맞추고, `@page` 는 `A4 portrait; margin:0`. 한 장 방식에서 내용이 한 쪽보다 길면 `beforeprint` 에서 `--qd-print-zoom` 을 낮춰 PDF 저장처럼 한 쪽에 넣는다. 확인은 `node tools/verify-print.mjs`(dev·빌드 번들 x 한 장/여러 쪽 x 미리보기 켬/끔 x 품목 보통/많음, 쪽 수가 PDF 버튼과 같고 빈 쪽·편집 화면 문구 없음). 새 화면 요소를 `#root` 밖 포털로 만들거나 `#pdf-export-container` 구조를 바꾸면 이 검사를 다시 돌린다. 참고: 운영 번들은 `?bypass-auth` 가 막혀 있어 이 도구의 build 대상은 `NODE_ENV=development vite build` 로 따로 빌드한다.
@@ -77,7 +77,8 @@
 | **출력물을 바꾼 뒤 전부** | `npm run verify:export [-- <출력 폴더>] [--only pagination,payment,seal,png,footer,menu,overage,styles,print,sumarea,savedquotes,onprem]` | 12종을 순서대로 실행, 하나라도 실패하면 exit 1. 약 9분(쪽 구성 160초 + 인쇄 85초 + 결제 정보 75초가 대부분) |
 | 쪽 나눔·PDF 메뉴·병합·PNG 를 바꿨을 때 | `tools/verify-pagination.mjs` | 쪽 수·글자 위치(dy)·잘린 행·메뉴 키보드·기억·병합. 결과 `results.json` |
 | 결제 정보·합계 영역을 바꿨을 때 | `tools/verify-payment-info.mjs` | Enterprise 있음/없음, 여러 쪽, 병합, 기록 스냅샷 |
-| 직인 표시·옵션 탭 카드를 바꿨을 때 | `tools/verify-seal-options.mjs` | 카드 순서·기본값·PDF 직인 글자 |
+| 직인 표시·옵션 탭 카드를 바꿨을 때 | `tools/verify-seal-options.mjs` | 카드 순서·기본값·이미지 없으면 직인 없음과 업로드 안내·업로드하면 표시·가짜 도장 없음·PDF 직인 글자 |
+| 구축형 머리(`QuoteHeadCompact.tsx`·`headLayout.ts`)를 바꿨을 때 | `tools/measure-head-fit.mjs <출력 폴더>` | 머리 높이 px·한 장 맞춤 비율·PDF 글자 pt(구축형/일반, 3칸 머리와 비교), 직인 3옵션+이미지 없음 캡처와 글자·표 선 겹침 0, 시험용 가상 도장 4종(투명 원형·가로 2:1·4000px 흰 배경 JPG·여백 큰 PNG)을 두 머리에 올려 비율 오차·저장 크기·겹침 확인, 긴 프로젝트명 어절 단위 줄바꿈, 프로젝트명 비면 줄 숨김 |
 | 헤더 PNG 버튼·PNG 저장을 바꿨을 때 | `tools/verify-png-button.mjs` | 버튼 표시·파일명·이미지 크기·미리보기 끈 상태 |
 | 하단 강점 칸 문구·정렬을 바꿨을 때 | `tools/verify-footer-copy.mjs` | F1·F2 문구 줄·칸 높이 같음, 스크린샷·PDF |
 | PDF 저장 메뉴 문구를 바꿨을 때 | `tools/verify-pdf-menu-copy.mjs` | 1건·26건 메뉴 문구, 가로 넘침 없음, 스크린샷 |
@@ -85,7 +86,7 @@
 | `html2canvas` 호출·CSS 로드 방식(index.html, vite 설정)을 바꿨을 때 | `tools/verify-pdf-styles.mjs` | CSS 파일 요청이 404 인 상태에서 저장한 PDF 한 장·여러 쪽·PNG 가 정상 저장본과 픽셀 차 2% 미만(`tools/compare-raster.py`). `verify:export` 8번째 단계. `tools/repro-pdf-paths.mjs` 는 경로별(PDF 버튼·여러 쪽·병합·인쇄) 재현용 |
 | `html2canvas` 복제 처리·글꼴·합계 영역 CSS 를 바꿨을 때 | `tools/verify-sum-area.mjs` | 링크 CSS 상태의 PDF 한 장·PNG 합계 영역이 화면 DOM 크롭과 같음(diff<0.06). 「원」 겹침을 잡는다. `verify:export` 10번째 단계 |
 | 저장된 견적서(`useSavedQuotes`·`savedQuotesStorage`·`SavedQuotesPanel`)·병합 PDF 의 견적별 구분 이름·PDF 글자 층(`textExtractor`)을 바꿨을 때 | `tools/verify-saved-quotes.mjs` | 깨진 저장소·저장 실패·탭 두 개·구분 이름 왕복·50개 한도·긴 이름 행·글자 층 공백 검색(단일·병합, pymupdf `search_for`)에 더해, 저장 목록 검색 상자(시나리오 S: 이름·고객사로 거르기·NFD 입력·공백 무시·`(` `+` 특수문자·지우기(×)·Esc·가려진 선택의 병합 PDF·패널 다시 열면 비움·필터 중 저장·삭제·0개일 때 입력 숨김) 모두 95개 항목. 옛 코드에서 FAIL, 고친 코드에서 PASS. `verify:export` 11번째 단계(함정 15) |
-| 구축형 견적서(`brandingMode: 'onprem'`) 표·머리 정보·합계, `utils/onpremQuote.ts`, 구축형 빠른 추가를 바꿨을 때 | `tools/verify-onprem.mjs` | 종류 카드 4개·빠른 추가·협의 필요 행·구분 소계·합계·총계와 머리 견적금액 일치·금액 칸 한 줄·결제 정보 없음·F1 하단·PDF/PNG 파일 이름·PDF 글자·새로고침 뒤 프로젝트명 비움 (`verify:export` 12단계) |
+| 구축형 견적서(`brandingMode: 'onprem'`) 표·머리 정보·합계, `utils/onpremQuote.ts`, 구축형 빠른 추가를 바꿨을 때 | `tools/verify-onprem.mjs` | 종류 카드 4개·빠른 추가·협의 필요 행·구분 소계·합계·총계와 머리 견적금액 일치·견적금액 한 곳만·촘촘한 머리·머리 높이 40% 이상 감소·프로젝트명 첫 줄·금액 칸 한 줄·결제 정보 없음·F1 하단·PDF/PNG 파일 이름·PDF 글자·새로고침 뒤 프로젝트명 비움 (`verify:export` 12단계) |
 | 인쇄 CSS(`@media print`)·`#pdf-export-container` 구조·헤더/포털 요소를 바꿨을 때 | `node tools/verify-print.mjs [출력 폴더] [--targets dev,build] [--quick]` | print 미디어 `page.pdf` 가 PDF 버튼과 같은 쪽 수, 빈 쪽 없음, A4 세로, 첫 쪽에 제목·견적번호·합계, 편집 화면 문구 없음. `verify:export` 9번째 단계(실행기가 띄운 빌드 번들 하나만 대상). 단독 실행하면 dev 서버와 빌드 번들 둘 다(빌드 약 15초 포함) |
 | 숫자 입력칸·숫자/날짜 글자 변환 코드를 바꿨을 때, 모든 변경 | `npx vitest run src/__guards__` | 날 숫자 입력칸(`ThousandsInput` 밖)·인자 없는 `toLocale*String()`·진입점에서 도달 불가한 `src` 모듈을 실패시킨다. 각 검사에 일부러 위반을 넣어 실패하는지 확인하는 테스트가 들어 있다 |
 | 컴포넌트·모듈을 추가·삭제했을 때 | `node tools/check-unused-modules.mjs [루트]` | `index.html` 진입 스크립트에서 import 그래프를 따라 도달하지 않는 `src` 의 `.ts`/`.tsx`(테스트·`.d.ts` 제외)를 나열, 있으면 exit 1. 의도적 보존은 이 파일의 `ALLOW` 에 이유와 함께 적는다 |
