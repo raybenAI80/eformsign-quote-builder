@@ -147,6 +147,13 @@ function checkSeal(dir) {
   }
   const hid = r['select-숨김']?.preview;
   if (hid?.stamp !== 0 || hid?.omitText !== 0) f.push('숨김을 골랐는데 직인 영역이 남음');
+  for (const k of ['hidden', 'omitted']) {
+    const o = r.onprem?.[k];
+    if (!(o?.mark && o.text === '(인)직인생략' && o.border === 'dashed' && o.guide === 1)) f.push(`구축형 ${k}: 「(인)」+점선 「직인 생략」 표시 또는 안내가 없음 ${JSON.stringify(o)}`);
+  }
+  const ost = r.onprem?.stamped;
+  if (ost?.mark || ost?.guide) f.push('구축형 직인 표시(이미지 없음)인데 직인 생략 표시·안내가 남음');
+  for (const k of ['hidden', 'omitted', 'stamped']) if (r.onprem?.[k]?.fake) f.push(`구축형 ${k}: 가짜 도장 그림이 그려짐`);
   if (!r.afterReset?.cards?.[0]?.selected) f.push('초기화 후 기본값이 숨김으로 돌아오지 않음');
   return f;
 }

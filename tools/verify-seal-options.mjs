@@ -80,6 +80,28 @@ try {
     await downloadTo(page, () => page.locator('button[title="PDF / 인쇄"]').click(), pdf, 240000);
     const r = runPython([join(HERE, 'inspect-pdf.py'), pdf, '--find', '직인 생략', '포시에스\n인', '대표이사']);
     out.pdf = r.stdout.split(/\r?\n/).filter(l => /pages=|search|chars/.test(l));
+    // 구축형(compact 머리): 숨김·직인 생략이면 「(인)」과 점선 네모 「직인 생략」, 직인 표시(이미지 없음)면 없음. 편집기에 짧은 안내
+    await page.getByRole('button', { name: /옵션 설정/ }).first().click();
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: /구축형/ }).first().click();
+    await page.waitForTimeout(500);
+    const onpremMark = () => page.evaluate(() => {
+      const m = document.querySelector('aside [data-testid="seal-omit-mark"]');
+      const b = m?.querySelector('.qd-hd-omit');
+      return {
+        mark: Boolean(m), text: m ? m.textContent.replace(/\s+/g, '') : null, border: b ? getComputedStyle(b).borderTopStyle : null,
+        guide: document.querySelectorAll('[data-testid="seal-omit-guide"]').length,
+        fake: document.querySelectorAll('aside .qd-seal').length,
+      };
+    });
+    const section2 = page.locator('div.mt-5', { hasText: '대표이사명 옆 직인 영역' }).first();
+    out.onprem = {};
+    for (const [key, label] of [['hidden', '숨김'], ['omitted', '직인 생략'], ['stamped', '직인 표시']]) {
+      await section2.locator('button', { hasText: label }).click();
+      await page.waitForTimeout(300);
+      out.onprem[key] = await onpremMark();
+      if (key === 'omitted') await page.locator('aside [data-testid="quote-head-compact"]').first().screenshot({ path: join(OUT, 'seal-onprem-omitted.png') });
+    }
     console.log(JSON.stringify(out, null, 1));
     writeFileSync(join(OUT, 'results.json'), JSON.stringify(out, null, 2));
     await ctx.close();
