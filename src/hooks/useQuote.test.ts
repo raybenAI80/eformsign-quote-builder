@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { calculateQuote, buildQuoteNo, formatSequence, createDefaultMeta, buildResetMeta, getLocalToday, normalizeRestoredMeta, parseLocalDate, addDaysLocal, addMonthsLocal, addValidityEndLocal, normalizeItems, quoteCalcOptions, onpremMetaDefaults } from './useQuote';
 import { QuoteItem } from '../types';
+import { isOnpremLayoutRow } from '../utils/onpremQuote';
 import {
     DEFAULT_REFERENCE_NOTES,
     DEFAULT_CATEGORY_LABELS,
@@ -682,6 +683,28 @@ describe('깨진 단가 문자열 정리', () => {
         const calc = calculateQuote([{ ...base, unitPrice: '2,00000' }], 10);
         expect(calc.rows[0].unitPrice).toBe(200000);
         expect(calc.rows[0].msrp).toBe(400000);
+    });
+});
+
+describe('저장된 구분값 DR 이전(재해복구)', () => {
+    const base = { id: 'a', section: 'License', category: '라이선스', item: 'On-premise (4Core)', unitLabel: '4Core', qty: 1, unitPrice: 200000000, discountPct: 50 } as QuoteItem;
+
+    it('복원 경로(normalizeItems)가 구분 DR 을 재해복구로 바꾼다', () => {
+        const [fixed] = normalizeItems([{ ...base, division: 'DR' }]);
+        expect(fixed.division).toBe('재해복구');
+    });
+
+    it('앞뒤 공백이 있는 DR 도 바꾸고, 다른 구분값·직접 입력값은 그대로 둔다', () => {
+        const out = normalizeItems([{ ...base, division: ' DR ' }, { ...base, division: '운영계' }, { ...base, division: 'DR 센터' }, { ...base }]);
+        expect(out[0].division).toBe('재해복구');
+        expect(out[1].division).toBe('운영계');
+        expect(out[2].division).toBe('DR 센터');
+        expect(out[3].division).toBeUndefined();
+    });
+
+    it('이전된 행도 여전히 구성 행으로 인식된다', () => {
+        const [fixed] = normalizeItems([{ ...base, division: 'DR' }]);
+        expect(isOnpremLayoutRow(fixed)).toBe(true);
     });
 });
 

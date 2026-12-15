@@ -383,7 +383,7 @@ function QuoteBuilder() {
         const dateStr = getLocalToday();
         const filename = `이폼사인_병합견적서_${selected.length}건_${dateStr}`;
         const ok = await exportMergedPdf(
-          selected.map(q => ({ name: q.name, meta: q.meta, items: q.items, categoryLabels: q.categoryLabels })),
+          selected.map(q => ({ name: q.name, meta: q.meta, items: normalizeItems(q.items), categoryLabels: q.categoryLabels })),
           filename,
           setMergeRenderData,
           'pdf-merge-panel',

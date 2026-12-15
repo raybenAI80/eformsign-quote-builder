@@ -90,7 +90,7 @@ export const ONPREM_LICENSE_SERVERS: readonly string[] = [
   'HTML5 Viewer',
 ];
 /** 품목 행 「구분」 칸에서 고를 수 있는 값. 목록에 없는 값은 직접 입력한다. */
-export const ONPREM_DIVISIONS: readonly string[] = ['운영계', '개발계', 'DR'];
+export const ONPREM_DIVISIONS: readonly string[] = ['운영계', '개발계', '재해복구'];
 /** 구축형 인건비 등급 선택지. 등급별 기본 단가는 넣지 않는다(견적마다 다르다). */
 export const ONPREM_GRADES: readonly string[] = ['특급', '고급', '중급', '초급'];
 /**
@@ -163,19 +163,19 @@ const onpremNamedItem = (section: CategorySection, item: string, unitLabel: stri
 
 export type OnpremLayoutId = 'single' | 'redundant' | 'redundantDr';
 /**
- * 구축형 라이선스 구성 프리셋. 품목 탭의 「단일 / 이중화 / 이중화+DR」 버튼이 On-premise (4Core) 행을 이 구성으로 바꾼다.
- * 운영계 수량만 다르고, DR 은 별도 행(구분 「DR」)이다. 할인율은 비워 둔다(0%) — 견적마다 영업이 넣는다.
+ * 구축형 라이선스 구성 프리셋. 품목 탭의 「단일 / 이중화 / 이중화+재해복구」 버튼이 On-premise (4Core) 행을 이 구성으로 바꾼다.
+ * 운영계 수량만 다르고, 재해복구는 별도 행(구분 「재해복구」)이다. 할인율은 비워 둔다(0%) — 견적마다 영업이 넣는다.
  */
 export const ONPREM_LAYOUTS: ReadonlyArray<{ id: OnpremLayoutId; label: string; rows: ReadonlyArray<{ division: string; qty: number }> }> = [
   { id: 'single', label: '단일', rows: [{ division: '운영계', qty: 1 }, { division: '개발계', qty: 1 }] },
   { id: 'redundant', label: '이중화', rows: [{ division: '운영계', qty: 2 }, { division: '개발계', qty: 1 }] },
-  { id: 'redundantDr', label: '이중화+DR', rows: [{ division: '운영계', qty: 2 }, { division: '개발계', qty: 1 }, { division: 'DR', qty: 1 }] },
+  { id: 'redundantDr', label: '이중화+재해복구', rows: [{ division: '운영계', qty: 2 }, { division: '개발계', qty: 1 }, { division: '재해복구', qty: 1 }] },
 ];
-/** 구성 프리셋에서 운영계가 아닌 행(개발계·DR)의 비고. 하위 구성 5줄은 운영계 행에만 한 번 적는다(표 높이 절약). */
+/** 구성 프리셋에서 운영계가 아닌 행(개발계·재해복구)의 비고. 하위 구성 5줄은 운영계 행에만 한 번 적는다(표 높이 절약). */
 export const ONPREM_SAME_AS_PROD_NOTE = '운영계와 같은 구성';
 /**
  * 구성 프리셋의 행 하나. On-premise (4Core) 라이선스 품목에 구분·수량만 바꾼 것이다.
- * 운영계 행만 하위 구성 5줄을 갖고, 개발계·DR 행 비고는 ONPREM_SAME_AS_PROD_NOTE 한 줄이다.
+ * 운영계 행만 하위 구성 5줄을 갖고, 개발계·재해복구 행 비고는 ONPREM_SAME_AS_PROD_NOTE 한 줄이다.
  * (빠른 추가의 「운영계·개발계 On-premise」 버튼은 행 하나씩 넣으므로 각 행에 5줄을 그대로 둔다.)
  */
 export const onpremLayoutItem = (division: string, qty: number): Omit<QuoteItem, 'id'> => ({

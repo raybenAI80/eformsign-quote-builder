@@ -1,5 +1,5 @@
 // 구축형(On-premise) 견적서 브라우저 시나리오 검증.
-// 옵션 탭 「구축형 견적서」 선택(유지보수 요율 12%) → 프로젝트명·대금지불조건 선택 → 항목 탭 「이중화+DR」→「이중화」 구성 버튼(확인 창)
+// 옵션 탭 「구축형 견적서」 선택(유지보수 요율 12%) → 프로젝트명·대금지불조건 선택 → 항목 탭 「이중화+재해복구」→「이중화」 구성 버튼(확인 창)
 // → 빠른 추가(연동 인건비=협의 필요 2행, 3rd Party 1행, 테넌트 1행)
 // → 할인율·수량 입력, 인건비 행 등급·M/M(소수)·단가, 비고(강조 줄 포함), 구분 아래 참고 문구(강조 줄 추가) → 구축형 참고사항 불러오기
 // → 가견적 문구 넣기 → 미리보기(제목·머리 A안·머리 견적금액·구분 소계·총계·협의 필요·인건비 열 이름 행·비고 칸·구분 참고 문구 4개·강조 빨강·결제 정보 없음·F1 하단·금액 한 줄
@@ -170,15 +170,15 @@ try {
     expect('items', await page.getByTestId('onprem-quick-add').count() === 1, '구축형 빠른 추가가 없음');
     expect('items', await page.getByRole('button', { name: '지원사업용' }).count() === 0, '구축형인데 고객 구분 탭이 보임');
     expect('items', await page.getByRole('button', { name: /Enterprise 2,000건/ }).count() === 0, '구축형인데 SaaS 빠른 추가가 보임');
-    // 구성 한 번에 넣기: 빈 상태에서 「이중화+DR」 → 라이선스 3행(운영계 2·개발계 1·DR 1), 「이중화」 → 확인 창 → 2행
+    // 구성 한 번에 넣기: 빈 상태에서 「이중화+재해복구」 → 라이선스 3행(운영계 2·개발계 1·재해복구 1), 「이중화」 → 확인 창 → 2행
     // 화면 미리보기 용지 하나만 읽는다(같은 id 의 용지가 둘 이상 있을 수 있다 — readPaper 와 같은 규칙)
     const divs = () => page.evaluate(() => [...(document.querySelector('#preview-panel')?.querySelectorAll('table.qd-op td.qd-op-div') ?? [])].map(td => td.textContent.trim()));
     const opQtys = () => page.evaluate(() => [...(document.querySelector('#preview-panel')?.querySelectorAll('table.qd-op tbody tr td:nth-child(4)') ?? [])].map(td => td.textContent.trim()));
     await page.locator('[data-onprem-layout="redundantDr"]').click();
     await page.waitForTimeout(400);
     results.steps.layoutDr = { divisions: await divs(), qtys: await opQtys() };
-    expect('layout', JSON.stringify(results.steps.layoutDr.divisions) === JSON.stringify(['운영계', '개발계', 'DR']), `이중화+DR 구분 ${results.steps.layoutDr.divisions}`);
-    expect('layout', JSON.stringify(results.steps.layoutDr.qtys) === JSON.stringify(['2', '1', '1']), `이중화+DR 수량 ${results.steps.layoutDr.qtys}`);
+    expect('layout', JSON.stringify(results.steps.layoutDr.divisions) === JSON.stringify(['운영계', '개발계', '재해복구']), `이중화+재해복구 구분 ${results.steps.layoutDr.divisions}`);
+    expect('layout', JSON.stringify(results.steps.layoutDr.qtys) === JSON.stringify(['2', '1', '1']), `이중화+재해복구 수량 ${results.steps.layoutDr.qtys}`);
     await page.locator('[data-onprem-layout="redundant"]').click();
     const dialog = page.getByRole('dialog');
     expect('layout', await dialog.waitFor({ timeout: 3000 }).then(() => true, () => false), '라이선스 행이 있는데 바꾸기 전 확인 창이 없음');

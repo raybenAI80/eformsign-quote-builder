@@ -4,7 +4,7 @@ export interface QuoteItem {
   id: string;
   section: CategorySection;
   category: string;
-  /** 구축형 품목의 「구분」 칸(운영계·개발계·DR 등). SaaS 견적에서는 쓰지 않는다. */
+  /** 구축형 품목의 「구분」 칸(운영계·개발계·재해복구 등). SaaS 견적에서는 쓰지 않는다. */
   division?: string;
   /** 금액을 「협의 필요」로 표시하는 행. 계산에서 정가·공급가를 0원으로 보고 합계에서 뺀다. */
   negotiable?: boolean;

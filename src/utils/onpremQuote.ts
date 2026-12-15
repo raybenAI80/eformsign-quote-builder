@@ -246,7 +246,7 @@ const ONPREM_SECTION_SET: ReadonlySet<string> = new Set(ONPREM_SECTIONS);
 /** 구축형 구분(라이선스·3rd Party·인건비·테넌트)이면 true */
 export const isOnpremSection = (section: string): section is OnpremSectionKey => ONPREM_SECTION_SET.has(section);
 
-// ---- 라이선스 구성 프리셋(단일·이중화·이중화+DR) (2026-12-15 추가) ------------------------
+// ---- 라이선스 구성 프리셋(단일·이중화·이중화+재해복구) (2026-12-15 추가) ------------------------
 
 /** 구성 프리셋이 바꾸는 행: 라이선스 구분의 On-premise (4Core) 품목. Account 추가 같은 다른 라이선스 품목은 그대로 둔다. */
 export const isOnpremLayoutRow = (item: Pick<QuoteItem, 'section' | 'item'>): boolean =>

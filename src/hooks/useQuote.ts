@@ -291,9 +291,17 @@ export const hadCustomerInfo = (meta: Partial<QuoteMeta>): boolean =>
   RESET_CUSTOMER_META_KEYS.some(key => String(meta[key] ?? '').trim() !== '');
 
 const cloneMeta = (meta: QuoteMeta): QuoteMeta => ({ ...meta });
-/** 이전 버전이 저장한 깨진 단가 문자열("2,00000")을 숫자로 정리한다. 글자 단가("별도 협의")는 그대로 둔다. */
+/** 이전 버전이 구분 칸에 저장한 약어 「DR」은 「재해복구」로 바꾼다(2026-12-15 이름 변경). 직접 입력한 다른 값은 그대로 둔다. */
+const migrateDivision = (division: string | undefined): string | undefined =>
+  division !== undefined && division.trim() === 'DR' ? '재해복구' : division;
+
+/** 이전 버전이 저장한 깨진 단가 문자열("2,00000")을 숫자로 정리하고, 구분 「DR」을 「재해복구」로 바꾼다. 글자 단가("별도 협의")는 그대로 둔다. */
 export const normalizeItems = (items: QuoteItem[]): QuoteItem[] =>
-  items.map(item => ({ ...item, unitPrice: normalizeUnitPrice(item.unitPrice) }));
+  items.map(item => {
+    const next: QuoteItem = { ...item, unitPrice: normalizeUnitPrice(item.unitPrice) };
+    if (item.division !== undefined) next.division = migrateDivision(item.division);
+    return next;
+  });
 
 const cloneItems = (items: QuoteItem[]): QuoteItem[] => normalizeItems(items);
 

@@ -1,5 +1,5 @@
 // 구축형 견적서 미리보기 용지를 독립 HTML 한 장으로 떠낸다(한국어 줄바꿈 검사 korean-linebreak CLI 의 --file 입력용).
-// 구축형 → 「이중화+DR」 → 3rd Party 1행 → 인건비 1행 → 구축형 참고사항 + 가견적 문구를 넣은 상태의 #pdf-preview-panel .qd-paper 와
+// 구축형 → 「이중화+재해복구」 → 3rd Party 1행 → 인건비 1행 → 구축형 참고사항 + 가견적 문구를 넣은 상태의 #pdf-preview-panel .qd-paper 와
 // 문서의 모든 CSS 를 한 파일에 담는다. 견적 값은 모두 가상 값이다.
 // 실행: [PW_CHROME=<chrome-headless-shell.exe>] node tools/snapshot-onprem-preview.mjs --base http://localhost:3061 --out <파일.html>
 //   base 는 환경변수(.env)를 넣고 띄운 dev 서버여야 한다.
