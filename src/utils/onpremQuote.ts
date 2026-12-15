@@ -58,6 +58,16 @@ export interface OnpremQuote {
   hasNegotiable: boolean;
 }
 
+/**
+ * 실제로 합계에서 분리할 연간 구분. 연간 구분(테넌트) 밖에 품목이 하나도 없으면 분리하지 않는다
+ * (분리하면 총계 0원·머리 금액 「영 원정」·합계 줄 번호 없음이 된다). calculateQuote·calculateOnpremQuote 가 같이 쓴다.
+ */
+export const effectiveAnnualSections = (
+  rows: ReadonlyArray<Pick<CalculatedRow, 'section'>>,
+  annualSections: readonly CategorySection[],
+): readonly CategorySection[] =>
+  rows.some(r => !annualSections.includes(r.section)) ? annualSections : [];
+
 export const calculateOnpremQuote = ({
   calculation,
   categoryLabels,
@@ -66,6 +76,7 @@ export const calculateOnpremQuote = ({
   categoryLabels?: ReadonlyArray<{ section: string; label: string }>;
 }): OnpremQuote => {
   const groups: OnpremGroup[] = [];
+  const annualSections = effectiveAnnualSections(calculation.rows, ONPREM_ANNUAL_SECTIONS);
   for (const section of ONPREM_GROUP_ORDER) {
     const rows = calculation.rows.filter(r => r.section === section);
     if (rows.length === 0) continue;
@@ -76,7 +87,7 @@ export const calculateOnpremQuote = ({
       no: circledNumber(groups.length),
       rows,
       subtotal: priced.length === 0 ? null : priced.reduce((sum, r) => sum + r.offer, 0),
-      annual: ONPREM_ANNUAL_SECTIONS.includes(section),
+      annual: annualSections.includes(section),
     });
   }
   return {
@@ -207,7 +218,7 @@ export const splitNoteLines = (text: string | undefined): NoteLine[] => {
 
 /** 구축형 표에 비고가 하나라도 있으면 true. 하나도 없으면 비고 열을 숨기고 그 폭을 항목 열에 준다(쪽이 여럿이어도 모든 쪽이 같은 열을 쓰도록 전체 구분으로 판정). */
 export const hasOnpremRemark = (groups: readonly OnpremGroup[]): boolean =>
-  groups.some(g => g.rows.some(r => splitNoteLines(r.remark).length > 0));
+  groups.some(g => g.rows.some(r => splitNoteLines(r.remark).some(line => line.text.trim() !== '')));
 
 /** 구분별 참고 문구. 키가 없으면 기본 문구(라이선스·인건비), 빈 문자열이면 없음. */
 export const onpremSectionNote = (

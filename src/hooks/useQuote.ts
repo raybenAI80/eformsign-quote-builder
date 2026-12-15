@@ -24,7 +24,7 @@ import {
   type CategorySection,
   mergeCategoryLabels,
 } from '../constants';
-import { onpremSettings } from '../utils/onpremQuote';
+import { onpremSettings, effectiveAnnualSections } from '../utils/onpremQuote';
 
 interface StoredQuoteData {
   meta: QuoteMeta;
@@ -353,7 +353,8 @@ export const calculateQuote = (
   });
 
   // 연간 반복 비용 구분(구축형 테넌트)은 이 견적의 1회 비용 합계에 넣지 않는다. 아래 합계·할인율은 모두 summedRows 기준이다.
-  const annualSections = options.annualSections ?? [];
+  // 연간 구분 밖에 품목이 없으면 연간 구분을 분리하지 않는다(합계 0원 방지).
+  const annualSections = effectiveAnnualSections(rows, options.annualSections ?? []);
   const isAnnualRow = (row: CalculatedRow): boolean => annualSections.includes(row.section);
   const summedRows = annualSections.length ? rows.filter(row => !isAnnualRow(row)) : rows;
   const annualOfferSum = rows.filter(isAnnualRow).reduce((sum, row) => sum + row.offer, 0);

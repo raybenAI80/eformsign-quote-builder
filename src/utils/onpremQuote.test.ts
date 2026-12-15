@@ -199,6 +199,18 @@ describe('테넌트(연간) 분리 — calculateOnpremQuote', () => {
   it('유지보수 기준 금액(라이선스 공급가)은 테넌트와 무관하다', () => {
     expect(q.licenseSupply).toBe(100000000);
   });
+  it('테넌트만 있으면 분리하지 않고 일반 구분처럼 합계·총계·머리 금액에 넣는다', () => {
+    const calc = calculateQuote([row({ section: 'Tenant', qty: 1, unitPrice: 1000000 })], 10, quoteCalcOptions(meta));
+    const q3 = calculateOnpremQuote({ calculation: calc });
+    expect(q3.summedNos).toEqual(['①']);
+    expect(q3.supplyTotal).toBe(1000000);
+    expect(q3.grandTotal).toBe(1100000);
+    expect(q3.annualTotal).toBe(0);
+    expect(q3.hasAnnual).toBe(false);
+    expect(q3.groups[0].annual).toBe(false);
+    expect(onpremSubtotalLabel(q3.groups[0])).toBe('① 소계 (VAT 별도)');
+    expect(formatOnpremQuoteAmount(q3.grandTotal)).toContain('일백일십만');
+  });
   it('테넌트가 없으면 연간 줄도 없다', () => {
     const q2 = calculateOnpremQuote({ calculation: calculateQuote(items.slice(0, 2), 10, quoteCalcOptions(meta)) });
     expect(q2.hasAnnual).toBe(false);
@@ -241,6 +253,15 @@ describe('라이선스 구성 프리셋 — applyOnpremLayout', () => {
     const lab = row({ id: 'lab', section: 'Labor', item: '가상 용역' });
     const out = applyOnpremLayout([lab, acc], 'single', makeId);
     expect(out.map(i => i.id.startsWith('new') ? 'new' : i.id)).toEqual(['lab', 'new', 'new', 'acc']);
+  });
+});
+
+describe('비고 열 표시 — 강조 표시만 있는 비고', () => {
+  it('「!」 한 글자뿐인 비고는 보일 글자가 없어 열을 켜지 않는다', () => {
+    const g = [{ rows: [row({ remark: '!' }), row({ remark: '! ' })] }] as unknown as Parameters<typeof hasOnpremRemark>[0];
+    expect(hasOnpremRemark(g)).toBe(false);
+    const g2 = [{ rows: [row({ remark: '!\n! 중요' })] }] as unknown as Parameters<typeof hasOnpremRemark>[0];
+    expect(hasOnpremRemark(g2)).toBe(true);
   });
 });
 
