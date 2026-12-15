@@ -18,6 +18,7 @@ import {
 import { QuoteFooterD } from './QuoteFooterD';
 import { QuoteHeadCompact } from './QuoteHeadCompact';
 import { headLayoutFor } from './headLayout';
+import { footerLayoutFor } from './footerLayout';
 import { selectFooterKind } from './quoteFooterKind';
 import { applyReferenceNoteOverage } from './overageNotice';
 import { referenceNoteTierMode } from '../../utils/planType';
@@ -134,6 +135,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
   const noteTier = referenceNoteTierMode(calculation.rows);
 
   const headLayout = headLayoutFor(meta.brandingMode);
+  const footerCompact = footerLayoutFor(meta.brandingMode) === 'compact';
   // 촘촘한 머리의 견적금액. 구축형은 한글 금액까지, SaaS(비교용 쿼리로만 켬)는 숫자만. 이 머리면 총계 아래 견적금액 줄은 두지 않는다(같은 값 두 번 금지).
   const headAmount = onprem ? (
     <>
@@ -617,7 +619,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
         )}
       </div>
 
-      {showTail && <QuoteFooterD kind={selectFooterKind(meta)} />}
+      {showTail && <QuoteFooterD kind={selectFooterKind(meta)} compact={footerCompact} />}
       {pageNo && <div className="qd-pageno">{`${pageNo.n} / ${pageNo.total}`}</div>}
     </div>
   );
