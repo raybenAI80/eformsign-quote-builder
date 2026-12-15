@@ -1,5 +1,5 @@
 // Per-plan-type reference-note sets (충전형·구독형·구축형): built-in text and the user's saved custom set (browser localStorage).
-import { ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
+import { ONPREM_OPTIONAL_NOTES, ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
 
 export type NoteSetType = 'prepaid' | 'subscription' | 'onprem';
 
@@ -60,3 +60,16 @@ export const sameNotes = (a: ReadonlyArray<string> | undefined, b: ReadonlyArray
   const y = b ?? [];
   return x.length === y.length && x.every((n, i) => n === y[i]);
 };
+
+export interface OptionalNote {
+  id: string;
+  label: string;
+  text: string;
+}
+
+/** 기본 세트에 없고 필요할 때만 한 번에 덧붙이는 문구(구축형 「가견적」 등). 다른 요금제는 아직 없다. */
+export const optionalNotes = (type: NoteSetType): readonly OptionalNote[] => (type === 'onprem' ? ONPREM_OPTIONAL_NOTES : []);
+
+/** 문구를 참고사항 끝에 덧붙인다. 같은 문장이 이미 있으면(앞뒤 공백 무시) 그대로 돌려준다. */
+export const appendNoteOnce = (notes: ReadonlyArray<string>, text: string): string[] =>
+  notes.some(n => n.trim() === text.trim()) ? [...notes] : [...notes, text];

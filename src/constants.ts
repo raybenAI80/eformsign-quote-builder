@@ -93,27 +93,53 @@ export const ONPREM_LICENSE_SERVERS: readonly string[] = [
 export const ONPREM_DIVISIONS: readonly string[] = ['운영계', '개발계', 'DR'];
 /** 구축형 인건비 등급 선택지. 등급별 기본 단가는 넣지 않는다(견적마다 다르다). */
 export const ONPREM_GRADES: readonly string[] = ['특급', '고급', '중급', '초급'];
-/** 구축형 구분별 참고 문구 기본값. 라이선스·인건비 구분에만 있다. 줄 앞 「!」는 강조 표시다. */
+/**
+ * 구축형 구분별 참고 문구 기본값. 그 구분에 품목이 있을 때만 구분 표 아래에 보인다. 줄 앞 「!」는 강조 표시다.
+ * 3rd Party·테넌트 문구는 실제 구축형 견적서의 권장 업체 안내·테넌트 안내를 한 줄로 줄였다(2026-12-15).
+ * 라이선스 성격(영구·사용권)과 3rd Party 계약·구매 안내는 아래 참고사항이 아니라 이 구분 참고에 둔다 — 실제 견적처럼
+ * 해당 품목이 있을 때만 보이고, 아래 참고사항에는 견적 전체에 걸리는 참조 사항만 남긴다(2026-12-15).
+ */
 export const ONPREM_DEFAULT_SECTION_NOTES: Readonly<Partial<Record<'License' | 'ThirdParty' | 'Labor' | 'Tenant', string>>> = {
   License: [
-    '- 사용자 수와 관계없이 서버(4Core)와 도메인 단위로 공급합니다.',
-    '- 서버(노드)를 늘리거나 도메인을 나누어 구축하면 라이선스를 추가로 구매해야 합니다.',
-    '- 독립된 법인이나 조직을 새 Account 로 추가하려면 Account 추가 라이선스가 필요합니다.',
+    '- eformsign On-premise 라이선스는 영구 라이선스이며, 사용권은 End-User에게 제공합니다.',
+    '- 사용자 수와 관계없이 서버(4Core)와 도메인 단위로 공급하며, 서버(노드)를 늘리거나 도메인을 나누어 구축하면 라이선스를 추가로 구매해야 합니다.',
+    '- 독립된 법인이나 조직을 새 Account로 추가하려면 Account 추가 라이선스가 필요합니다.',
+  ].join('\n'),
+  ThirdParty: [
+    '- 휴대폰 본인인증, 타임스탬프, 카카오 알림톡/SMS 서비스는 End-User가 서비스 제공사와 직접 계약해야 합니다.',
+    '- 휴대폰 본인인증은 NICE평가정보, 타임스탬프는 한국정보인증, 카카오 알림톡/SMS는 NHN Cloud를 권장합니다.',
+    '- 사업자 공동인증서를 쓰려면 End-User가 공동인증서 툴킷을 구매해 제공해야 합니다.',
+    '- HWP 파일을 웹 폼 디자이너에 바로 올리려면 한컴 컨버터 라이선스를 따로 구매해야 합니다.',
   ].join('\n'),
   Labor: '* 본 용역비는 요구사항 협의 전에 산정한 금액입니다. 기술 검토 중 요구사항이 늘어나면 용역비가 추가될 수 있습니다.',
+  Tenant: '- 테넌트 라이선스는 매년 갱신하는 연간 라이선스이며, 활성 구매사 수를 기준으로 산정합니다.',
 };
+/**
+ * 견적 합계에 넣지 않는 연간 반복 비용 구분. 구축형 견적서에서는 이 구분의 금액을 합계·총계·머리 견적금액에서 빼고
+ * 총계 아래 「연간 테넌트 사용료」 한 줄로 따로 보인다(quoteCalcOptions → calculateQuote 의 annualSections).
+ */
+export const ONPREM_ANNUAL_SECTIONS: readonly CategorySection[] = ['Tenant'];
 /** 유상 유지보수 요율 선택지(%). 20% 는 업데이트 포함. */
-export const ONPREM_MAINTENANCE_RATES: readonly number[] = [15, 20];
+export const ONPREM_MAINTENANCE_RATES: readonly number[] = [10, 12, 15, 20];
 export const ONPREM_DEFAULT_MAINTENANCE_RATE = 15;
 export const ONPREM_UPDATE_INCLUDED_RATE = 20;
 export const ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS = 12;
 export const ONPREM_DEFAULT_PAYMENT_TERMS = '직불, 원청 기준에 따름';
+/** 대금지불조건 선택지. 실제 구축형 견적서에 쓰인 문구다. 고르면 입력칸에 채워지고, 목록에 없는 조건은 직접 입력한다. */
+export const ONPREM_PAYMENT_TERMS_OPTIONS: readonly string[] = [
+  ONPREM_DEFAULT_PAYMENT_TERMS,
+  '현금 또는 원청 결제조건',
+  '세금계산서 발행 후 30일 이내 현금 결제',
+];
+
+/** 구축형 라이선스 품목 이름. 구성 프리셋이 바꿀 행을 이 이름으로 찾는다. */
+export const ONPREM_LICENSE_ITEM_NAME = 'On-premise (4Core)';
 
 const onpremLicenseItem = (division: string): Omit<QuoteItem, 'id'> => ({
   section: 'License',
   category: ONPREM_CATEGORY,
   division,
-  item: 'On-premise (4Core)',
+  item: ONPREM_LICENSE_ITEM_NAME,
   unitLabel: '4Core',
   qty: 1,
   unitPrice: ONPREM_LICENSE_UNIT_PRICE,
@@ -134,6 +160,29 @@ const onpremNamedItem = (section: CategorySection, item: string, unitLabel: stri
   notes,
 });
 
+
+export type OnpremLayoutId = 'single' | 'redundant' | 'redundantDr';
+/**
+ * 구축형 라이선스 구성 프리셋. 품목 탭의 「단일 / 이중화 / 이중화+DR」 버튼이 On-premise (4Core) 행을 이 구성으로 바꾼다.
+ * 운영계 수량만 다르고, DR 은 별도 행(구분 「DR」)이다. 할인율은 비워 둔다(0%) — 견적마다 영업이 넣는다.
+ */
+export const ONPREM_LAYOUTS: ReadonlyArray<{ id: OnpremLayoutId; label: string; rows: ReadonlyArray<{ division: string; qty: number }> }> = [
+  { id: 'single', label: '단일', rows: [{ division: '운영계', qty: 1 }, { division: '개발계', qty: 1 }] },
+  { id: 'redundant', label: '이중화', rows: [{ division: '운영계', qty: 2 }, { division: '개발계', qty: 1 }] },
+  { id: 'redundantDr', label: '이중화+DR', rows: [{ division: '운영계', qty: 2 }, { division: '개발계', qty: 1 }, { division: 'DR', qty: 1 }] },
+];
+/** 구성 프리셋에서 운영계가 아닌 행(개발계·DR)의 비고. 하위 구성 5줄은 운영계 행에만 한 번 적는다(표 높이 절약). */
+export const ONPREM_SAME_AS_PROD_NOTE = '운영계와 같은 구성';
+/**
+ * 구성 프리셋의 행 하나. On-premise (4Core) 라이선스 품목에 구분·수량만 바꾼 것이다.
+ * 운영계 행만 하위 구성 5줄을 갖고, 개발계·DR 행 비고는 ONPREM_SAME_AS_PROD_NOTE 한 줄이다.
+ * (빠른 추가의 「운영계·개발계 On-premise」 버튼은 행 하나씩 넣으므로 각 행에 5줄을 그대로 둔다.)
+ */
+export const onpremLayoutItem = (division: string, qty: number): Omit<QuoteItem, 'id'> => ({
+  ...onpremLicenseItem(division),
+  qty,
+  ...(division === '운영계' ? {} : { notes: ONPREM_SAME_AS_PROD_NOTE }),
+});
 
 // 구독형 Personal 요금제 수치 (단일 정본). 프리셋 비고와 참고사항 렌더 변환(구독형 문구의 Business 수치를 Personal 로 바꿈)이 함께 쓴다.
 export const PERSONAL_DOC_QUOTA = 50;
@@ -543,7 +592,7 @@ export const QUICK_ADD_CATALOG: Record<
   onpremAccount: {
     label: 'Account 추가',
     section: 'License',
-    factory: () => onpremNamedItem('License', 'Account 추가 (영구)', '식', '독립된 법인·조직을 새 Account 로 추가할 때 필요'),
+    factory: () => onpremNamedItem('License', 'Account 추가 (영구)', '식', '독립된 법인·조직을 새 Account로 추가할 때 필요'),
     style: 'bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100',
   },
   onpremDialogueFlow: {
@@ -607,17 +656,32 @@ export const SUBSCRIPTION_REFERENCE_NOTES: readonly string[] = [
 ];
 
 // 구축형(On-premise) 참고사항 기본 세트 (단일 정본). 실제 구축형 견적서 9건에 거의 같게 들어간 문구를 정리했다.
+// 견적 전체에 걸리는 참조 사항만 둔다. 라이선스 성격·3rd Party 안내는 ONPREM_DEFAULT_SECTION_NOTES(구분 참고)로 옮겼다(2026-12-15).
+// 새 견적·구축형 전환 때 기본값으로만 쓰인다. 이미 저장한 견적의 참고사항(사용자 편집 내용)은 바꾸지 않는다.
 // {프로젝트명}·{무상유지보수기간}·{유지보수요율}·{연간유지보수비} 는 저장 문구에 그대로 두고 렌더 때 renderReferenceNote 가 바꾼다.
 export const ONPREM_REFERENCE_NOTES: readonly string[] = [
   '본 견적은 『{프로젝트명}』 프로젝트에만 적용되며, 다른 사업의 비교·참조 자료로 쓸 수 없습니다.',
-  'eformsign On-premise 라이선스는 영구 라이선스이며, 사용권은 End-User 에게 제공합니다.',
   '라이선스 비용에는 설치·구성·교육 등 기술 지원과 UI 공통 테마 변경(CI, Color, Font)이 포함됩니다.',
-  '사업자 공동인증서를 쓰려면 End-User 가 공동인증서 툴킷을 구매해 제공해야 합니다.',
-  '휴대폰 본인인증, 타임스탬프, 카카오 알림톡/SMS 서비스는 End-User 가 서비스 제공사와 직접 계약해야 합니다.',
-  'HWP 파일을 웹 폼 디자이너에 바로 올리려면 한컴 컨버터 라이선스를 따로 구매해야 합니다.',
   '무상 유지보수 기간: {무상유지보수기간}',
   '유상 유지보수 요율: 라이선스 품목 공급가의 연 {유지보수요율}입니다(연간 {연간유지보수비}). 업그레이드·기능 추가는 별도로 협의합니다.',
   '본 견적에 적히지 않은 사항은 별도 협의에 따라 진행합니다.',
+];
+
+/**
+ * 구축형 참고사항에 필요할 때만 덧붙이는 문구 모음. 기본 세트에는 없고, 기본 정보 탭의 버튼으로 한 번에 넣는다(새 스위치를 두지 않는다).
+ */
+export const ONPREM_OPTIONAL_NOTES: ReadonlyArray<{ id: 'estimate' | 'budget'; label: string; text: string }> = [
+  {
+    id: 'estimate',
+    label: '가견적 문구',
+    text: '본 견적은 지금까지 확인된 요구사항으로 산정한 가견적입니다. 세부 요구사항과 개발 범위가 정해지면 금액이 달라질 수 있습니다.',
+  },
+  {
+    // 공공기관이 차년도 예산을 잡으려고 받는 견적. 기관명 자리표시자는 넣지 않는다(2026-12-15).
+    id: 'budget',
+    label: '예산 수립용 문구',
+    text: '본 견적은 차년도 구축형 사업 예산을 세우고 검토하기 위한 참고용입니다. 사업 범위와 세부 요구사항이 정해지면 개발 범위와 투입 인력을 기준으로 다시 산정하며, 이에 따라 인건비와 총 견적 금액이 달라질 수 있습니다.',
+  },
 ];
 
 // 기본 참조 사항 (견적서 작성 시 기본값으로 사용). 충전형 세트의 별칭이다.

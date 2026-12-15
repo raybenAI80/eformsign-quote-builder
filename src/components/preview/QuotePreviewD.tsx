@@ -28,9 +28,11 @@ import {
   onpremSettings,
   toKoreanAmountWords,
   emphasizeHtmlLines,
+  hasOnpremRemark,
   isOnpremSection,
   onpremSectionNote,
   splitNoteLines,
+  onpremSubtotalLabel,
   type OnpremGroup,
 } from '../../utils/onpremQuote';
 import './quotePreviewD.css';
@@ -53,13 +55,13 @@ const flattenGroups = (groups: CategoryGroup[]): RenderRow[] =>
 
 /** 구축형: 「① 라이선스(영구)」 구분 행 → 품목 행 → 「① 소계 (VAT 별도)」 행. 쪽 나누기는 같은 행 목록을 쓴다. */
 const flattenOnpremGroups = (groups: OnpremGroup[], sectionNotes: QuoteMeta['onpremSectionNotes']): RenderRow[] =>
-  groups.flatMap(({ section, label, no, rows, subtotal }): RenderRow[] => {
+  groups.flatMap(({ section, label, no, rows, subtotal, annual }): RenderRow[] => {
     const note = isOnpremSection(section) ? onpremSectionNote(sectionNotes, section) : '';
     return [
       { key: `cat-${section}`, type: 'cat', label: `${no} ${label}` },
       ...(section === 'Labor' ? [{ key: 'labor-head', type: 'laborHead' } as const] : []),
       ...rows.map((row): RenderRow => ({ key: row.id, type: 'item', row })),
-      { key: `sub-${section}`, type: 'sub', label: `${no} 소계 (VAT 별도)`, amount: subtotal },
+      { key: `sub-${section}`, type: 'sub', label: onpremSubtotalLabel({ no, annual }), amount: subtotal },
       ...(splitNoteLines(note).length ? [{ key: `note-${section}`, type: 'secNote', text: note } as const] : []),
     ];
   });
@@ -145,7 +147,9 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
       <span className="qd-hd-vat">{' (VAT 포함)'}</span>
     </>
   );
-  const colSpan = (onprem ? 7 : 4) + (showRowDiscount ? 1 : 0);
+  // 구축형 비고 열: 모든 행의 비고가 비면 숨기고 그 폭을 항목 열(폭 미지정 col)이 받는다
+  const showRemark = onprem ? hasOnpremRemark(onprem.groups) : false;
+  const colSpan = (onprem ? (showRemark ? 7 : 6) : 4) + (showRowDiscount ? 1 : 0);
   const sealSize = meta.sealSize ?? SEAL_DEFAULT_SIZE; // 직인 상자 높이(px). 가로는 이미지 비율대로
 
   const renderTitle = () => {
@@ -303,7 +307,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
               <col style={{ width: '132px' }} />
               {showRowDiscount && <col style={{ width: '68px' }} />}
               <col style={{ width: '140px' }} />
-              <col style={{ width: '150px' }} />
+              {showRemark && <col style={{ width: '150px' }} />}
             </colgroup>
           ) : (
             <colgroup>
@@ -324,7 +328,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
                 <th>{LABELS.opPrice}</th>
                 {showRowDiscount && <th>{discountLabel}</th>}
                 <th>{LABELS.opAmount}</th>
-                <th className="qd-op-l">{LABELS.opRemark}</th>
+                {showRemark && <th className="qd-op-l">{LABELS.opRemark}</th>}
               </tr>
             ) : (
               <tr>
@@ -340,9 +344,9 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
             {renderRows.map(r =>
               r.type === 'sub' ? (
                 <tr key={r.key} className="qd-op-sub">
-                  <td colSpan={colSpan - 2}>{r.label}</td>
+                  <td colSpan={colSpan - (showRemark ? 2 : 1)}>{r.label}</td>
                   <td className="qd-r qd-num qd-amt">{r.amount === null ? '협의 필요' : nf.format(r.amount)}</td>
-                  <td />
+                  {showRemark && <td />}
                 </tr>
               ) : r.type === 'laborHead' ? (
                 <tr key={r.key} className="qd-op-lhead" data-testid="onprem-labor-head">
@@ -353,7 +357,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
                   <td className="qd-r">{LABELS.opLaborPrice}</td>
                   {showRowDiscount && <td className="qd-r">{discountLabel}</td>}
                   <td className="qd-r">{LABELS.opLaborAmount}</td>
-                  <td>{LABELS.opRemark}</td>
+                  {showRemark && <td>{LABELS.opRemark}</td>}
                 </tr>
               ) : r.type === 'secNote' ? (
                 <tr key={r.key} className="qd-op-secnote" data-testid="onprem-section-note">
@@ -393,9 +397,11 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
                         <td className="qd-r qd-num qd-amt">
                           {row.negotiable ? '협의 필요' : isAmountBlank(row) ? '-' : <b>{nf.format(row.offerPrice)}</b>}
                         </td>
-                        <td className="qd-op-rmk">
-                          <NoteLines text={row.remark} />
-                        </td>
+                        {showRemark && (
+                          <td className="qd-op-rmk">
+                            <NoteLines text={row.remark} />
+                          </td>
+                        )}
                       </tr>
                     );
                   }
@@ -485,14 +491,36 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
           )}
           {onprem ? (
           <div className="qd-sm" data-testid="onprem-sum">
+            {/* 정가 합계 표시(옵션, 기본 꺼짐): 일반 견적서와 같은 두 줄. 테넌트(연간)·협의 필요 행은 calculateQuote 가 이미 뺐다 */}
+            {meta.showListPriceTotal === true && calculation.msrpSum > 0 && (
+              <>
+                <div className="qd-row" data-testid="onprem-list-total">
+                  <span>정가 합계</span>
+                  <b className="qd-num">{toKRW(calculation.msrpSum)}</b>
+                </div>
+                {calculation.discountAmount > 0 && (
+                  <div className="qd-row qd-dc" data-testid="onprem-list-discount">
+                    <span>{`${discountAmountLabel} (${Math.round(calculation.totalDiscountPct)}%)`}</span>
+                    <b className="qd-num">-{toKRW(calculation.discountAmount)}</b>
+                  </div>
+                )}
+              </>
+            )}
             <div className="qd-row">
-              <span>{`${onprem.groups.map(g => g.no).join(' + ')} 합계 (VAT 별도)`}</span>
+              <span>{`${onprem.summedNos.join(' + ')} 합계 (VAT 별도)`}</span>
               <b className="qd-num">{toKRW(onprem.supplyTotal)}</b>
             </div>
             <div className="qd-gt">
               <span>총계 (VAT 포함)</span>
               <span className="qd-num" data-testid="onprem-grand-total">{toKRW(onprem.grandTotal)}</span>
             </div>
+            {/* 테넌트(연간)는 해마다 내는 비용이라 합계·총계·견적금액에 넣지 않고 여기에 따로 보인다 */}
+            {onprem.hasAnnual && (
+              <div className="qd-tp qd-op-annual" data-testid="onprem-annual">
+                <span>연간 테넌트 사용료 (VAT 별도)</span>
+                <b className="qd-nb qd-num">{`${toKRW(onprem.annualTotal)} / 매년`}</b>
+              </div>
+            )}
             {/* 견적금액(한글): 촘촘한 머리면 머리 아래 줄에, 아니면 총계 바로 아래 한 줄로 */}
             {headLayout !== 'compact' && (
             <p className="qd-op-words" data-testid="onprem-head-amount">

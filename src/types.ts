@@ -80,6 +80,11 @@ export interface QuoteMeta {
    * 키가 없으면 기본 문구, 빈 문자열이면 보이지 않는다. 줄 앞 「!」는 강조.
    */
   onpremSectionNotes?: Partial<Record<OnpremSectionKey, string>>;
+  /**
+   * 구축형 합계 칸 위에 「정가 합계」「할인 금액(전체 할인율)」 두 줄을 보일지(견적 단위 설정, 기본 꺼짐).
+   * 초기화 때 꺼지고 복원·저장 견적 불러오기 때 유지된다. 이 필드가 없는 옛 저장본은 꺼진 것으로 본다.
+   */
+  showListPriceTotal?: boolean;
 }
 
 /** 구축형 구분 키(constants.ts ONPREM_SECTIONS 와 같은 값) */
@@ -119,6 +124,8 @@ export interface CalculationResult {
   roundingCut: number;
   /** 적용된 절사 단위 (미적용 시 0) */
   roundingUnit: number;
+  /** 합계에서 뺀 연간 반복 비용 구분(구축형 테넌트) 행의 공급가 합. 그런 구분이 없으면 0 */
+  annualOfferSum: number;
 }
 
 export interface QuotePreset {

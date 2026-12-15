@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { QuoteItem } from '../types';
 import { calculateQuote, quoteCalcOptions, createDefaultMeta } from '../hooks/useQuote';
 import { renderReferenceNote } from './referenceNotes';
-import { ONPREM_REFERENCE_NOTES, QUICK_ADD_CATALOG } from '../constants';
+import { ONPREM_REFERENCE_NOTES, ONPREM_SAME_AS_PROD_NOTE, QUICK_ADD_CATALOG } from '../constants';
 import {
   annualMaintenanceAmount,
   emphasizeHtmlLines,
@@ -16,6 +16,10 @@ import {
   maintenanceRateText,
   onpremSettings,
   toKoreanAmountWords,
+  applyOnpremLayout,
+  isOnpremLayoutRow,
+  onpremSubtotalLabel,
+  hasOnpremRemark,
 } from './onpremQuote';
 
 const row = (o: Partial<QuoteItem>): QuoteItem => ({
@@ -158,7 +162,10 @@ describe('구분별 참고 문구·비고 강조', () => {
   it('구분 문구는 키가 없으면 기본값, 빈 문자열이면 없음', () => {
     expect(onpremSectionNote(undefined, 'License')).toContain('서버(4Core)와 도메인');
     expect(onpremSectionNote(undefined, 'Labor')).toContain('용역비');
-    expect(onpremSectionNote(undefined, 'Tenant')).toBe('');
+    expect(onpremSectionNote(undefined, 'Tenant')).toContain('매년 갱신');
+    expect(onpremSectionNote(undefined, 'Tenant')).toContain('활성 구매사');
+    expect(onpremSectionNote(undefined, 'ThirdParty')).toContain('NICE평가정보');
+    expect(onpremSectionNote({ Tenant: '' }, 'Tenant')).toBe('');
     expect(onpremSectionNote({ License: '' }, 'License')).toBe('');
     expect(onpremSectionNote({ License: '가상 문구' }, 'License')).toBe('가상 문구');
   });
@@ -166,5 +173,96 @@ describe('구분별 참고 문구·비고 강조', () => {
     expect(emphasizeHtmlLines('- 서버 A<br>! 이중화 구성<br>- 서버 B')).toBe('- 서버 A<br><span class="qd-em">이중화 구성</span><br>- 서버 B');
     expect(emphasizeHtmlLines('<p>! 첫 줄</p><p>둘째</p>')).toBe('<p><span class="qd-em">첫 줄</span></p><p>둘째</p>');
     expect(emphasizeHtmlLines('일반 글')).toBe('일반 글');
+  });
+});
+
+describe('테넌트(연간) 분리 — calculateOnpremQuote', () => {
+  const items = [
+    row({ section: 'License', qty: 1, unitPrice: 200000000, discountPct: 50 }),
+    row({ section: 'ThirdParty', qty: 1, unitPrice: 10000000 }),
+    row({ section: 'Tenant', qty: 10, unitPrice: 150000 }),
+  ];
+  const q = calculateOnpremQuote({ calculation: calculateQuote(items, 10, quoteCalcOptions(meta)) });
+  it('합계 글자의 순번에서 테넌트 구분을 뺀다', () => {
+    expect(q.groups.map(g => g.no)).toEqual(['①', '②', '③']);
+    expect(q.summedNos).toEqual(['①', '②']);
+  });
+  it('합계·총계에는 테넌트가 없고, 테넌트 소계와 연간 금액은 따로 남는다', () => {
+    expect(q.supplyTotal).toBe(110000000);
+    expect(q.grandTotal).toBe(121000000);
+    expect(q.annualTotal).toBe(1500000);
+    expect(q.hasAnnual).toBe(true);
+    expect(q.groups[2].subtotal).toBe(1500000);
+    expect(onpremSubtotalLabel(q.groups[2])).toBe('③ 소계 (VAT 별도, 연간)');
+    expect(onpremSubtotalLabel(q.groups[0])).toBe('① 소계 (VAT 별도)');
+  });
+  it('유지보수 기준 금액(라이선스 공급가)은 테넌트와 무관하다', () => {
+    expect(q.licenseSupply).toBe(100000000);
+  });
+  it('테넌트가 없으면 연간 줄도 없다', () => {
+    const q2 = calculateOnpremQuote({ calculation: calculateQuote(items.slice(0, 2), 10, quoteCalcOptions(meta)) });
+    expect(q2.hasAnnual).toBe(false);
+    expect(q2.annualTotal).toBe(0);
+  });
+});
+
+describe('라이선스 구성 프리셋 — applyOnpremLayout', () => {
+  let n = 0;
+  const makeId = () => `new-${++n}`;
+  const summary = (list: QuoteItem[]) => list.filter(isOnpremLayoutRow).map(i => `${i.division}x${i.qty}`);
+  it('빈 목록에 단일·이중화·이중화+DR 을 넣는다(단가 2억, 할인 0)', () => {
+    expect(summary(applyOnpremLayout([], 'single', makeId))).toEqual(['운영계x1', '개발계x1']);
+    expect(summary(applyOnpremLayout([], 'redundant', makeId))).toEqual(['운영계x2', '개발계x1']);
+    const dr = applyOnpremLayout([], 'redundantDr', makeId);
+    expect(summary(dr)).toEqual(['운영계x2', '개발계x1', 'DRx1']);
+    expect(dr.every(i => i.unitPrice === 200000000 && i.discountPct === 0 && i.section === 'License')).toBe(true);
+  });
+  it('기존 On-premise 행만 바꾸고 다른 품목과 순서는 그대로 둔다', () => {
+    const acc = row({ id: 'acc', section: 'License', item: 'Account 추가 (영구)' });
+    const old = row({ id: 'old', section: 'License', item: 'On-premise (4Core)', division: '운영계', qty: 3, discountPct: 40 });
+    const labor = row({ id: 'lab', section: 'Labor', item: '가상 용역' });
+    const out = applyOnpremLayout([acc, old, labor], 'single', makeId);
+    expect(out.map(i => i.id === 'acc' || i.id === 'lab' ? i.id : i.division)).toEqual(['acc', '운영계', '개발계', 'lab']);
+    expect(out.some(i => i.id === 'old')).toBe(false);
+  });
+  it('하위 구성 5줄은 운영계 행에만 넣고, 개발계·DR 행 비고는 한 줄이다', () => {
+    const dr = applyOnpremLayout([], 'redundantDr', makeId);
+    expect(dr[0].division).toBe('운영계');
+    expect(dr[0].notes.split('\n')).toHaveLength(5);
+    expect(dr[0].notes).toContain('HTML5 Viewer');
+    expect(dr.slice(1).map(i => i.notes)).toEqual([ONPREM_SAME_AS_PROD_NOTE, ONPREM_SAME_AS_PROD_NOTE]);
+  });
+  it('빠른 추가의 개발계 버튼은 행 하나라 5줄을 그대로 둔다', () => {
+    const dev = QUICK_ADD_CATALOG.onpremLicenseDev.factory();
+    expect(dev.notes.split('\n')).toHaveLength(5);
+  });
+  it('On-premise 행이 없으면 다른 라이선스 품목 앞에 넣는다', () => {
+    const acc = row({ id: 'acc', section: 'License', item: 'Account 추가 (영구)' });
+    const lab = row({ id: 'lab', section: 'Labor', item: '가상 용역' });
+    const out = applyOnpremLayout([lab, acc], 'single', makeId);
+    expect(out.map(i => i.id.startsWith('new') ? 'new' : i.id)).toEqual(['lab', 'new', 'new', 'acc']);
+  });
+});
+
+describe('비고 열 표시 — hasOnpremRemark', () => {
+  const groups = (rows: QuoteItem[]) => calculateOnpremQuote({ calculation: calculateQuote(rows, 0, quoteCalcOptions(meta)) }).groups;
+  it('모든 행의 비고가 비거나 공백뿐이면 false', () => {
+    expect(hasOnpremRemark(groups([row({ unitPrice: 100 }), row({ unitPrice: 100, remark: '  \n ' })]))).toBe(false);
+  });
+  it('비고가 하나라도 있으면 true', () => {
+    expect(hasOnpremRemark(groups([row({ unitPrice: 100 }), row({ section: 'Labor', unitPrice: 100, remark: '가상 비고' })]))).toBe(true);
+  });
+});
+
+describe('참고사항과 구분 참고의 나눔', () => {
+  it('아래 참고사항에는 견적 참조 사항만 있고, 라이선스 성격·3rd Party 안내는 구분 참고에 있다', () => {
+    const all = ONPREM_REFERENCE_NOTES.join('\n');
+    for (const moved of ['End-User', '공동인증서', '한컴 컨버터', '직접 계약', '영구 라이선스']) expect(all).not.toContain(moved);
+    expect(ONPREM_REFERENCE_NOTES).toHaveLength(5);
+    const lic = onpremSectionNote(undefined, 'License');
+    const third = onpremSectionNote(undefined, 'ThirdParty');
+    expect(splitNoteLines(lic)[0].text).toContain('영구 라이선스이며, 사용권은 End-User에게');
+    expect(splitNoteLines(lic)).toHaveLength(3);
+    for (const want of ['직접 계약', 'NHN Cloud를 권장', '공동인증서 툴킷', '한컴 컨버터']) expect(third).toContain(want);
   });
 });

@@ -16,8 +16,9 @@ import {
 import { AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import type { QuoteItem, CalculationResult, OnpremSectionKey, QuoteMeta } from '../../types';
-import { onpremSectionNote } from '../../utils/onpremQuote';
-import { ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection } from '../../constants';
+import { applyOnpremLayout, isOnpremLayoutRow, onpremSectionNote } from '../../utils/onpremQuote';
+import { generateId } from '../../hooks/useQuote';
+import { ONPREM_LAYOUTS, ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection, type OnpremLayoutId } from '../../constants';
 import { toKRW } from '../../utils/formatters';
 import { SortableItemRow } from './SortableItemRow';
 
@@ -135,6 +136,24 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [lastFocusedRow, actions, openConfirm]);
+
+  // 구축형 구성 프리셋: 이미 On-premise (4Core) 행이 있으면 바꾸기 전에 확인한다
+  const applyLayout = (layout: OnpremLayoutId, label: string) => {
+    const run = () => {
+      actions.setItems(prev => applyOnpremLayout(prev, layout, generateId));
+      toast.success(`라이선스를 ${label} 구성으로 넣었습니다.`);
+    };
+    const existing = items.filter(isOnpremLayoutRow).length;
+    if (existing === 0) {
+      run();
+      return;
+    }
+    openConfirm(
+      `${label} 구성으로 바꾸기`,
+      `지금 있는 On-premise (4Core) 라이선스 ${existing}행을 ${label} 구성으로 바꿉니다. 그 행에 입력한 수량·할인율·비고는 사라집니다. 계속할까요?`,
+      run,
+    );
+  };
 
   // 동적 카테고리 라벨 헬퍼 함수
   const getLabelFull = (section: string): string => {
@@ -296,6 +315,24 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
 
             {isOnprem ? (
               <div className="space-y-6" data-testid="onprem-quick-add">
+                <div data-testid="onprem-layouts">
+                  <h4 className="mb-1 text-xs font-semibold text-gray-500">구성 한 번에 넣기</h4>
+                  <p className="mb-3 text-[11px] text-gray-400">On-premise (4Core) 라이선스 행을 고른 구성으로 바꿉니다. 할인율은 비워 두니 견적에 맞게 넣어 주세요.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {ONPREM_LAYOUTS.map(layout => (
+                      <button
+                        key={layout.id}
+                        type="button"
+                        data-onprem-layout={layout.id}
+                        title={layout.rows.map(r => `${r.division} ${r.qty}`).join(' · ')}
+                        onClick={() => applyLayout(layout.id, layout.label)}
+                        className="inline-flex h-8 items-center rounded-lg border border-[var(--forcs-navy-line)] bg-[var(--forcs-navy-soft)] px-3 text-xs font-semibold text-[var(--forcs-navy)] transition-colors hover:bg-white"
+                      >
+                        {layout.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 {ONPREM_QUICK_ADD_GROUPS.map(group => (
                   <div key={group.section}>
                     <h4 className={`mb-3 text-xs font-semibold ${group.headingClass}`}>항목: {getLabel(group.section)}</h4>

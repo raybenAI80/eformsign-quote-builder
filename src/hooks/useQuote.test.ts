@@ -656,7 +656,7 @@ describe('구축형(onprem) 계산·meta', () => {
 
     it('quoteCalcOptions: 구축형은 지원사업 계산·끝전 절사를 끈다', () => {
         const meta = { ...createDefaultMeta(), brandingMode: 'onprem' as const, sector: 'subsidy' as const, subsidyRate: 50, roundingUnit: 1000000 };
-        expect(quoteCalcOptions(meta)).toEqual({ sector: 'general', subsidyRate: 0, roundingUnit: 0 });
+        expect(quoteCalcOptions(meta)).toEqual({ sector: 'general', subsidyRate: 0, roundingUnit: 0, annualSections: ['Tenant'] });
         const r = calculateQuote([license({ unitPrice: 200000001 })], 10, quoteCalcOptions(meta));
         expect(r.isSubsidy).toBe(false);
         expect(r.roundingCut).toBe(0);
@@ -711,6 +711,45 @@ describe('mergeCategoryLabels (옛 저장본의 구분 이름)', () => {
 
     it('값이 없으면 기본 목록', () => {
         expect(mergeCategoryLabels(undefined)).toEqual(DEFAULT_CATEGORY_LABELS);
+    });
+});
+
+describe('구축형 정가 합계 표시(showListPriceTotal) 분류 — 견적 설정', () => {
+    it('초기화하면 꺼진다(기본값)', () => {
+        expect(buildResetMeta({ ...createDefaultMeta(), showListPriceTotal: true }).showListPriceTotal).toBeUndefined();
+    });
+    it('앱 로드 복원에서는 유지된다', () => {
+        expect(normalizeRestoredMeta({ ...createDefaultMeta(), showListPriceTotal: true }).showListPriceTotal).toBe(true);
+    });
+    it('이 필드가 없는 옛 저장본은 꺼진 것으로 읽힌다', () => {
+        const { showListPriceTotal: _omit, ...old } = { ...createDefaultMeta(), showListPriceTotal: undefined };
+        expect(normalizeRestoredMeta(old).showListPriceTotal === true).toBe(false);
+    });
+});
+
+describe('구축형 테넌트(연간) 분리 — calculateQuote annualSections', () => {
+    const base = { category: '구축형', unitLabel: '식', notes: '' };
+    const items = [
+        { ...base, id: 'l', section: 'License' as const, item: 'On-premise (4Core)', qty: 2, unitPrice: 200000000, discountPct: 50 },
+        { ...base, id: 't', section: 'Tenant' as const, item: '가상 테넌트', qty: 10, unitPrice: 150000, discountPct: 0 },
+        { ...base, id: 'n', section: 'Labor' as const, item: '가상 연동', qty: 1, unitPrice: 30000000, discountPct: 0, negotiable: true },
+    ];
+    it('구축형은 테넌트 금액을 정가합계·공급가액·부가세·합계·할인율에서 빼고 annualOfferSum 으로 돌려준다', () => {
+        const r = calculateQuote(items, 10, quoteCalcOptions({ ...createDefaultMeta(), brandingMode: 'onprem' }));
+        expect(r.offerSum).toBe(200000000);
+        expect(r.msrpSum).toBe(400000000);
+        expect(r.vat).toBe(20000000);
+        expect(r.grand).toBe(220000000);
+        expect(r.discountAmount).toBe(200000000);
+        expect(Math.round(r.totalDiscountPct)).toBe(50);
+        expect(r.annualOfferSum).toBe(1500000);
+        // 행 금액은 그대로 계산한다(테넌트 구분 표와 소계에 쓴다)
+        expect(r.rows.find(x => x.id === 't')?.offer).toBe(1500000);
+    });
+    it('일반 견적서(annualSections 없음)는 모든 행이 합계에 들어간다', () => {
+        const r = calculateQuote(items, 10, quoteCalcOptions({ ...createDefaultMeta(), brandingMode: 'default' }));
+        expect(r.offerSum).toBe(201500000);
+        expect(r.annualOfferSum).toBe(0);
     });
 });
 

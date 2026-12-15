@@ -1,9 +1,14 @@
 // 구축형(On-premise) 견적서의 묶음·소계·한글 금액·유지보수 문구.
 // 금액은 calculateQuote 가 정한다(협의 필요 행 0원, 구축형은 지원사업 계산·끝전 절사를 쓰지 않음 — quoteCalcOptions).
 // 여기서는 그 결과를 구분별로 묶고 소계를 낸다. 머리 견적금액과 표의 총계는 같은 값(calculation.grand)을 쓴다.
-import type { CalculatedRow, CalculationResult, OnpremSectionKey, QuoteMeta } from '../types';
+import type { CalculatedRow, CalculationResult, OnpremSectionKey, QuoteItem, QuoteMeta } from '../types';
 import {
   ONPREM_SECTIONS,
+  ONPREM_ANNUAL_SECTIONS,
+  ONPREM_LAYOUTS,
+  ONPREM_LICENSE_ITEM_NAME,
+  onpremLayoutItem,
+  type OnpremLayoutId,
   ONPREM_DEFAULT_SECTION_NOTES,
   SAAS_SECTIONS,
   ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
@@ -31,10 +36,18 @@ export interface OnpremGroup {
   rows: CalculatedRow[];
   /** 구분 소계(공급가 합). 모든 행이 「협의 필요」면 null(소계 칸에 「협의 필요」). */
   subtotal: number | null;
+  /** 연간 반복 비용 구분(테넌트)이면 true. 이 구분은 합계·총계에 들어가지 않고 소계도 연간 금액이다. */
+  annual: boolean;
 }
 
 export interface OnpremQuote {
   groups: OnpremGroup[];
+  /** 합계에 들어가는 구분의 순번(①②③). 연간 구분(테넌트)은 빠진다. 「① + ② 합계」 글자에 쓴다. */
+  summedNos: string[];
+  /** 연간 구분(테넌트) 공급가 합(VAT 별도). 총계 아래 「연간 테넌트 사용료」 줄에 쓴다. 연간 구분 품목이 없으면 0 */
+  annualTotal: number;
+  /** 연간 구분 품목이 하나라도 있으면 true(금액이 0이어도 줄을 보인다) */
+  hasAnnual: boolean;
   /** 합계(VAT 별도) = 공급가액 */
   supplyTotal: number;
   vat: number;
@@ -49,7 +62,7 @@ export const calculateOnpremQuote = ({
   calculation,
   categoryLabels,
 }: {
-  calculation: Pick<CalculationResult, 'rows' | 'offerSum' | 'vat' | 'grand'>;
+  calculation: Pick<CalculationResult, 'rows' | 'offerSum' | 'vat' | 'grand' | 'annualOfferSum'>;
   categoryLabels?: ReadonlyArray<{ section: string; label: string }>;
 }): OnpremQuote => {
   const groups: OnpremGroup[] = [];
@@ -63,10 +76,14 @@ export const calculateOnpremQuote = ({
       no: circledNumber(groups.length),
       rows,
       subtotal: priced.length === 0 ? null : priced.reduce((sum, r) => sum + r.offer, 0),
+      annual: ONPREM_ANNUAL_SECTIONS.includes(section),
     });
   }
   return {
     groups,
+    summedNos: groups.filter(g => !g.annual).map(g => g.no),
+    annualTotal: calculation.annualOfferSum,
+    hasAnnual: groups.some(g => g.annual),
     supplyTotal: calculation.offerSum,
     vat: calculation.vat,
     grandTotal: calculation.grand,
@@ -104,6 +121,10 @@ export const toKoreanAmountWords = (amount: number): string => {
   }
   return parts.join('');
 };
+
+/** 구분 소계 행 글자. 연간 구분은 「④ 소계 (VAT 별도, 연간)」으로 1회 비용 소계와 구별한다. */
+export const onpremSubtotalLabel = (group: Pick<OnpremGroup, 'no' | 'annual'>): string =>
+  group.annual ? `${group.no} 소계 (VAT 별도, 연간)` : `${group.no} 소계 (VAT 별도)`;
 
 /** 머리 견적금액 문구: 「금 이억오천삼백만 원정 (253,000,000) / VAT 포함」 */
 export const formatOnpremQuoteAmount = (grandTotal: number): string =>
@@ -184,6 +205,10 @@ export const splitNoteLines = (text: string | undefined): NoteLine[] => {
   return lines.map(parseNoteLine);
 };
 
+/** 구축형 표에 비고가 하나라도 있으면 true. 하나도 없으면 비고 열을 숨기고 그 폭을 항목 열에 준다(쪽이 여럿이어도 모든 쪽이 같은 열을 쓰도록 전체 구분으로 판정). */
+export const hasOnpremRemark = (groups: readonly OnpremGroup[]): boolean =>
+  groups.some(g => g.rows.some(r => splitNoteLines(r.remark).length > 0));
+
 /** 구분별 참고 문구. 키가 없으면 기본 문구(라이선스·인건비), 빈 문자열이면 없음. */
 export const onpremSectionNote = (
   sectionNotes: QuoteMeta['onpremSectionNotes'],
@@ -209,3 +234,29 @@ export const emphasizeHtmlLines = (html: string): string =>
 const ONPREM_SECTION_SET: ReadonlySet<string> = new Set(ONPREM_SECTIONS);
 /** 구축형 구분(라이선스·3rd Party·인건비·테넌트)이면 true */
 export const isOnpremSection = (section: string): section is OnpremSectionKey => ONPREM_SECTION_SET.has(section);
+
+// ---- 라이선스 구성 프리셋(단일·이중화·이중화+DR) (2026-12-15 추가) ------------------------
+
+/** 구성 프리셋이 바꾸는 행: 라이선스 구분의 On-premise (4Core) 품목. Account 추가 같은 다른 라이선스 품목은 그대로 둔다. */
+export const isOnpremLayoutRow = (item: Pick<QuoteItem, 'section' | 'item'>): boolean =>
+  item.section === 'License' && item.item.trim() === ONPREM_LICENSE_ITEM_NAME;
+
+/**
+ * 품목 목록의 On-premise (4Core) 행을 고른 구성으로 바꾼다. 새 행은 바뀐 행 중 첫 행 자리에 넣고,
+ * 그런 행이 없으면 다른 라이선스 품목 앞(라이선스 품목이 없으면 맨 끝)에 넣는다. 다른 품목의 순서는 그대로다.
+ */
+export const applyOnpremLayout = (items: readonly QuoteItem[], layout: OnpremLayoutId, makeId: () => string): QuoteItem[] => {
+  const spec = ONPREM_LAYOUTS.find(l => l.id === layout);
+  if (!spec) return [...items];
+  const fresh: QuoteItem[] = spec.rows.map(r => ({ id: makeId(), ...onpremLayoutItem(r.division, r.qty) }));
+  const firstReplaced = items.findIndex(isOnpremLayoutRow);
+  const kept = items.filter(it => !isOnpremLayoutRow(it));
+  let at: number;
+  if (firstReplaced >= 0) {
+    at = items.slice(0, firstReplaced).filter(it => !isOnpremLayoutRow(it)).length;
+  } else {
+    const firstLicense = kept.findIndex(it => it.section === 'License');
+    at = firstLicense >= 0 ? firstLicense : kept.length;
+  }
+  return [...kept.slice(0, at), ...fresh, ...kept.slice(at)];
+};

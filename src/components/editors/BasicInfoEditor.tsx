@@ -38,8 +38,11 @@ import {
     notesForType,
     sameNotes,
     writeCustomNotes,
+    optionalNotes,
+    appendNoteOnce,
     type NoteSetType,
 } from '../../utils/referenceNoteSets';
+import { ONPREM_PAYMENT_TERMS_OPTIONS } from '../../constants';
 import {
     CUSTOMER_NAME_PLACEHOLDER,
     hasCustomerPlaceholder,
@@ -336,6 +339,22 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                     value={meta.paymentTerms ?? ''}
                                     onChange={e => applyMetaPatch({ paymentTerms: e.target.value })}
                                 />
+                                <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="대금지불조건 고르기" data-testid="onprem-payment-options">
+                                    {ONPREM_PAYMENT_TERMS_OPTIONS.map(opt => (
+                                        <button
+                                            key={opt}
+                                            type="button"
+                                            aria-pressed={(meta.paymentTerms ?? '') === opt}
+                                            onClick={() => applyMetaPatch({ paymentTerms: opt })}
+                                            className={`inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-semibold transition-colors ${(meta.paymentTerms ?? '') === opt
+                                                ? 'border-[var(--forcs-navy)] bg-[var(--forcs-navy-soft)] text-[var(--forcs-navy)]'
+                                                : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'}`}
+                                        >
+                                            {opt}
+                                        </button>
+                                    ))}
+                                </div>
+                                <p className="mt-1.5 text-[11px] text-gray-400 font-medium">목록에서 고르거나 입력칸에 직접 씁니다.</p>
                             </div>
                         </>
                     )}
@@ -668,6 +687,22 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             </svg>
                             새 항목 추가
                         </button>
+                        {isOnprem && optionalNotes('onprem').map(opt => {
+                            const added = notes.some(n => n.trim() === opt.text.trim());
+                            return (
+                                <button
+                                    key={opt.id}
+                                    type="button"
+                                    data-optional-note={opt.id}
+                                    disabled={added}
+                                    title={opt.text}
+                                    onClick={() => setMeta(m => ({ ...m, referenceNotes: appendNoteOnce(m.referenceNotes ?? [], opt.text) }))}
+                                    className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-default disabled:opacity-50"
+                                >
+                                    {added ? `${opt.label} 들어감` : `+ ${opt.label} 넣기`}
+                                </button>
+                            );
+                        })}
                         <div className="inline-flex h-10 overflow-hidden rounded-lg border border-gray-300 bg-white" role="group" aria-label="요금제별 문구 불러오기">
                             <button
                                 type="button"

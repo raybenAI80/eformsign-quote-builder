@@ -98,6 +98,27 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
           ))}
         </div>
         {meta.brandingMode === 'onprem' && <OnpremMaintenanceSettings meta={meta} setMeta={setMeta} />}
+        {meta.brandingMode === 'onprem' && (
+          <label className="notes-kr mt-3 flex cursor-pointer items-center justify-between rounded-xl border border-[var(--forcs-border)] bg-white p-5" data-testid="onprem-list-total-toggle">
+            <div>
+              <span className="text-sm font-semibold text-gray-800">정가 합계 표시</span>
+              <p className="text-xs text-gray-500 mt-0.5">
+                합계 위에 정가 합계(표준단가 × 수량의 합)와 할인 금액(전체 할인율)을 보입니다. 테넌트(연간)와 협의 필요 항목은 넣지 않습니다.
+              </p>
+            </div>
+            <div className="relative ml-4 shrink-0">
+              <input
+                type="checkbox"
+                className="sr-only peer"
+                aria-label="정가 합계 표시"
+                checked={meta.showListPriceTotal === true}
+                onChange={(e) => setMeta(prev => ({ ...prev, showListPriceTotal: e.target.checked }))}
+              />
+              <div className="w-11 h-6 bg-gray-200 rounded-full peer-checked:bg-[var(--forcs-blue)] transition-colors"></div>
+              <div className="absolute left-[2px] top-[2px] w-5 h-5 bg-white rounded-full shadow transition-transform peer-checked:translate-x-5"></div>
+            </div>
+          </label>
+        )}
       </section>
 
       {/* 표시 설정 */}

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  appendNoteOnce,
+  optionalNotes,
   CUSTOM_NOTES_KEYS,
   LEGACY_CUSTOM_NOTES_KEY,
   builtInNotes,
@@ -75,5 +77,32 @@ describe('구축형 세트', () => {
   it('옛 통합 키는 구축형 기본값으로 읽지 않는다', () => {
     localStorage.setItem(LEGACY_CUSTOM_NOTES_KEY, JSON.stringify(['옛 문구']));
     expect(readCustomNotes('onprem')).toBeNull();
+  });
+});
+
+describe('덧붙이는 문구(구축형 가견적)', () => {
+  it('구축형에만 가견적 문구가 있고, 합니다체로 끝난다', () => {
+    const onprem = optionalNotes('onprem');
+    expect(onprem.map(o => o.id)).toEqual(['estimate', 'budget']);
+    expect(onprem[0].text).toContain('가견적');
+    expect(onprem[0].text.trim().endsWith('니다.')).toBe(true);
+    expect(onprem[0].text).not.toContain('!');
+    expect(optionalNotes('prepaid')).toEqual([]);
+  });
+  it('끝에 한 번만 덧붙인다', () => {
+    const t = optionalNotes('onprem')[0].text;
+    const once = appendNoteOnce(['가', ''], t);
+    expect(once).toEqual(['가', '', t]);
+    expect(appendNoteOnce(once, t)).toEqual(once);
+  });
+  it('예산 수립용 문구: 합니다체, 기관명 자리표시자 없음, 기본 세트에 없음', () => {
+    const budget = optionalNotes('onprem').find(o => o.id === 'budget');
+    expect(budget?.text).toContain('차년도');
+    expect(budget?.text.trim().endsWith('니다.')).toBe(true);
+    expect(budget?.text).not.toMatch(/\{[^}]+\}/);
+    expect(builtInNotes('onprem').some(n => n.includes('차년도'))).toBe(false);
+  });
+  it('기본 구축형 세트에는 가견적 문구가 없다', () => {
+    expect(builtInNotes('onprem').some(n => n.includes('가견적'))).toBe(false);
   });
 });

@@ -20,6 +20,8 @@ import {
   ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
   ONPREM_DEFAULT_MAINTENANCE_RATE,
   ONPREM_DEFAULT_PAYMENT_TERMS,
+  ONPREM_ANNUAL_SECTIONS,
+  type CategorySection,
   mergeCategoryLabels,
 } from '../constants';
 import { onpremSettings } from '../utils/onpremQuote';
@@ -35,7 +37,7 @@ interface StoredQuoteData {
 const HISTORY_LIMIT = 10;
 const PRESET_LIMIT = 10;
 
-const generateId = (): string => {
+export const generateId = (): string => {
   // crypto is available in modern browsers and Node.js 19+
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
     return crypto.randomUUID();
@@ -294,7 +296,7 @@ export const quoteCalcOptions = (
   meta: Pick<QuoteMeta, 'brandingMode' | 'sector' | 'subsidyRate' | 'roundingUnit'>
 ): CalculateQuoteOptions =>
   meta.brandingMode === 'onprem'
-    ? { sector: 'general', subsidyRate: 0, roundingUnit: 0 }
+    ? { sector: 'general', subsidyRate: 0, roundingUnit: 0, annualSections: ONPREM_ANNUAL_SECTIONS }
     : { sector: meta.sector, subsidyRate: meta.subsidyRate, roundingUnit: meta.roundingUnit };
 
 export interface CalculateQuoteOptions {
@@ -302,6 +304,11 @@ export interface CalculateQuoteOptions {
   subsidyRate?: number;
   /** 끝전 절사 단위 (10000 | 100000 | 1000000). 0/미설정 = 사용 안 함 */
   roundingUnit?: number;
+  /**
+   * 연간 반복 비용 구분(구축형 테넌트). 이 구분의 행은 금액을 계산하되 정가합계·공급가액·부가세·합계·할인율에서 뺀다.
+   * 행의 금액 합은 annualOfferSum 으로 따로 돌려준다. 생략하면 모든 행이 합계에 들어간다(SaaS 견적서).
+   */
+  annualSections?: readonly CategorySection[];
 }
 
 export const calculateQuote = (
@@ -345,8 +352,14 @@ export const calculateQuote = (
     };
   });
 
-  const msrpSum = rows.reduce((sum, row) => sum + row.msrp, 0);
-  const offerSum = rows.reduce((sum, row) => sum + row.offer, 0);
+  // 연간 반복 비용 구분(구축형 테넌트)은 이 견적의 1회 비용 합계에 넣지 않는다. 아래 합계·할인율은 모두 summedRows 기준이다.
+  const annualSections = options.annualSections ?? [];
+  const isAnnualRow = (row: CalculatedRow): boolean => annualSections.includes(row.section);
+  const summedRows = annualSections.length ? rows.filter(row => !isAnnualRow(row)) : rows;
+  const annualOfferSum = rows.filter(isAnnualRow).reduce((sum, row) => sum + row.offer, 0);
+
+  const msrpSum = summedRows.reduce((sum, row) => sum + row.msrp, 0);
+  const offerSum = summedRows.reduce((sum, row) => sum + row.offer, 0);
 
   // 부가세 기준: 지원사업용일 때는 정가합계(MSRP), 그 외는 공급가액
   const vatBase = isSubsidy ? msrpSum : offerSum;
@@ -367,7 +380,7 @@ export const calculateQuote = (
   // 요약 할인율이 품목 줄 할인율보다 낮게 보인다(예: 정가 320만원·제안가 200만원(38%) + 크레딧 10만원 → 36%).
   // 0% 할인 일반 상품 행은 실제로 할인하지 않은 금액이므로 분모에 남긴다.
   // 금액(msrpSum·offerSum·discountAmount 등)은 크레딧을 포함한 그대로이고, 바뀌는 것은 이 비율 하나다.
-  const nonCreditRows = rows.filter(row => row.section !== 'Credit');
+  const nonCreditRows = summedRows.filter(row => row.section !== 'Credit');
   const nonCreditMsrpSum = nonCreditRows.reduce((sum, row) => sum + row.msrp, 0);
   const nonCreditOfferSum = nonCreditRows.reduce((sum, row) => sum + row.offer, 0);
   const totalDiscountPct = isSubsidy
@@ -418,6 +431,7 @@ export const calculateQuote = (
     isSubsidy,
     roundingCut,
     roundingUnit: applyRounding ? requestedRoundingUnit : 0,
+    annualOfferSum,
   };
 };
 
