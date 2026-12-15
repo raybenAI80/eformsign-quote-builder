@@ -31,8 +31,11 @@ import { OnboardingTour, hasCompletedOnboarding, resetOnboarding } from './compo
 // Auth
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { restoreCustomerPlaceholders } from './utils/referenceNotes';
-import { withBrandingNotes } from './utils/referenceNoteSets';
+import { migrateLegacyOnpremNotes, withBrandingNotes } from './utils/referenceNoteSets';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
+
+/** 참고사항이 없으면(옛 저장본) 그대로 두고, 있으면 옛 유지보수 기본 문구만 바꾼다. */
+const migrateNotes = (notes: string[] | undefined): string[] | undefined => (notes ? migrateLegacyOnpremNotes(notes) : notes);
 
 function QuoteBuilder() {
   const { user } = useAuth();
@@ -325,8 +328,10 @@ function QuoteBuilder() {
           {
             ...quote.meta,
             ...onpremMetaDefaults(quote.meta),
-            referenceNotes:
-              restoreCustomerPlaceholders(quote.meta.referenceNotes, quote.meta.customerName) ?? quote.meta.referenceNotes,
+            // PR #29 의 옛 유지보수 기본 문구와 글자 그대로 같은 줄만 지금 기본 문구로 바꾼다(앱 로드 복원·템플릿·기록과 같은 규칙)
+            referenceNotes: migrateNotes(
+              restoreCustomerPlaceholders(quote.meta.referenceNotes, quote.meta.customerName) ?? quote.meta.referenceNotes
+            ),
           },
           quote.items
         )
