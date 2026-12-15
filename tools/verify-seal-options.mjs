@@ -62,7 +62,7 @@ try {
         await section.screenshot({ path: join(OUT, 'seal-cards-uploaded.png') });
       }
     }
-    // 초기화(새 견적서) 후 기본값 복귀: 직인 표시를 고른 뒤 초기화
+    // 초기화(새 견적서) 후 직인 설정 유지: 직인 표시를 고른 뒤 초기화
     await section.locator('button', { hasText: '직인 표시' }).click();
     await page.getByRole('button', { name: /초기화/ }).first().click();
     await page.waitForTimeout(300);
@@ -71,6 +71,11 @@ try {
     await page.getByRole('button', { name: /옵션 설정/ }).first().click();
     await page.waitForTimeout(400);
     out.afterReset = { cards: await cards(), preview: await sealInPreview() };
+    // 초기화는 직인 설정(표시 방식·이미지)을 유지한다(2026-12-15 편집기 점검 1번). 아래 기본 상태 검사를 위해 손으로 이미지 삭제·숨김으로 돌린다
+    const delBtn = section.locator('button', { hasText: /^삭제$/ });
+    if (await delBtn.count()) { await delBtn.first().click(); await page.waitForTimeout(300); }
+    await section.locator('button', { hasText: '숨김' }).click();
+    await page.waitForTimeout(300);
 
     // 기본 상태 PDF: 직인 글자 없음
     await page.getByRole('button', { name: /항목/ }).first().click();

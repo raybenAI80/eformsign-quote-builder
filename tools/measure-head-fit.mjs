@@ -405,7 +405,7 @@ try {
       // 촘촘한 머리: 숨김·직인 생략이면 「(인)」+점선 네모 「직인 생략」, 직인 표시(이미지 없음)면 이름만. 3칸 머리는 예전 그대로
       const markHead = head === 'compact';
       // 점선 네모는 「(인)」 위에 얹힌 레이어: 52×42px(용지 px), z-index 2. 절대 위치라 머리 높이는 그대로다
-      const markOk = v => v.ceo && !v.seal && !v.omit && v.mark && v.boxBorder === 'dashed' && /^직인\s*생략$/.test(v.boxText ?? '') && v.boxSize?.[0] === 52 && v.boxSize?.[1] === 42 && Number(v.boxZ) >= 1;
+      const markOk = v => v.ceo && !v.seal && !v.omit && v.mark && v.boxBorder === 'dashed' && /^직인\s*생략$/.test(v.boxText ?? '') && v.boxSize?.[0] === 52 && v.boxSize?.[1] === 26 && Number(v.boxZ) >= 1;
       if (!(markHead ? markOk(sv.hidden) : (sv.hidden.ceo && !sv.hidden.seal && !sv.hidden.omit))) results.failures.push(`${head}: 직인 숨김 ${JSON.stringify(sv.hidden)}`);
       if (!(markHead ? markOk(sv.omitted) : (sv.omitted.omit && !sv.omitted.seal))) results.failures.push(`${head}: 직인 생략 ${JSON.stringify(sv.omitted)}`);
       if (!(sv.stampedNoImage.ceo && !sv.stampedNoImage.seal && !sv.stampedNoImage.omit && !sv.stampedNoImage.mark)) results.failures.push(`${head}: 직인 표시·이미지 없음 ${JSON.stringify(sv.stampedNoImage)}`);

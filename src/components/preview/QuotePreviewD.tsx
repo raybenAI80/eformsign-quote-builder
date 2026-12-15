@@ -1,3 +1,4 @@
+import { KeepTogether } from './KeepTogether';
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toKRW, nf } from '../../utils/formatters';
 import type { CalculatedRow, QuoteMeta } from '../../types';
@@ -203,7 +204,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
               </span>
               <span>
                 <span className="qd-k">{LABELS.billTo}</span>
-                <span className="qd-v qd-cust">{meta.customerName || '고객사명'}</span>
+                <span className="qd-v qd-cust"><KeepTogether text={meta.customerName || '고객사명'} /></span>
               </span>
             </div>
           </div>
@@ -266,7 +267,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
           <div>
             <h3>{LABELS.billTo}</h3>
             <div className="qd-bd">
-              <p className="qd-nm">{meta.customerName || '고객사명'}</p>
+              <p className="qd-nm"><KeepTogether text={meta.customerName || '고객사명'} /></p>
               {meta.customerManager && <p>{meta.customerManager}</p>}
               {meta.customerEmail && <p>{meta.customerEmail}</p>}
               {meta.customerContact && <p className="qd-num">{meta.customerContact}</p>}
@@ -384,7 +385,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
                       <tr key={r.key} data-negotiable={row.negotiable ? 'true' : undefined}>
                         <td className="qd-op-div">{row.division ?? ''}</td>
                         <td className="qd-item">
-                          <b>{row.item}</b>
+                          <b><KeepTogether text={row.item} /></b>
                           {noteHtml && (
                             <div className="qd-note" dangerouslySetInnerHTML={{ __html: emphasizeHtmlLines(normalizeRichText(noteHtml)) }} />
                           )}
@@ -411,7 +412,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
                   return (
                     <tr key={r.key}>
                       <td className="qd-item">
-                        <b>{row.item}</b>
+                        <b><KeepTogether text={row.item} /></b>
                         {noteHtml && (
                           <div
                             className="qd-note"

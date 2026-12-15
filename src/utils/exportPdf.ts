@@ -11,6 +11,7 @@ import type { PdfLayout } from './pdfLayoutPref';
 import { QuoteMeta, QuoteItem } from '../types';
 import { logUsage } from './usageLog';
 import type { CategoryLabel } from '../constants';
+import { sanitizeExportFilename } from './exportFilename';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 공용 PDF 레이아웃 / 텍스트 레이어 헬퍼
@@ -297,12 +298,12 @@ export const exportToImage = async (elementId: string, fileName: string) => {
             restoreScale();
         }
 
-        // PDF 저장과 같이 파일 이름의 ( ) / \ : * ? " < > | 는 '_' 로 바꾼다
-        const safeFileName = fileName.replace(/[()/\\:*?"<>|]/g, '_').trim() + '.png';
+        // PDF 저장과 같은 규칙(sanitizeExportFilename): 괄호는 지우고, 금지 글자는 밑줄 하나로
+        const safeFileName = sanitizeExportFilename(fileName, 'png');
         canvas.toBlob((blob) => {
             if (blob) {
                 download(blob, safeFileName, 'image/png');
-                toast.success('PNG 이미지로 저장했습니다.', { id: 'png-export' });
+                toast.success(`PNG 이미지로 저장했습니다: ${safeFileName}`, { id: 'png-export' });
                 void logUsage('png_export');
             } else {
                 toast.error('이미지 저장 중 오류가 발생했습니다.', { id: 'png-export' });
@@ -340,7 +341,7 @@ export const exportToPdf = async (elementId: string, fileName: string, info?: Pd
     try {
         // IMPORTANT: Request save location FIRST, before any heavy processing
         // This must happen within 5 seconds of user click (User Activation window)
-        const safeFileName = fileName.replace(/[()\/\\:*?"<>|]/g, '_').trim() + '.pdf';
+        const safeFileName = sanitizeExportFilename(fileName, 'pdf');
         let fileHandle: FileSystemFileHandle | null = null;
 
         if (window.showSaveFilePicker) {
@@ -406,11 +407,11 @@ export const exportToPdf = async (elementId: string, fileName: string, info?: Pd
             const writable = await fileHandle.createWritable();
             await writable.write(blob);
             await writable.close();
-            toast.success('PDF가 저장되었습니다. (검색 가능)', { id: 'pdf-export' });
+            toast.success(`PDF를 저장했습니다: ${fileHandle.name || safeFileName}`, { id: 'pdf-export' });
         } else {
             // Fallback: direct download
             download(blob, safeFileName, 'application/pdf');
-            toast.success('PDF가 다운로드 폴더에 저장되었습니다. (검색 가능)', { id: 'pdf-export' });
+            toast.success(`PDF를 다운로드 폴더에 저장했습니다: ${safeFileName}`, { id: 'pdf-export' });
         }
         void logUsage('pdf_export', { kind: 'single' });
 
@@ -549,7 +550,7 @@ export const exportMergedPdf = async (
         return false;
     }
 
-    const safeFileName = fileName.replace(/[()\/\\:*?"<>|]/g, '_').trim() + '.pdf';
+    const safeFileName = sanitizeExportFilename(fileName, 'pdf');
     let fileHandle: FileSystemFileHandle | null = null;
 
     // Request save location first (User Activation window)
@@ -603,10 +604,10 @@ export const exportMergedPdf = async (
             const writable = await fileHandle.createWritable();
             await writable.write(blob);
             await writable.close();
-            toast.success(`${quotes.length}개 견적서 병합 PDF를 저장했습니다`, { id: 'pdf-merge' });
+            toast.success(`견적서 ${quotes.length}건 병합 PDF를 저장했습니다: ${fileHandle.name || safeFileName}`, { id: 'pdf-merge' });
         } else {
             download(blob, safeFileName, 'application/pdf');
-            toast.success(`${quotes.length}개 견적서 병합 PDF를 내려받았습니다`, { id: 'pdf-merge' });
+            toast.success(`견적서 ${quotes.length}건 병합 PDF를 내려받았습니다: ${safeFileName}`, { id: 'pdf-merge' });
         }
         void logUsage('pdf_export', { kind: 'merged', quote_count: quotes.length });
         return true;
