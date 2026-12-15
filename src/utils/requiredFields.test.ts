@@ -40,5 +40,6 @@ describe('missingRequiredFields', () => {
   it('안내 문구는 저장 검사 문구 그대로', () => {
     expect(missingRequiredFields({ ...filled(), customerName: '' })[0].message).toBe('[고객사] 고객사명을 입력해 주세요.');
     expect(basicFieldId('customerName')).toBe('basic-customerName');
+    expect(basicFieldId('projectName')).toBe('onprem-project-name');
   });
 });

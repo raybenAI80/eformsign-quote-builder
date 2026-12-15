@@ -6,7 +6,7 @@
 // 검사: node C:/Users/FORCS/.agent-harness/tools/korean-linebreak/cli.mjs --file <파일.html> --widths 1440,1100
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { loadPlaywright, launchBrowser, dismissOnboarding, fillBasic, fillSales, parseArgs } from './lib/quote-driver.mjs';
+import { loadPlaywright, launchBrowser, dismissOnboarding, fillBasic, fillSales, parseArgs, acceptConfirmModal } from './lib/quote-driver.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2), ['base', 'out']);
 const BASE = String(flags.base ?? 'http://localhost:3061').replace(/\/$/, '');
@@ -23,6 +23,7 @@ try {
   const tab = name => page.getByRole('button', { name }).first().click();
   await tab(/옵션/);
   await page.locator('[data-branding="onprem"]').click();
+  await acceptConfirmModal(page, '그대로 두고 바꾸기');
   await tab(/기본 정보/);
   await page.locator('#onprem-project-name').fill('가상 전자계약 플랫폼 구축');
   await tab(/항목/);
@@ -33,6 +34,7 @@ try {
   }
   await tab(/기본 정보/);
   await page.getByRole('button', { name: '구축형 문구 불러오기' }).first().click();
+  await acceptConfirmModal(page, '바꾸기');
   await page.locator('[data-optional-note="estimate"]').click();
   await page.waitForTimeout(600);
   const html = await page.evaluate(() => {

@@ -8,7 +8,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadPlaywright, startVite, openAndFill, downloadTo, fillBasic, fillSales, addItems, launchBrowser, runPython, parseArgs, dismissOnboarding } from './lib/quote-driver.mjs';
+import { loadPlaywright, startVite, openAndFill, downloadTo, fillBasic, fillSales, addItems, launchBrowser, runPython, parseArgs, dismissOnboarding, acceptConfirmModal } from './lib/quote-driver.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // --only 의 값(`a,b`)을 출력 폴더로 오인하지 않도록 parseArgs 로 분해한다.
@@ -300,6 +300,7 @@ try {
       await fillBasic(page, '(주)가상구축'); await fillSales(page);
       await gotoTab(page, /옵션/);
       await page.locator('[data-branding="onprem"]').click();
+      await acceptConfirmModal(page, '그대로 두고 바꾸기');
       await page.waitForTimeout(400);
       await gotoTab(page, /항목/);
       for (const key of ['onpremLicenseProd', 'onpremLicenseDev', ...Array.from({ length: 16 }, () => 'onpremIntegration')]) {

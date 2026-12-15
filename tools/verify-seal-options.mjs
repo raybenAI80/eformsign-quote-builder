@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadPlaywright, startVite, downloadTo, fillBasic, fillSales, launchBrowser, runPython, dismissOnboarding } from './lib/quote-driver.mjs';
+import { loadPlaywright, startVite, downloadTo, fillBasic, fillSales, launchBrowser, runPython, dismissOnboarding, acceptConfirmModal } from './lib/quote-driver.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(process.argv[2] ?? '.work/verify-seal-options');
@@ -89,6 +89,7 @@ try {
     await page.getByRole('button', { name: /옵션 설정/ }).first().click();
     await page.waitForTimeout(300);
     await page.getByRole('button', { name: /구축형/ }).first().click();
+    await acceptConfirmModal(page, '그대로 두고 바꾸기');
     await page.waitForTimeout(500);
     const onpremMark = () => page.evaluate(() => {
       const m = document.querySelector('aside [data-testid="seal-omit-mark"]');

@@ -9,7 +9,7 @@
 //   base 는 환경변수(.env)를 넣고 띄운 dev 서버여야 한다. 견적 값은 모두 가상 값이다.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadPlaywright, launchBrowser, dismissOnboarding, fillBasic, fillSales, downloadTo, runPython, parseArgs } from './lib/quote-driver.mjs';
+import { loadPlaywright, launchBrowser, dismissOnboarding, fillBasic, fillSales, downloadTo, runPython, parseArgs, acceptConfirmModal } from './lib/quote-driver.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2), ['base', 'out', 'mode']);
 const BASE = String(flags.base ?? 'http://localhost:3041').replace(/\/$/, '');
@@ -113,6 +113,7 @@ try {
 
   await tab(page, /옵션/);
   await page.locator('[data-branding="onprem"]').click();
+  await acceptConfirmModal(page, '그대로 두고 바꾸기');
   await page.waitForTimeout(400);
   await tab(page, /기본 정보/);
   await page.locator('#onprem-project-name').fill('가상 전자계약 플랫폼 구축');
@@ -126,6 +127,7 @@ try {
     await qtyInputs(page).first().fill('2');
     await tab(page, /기본 정보/);
     await page.getByRole('button', { name: '구축형 문구 불러오기' }).first().click();
+    await acceptConfirmModal(page, '바꾸기');
     await page.waitForTimeout(600);
     results.steps.compare = await measure(page);
     results.steps.comparePdf = await savePdf(page, 'compare.pdf');
@@ -169,6 +171,7 @@ try {
     // 7. 참고사항: 구축형 문구 + 가견적 문구
     await tab(page, /기본 정보/);
     await page.getByRole('button', { name: '구축형 문구 불러오기' }).first().click();
+    await acceptConfirmModal(page, '바꾸기');
     await page.waitForTimeout(400);
     await page.locator('[data-optional-note="estimate"]').click();
     await page.waitForTimeout(400);

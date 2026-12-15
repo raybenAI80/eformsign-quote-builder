@@ -11,7 +11,7 @@
 // 견적 값은 모두 가상 값이다(실제 고객 견적의 이름·금액을 쓰지 않는다).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadPlaywright, startVite, fillBasic, fillSales, downloadTo, launchBrowser, runPython, dismissOnboarding } from './lib/quote-driver.mjs';
+import { loadPlaywright, startVite, fillBasic, fillSales, downloadTo, launchBrowser, runPython, dismissOnboarding, acceptConfirmModal } from './lib/quote-driver.mjs';
 
 const OUT = resolve(process.argv[2] ?? '.work/verify-onprem');
 mkdirSync(OUT, { recursive: true });
@@ -139,6 +139,7 @@ try {
     results.steps.cards = cards;
     expect('cards', JSON.stringify(cards) === JSON.stringify(['default', 'public', 'ai', 'onprem']), `카드 순서 ${cards}`);
     await page.locator('[data-branding="onprem"]').click();
+    await acceptConfirmModal(page, '그대로 두고 바꾸기');
     await page.waitForTimeout(400);
     expect('maintenance', await page.getByTestId('onprem-maintenance').count() === 1, '유지보수 설정이 보이지 않음');
     const rateChips = await page.getByTestId('onprem-maintenance').locator('[role="group"] button').allTextContents();
@@ -218,6 +219,7 @@ try {
     await page.getByRole('button', { name: /기본 정보/ }).first().click();
     await page.waitForTimeout(400);
     await page.getByRole('button', { name: '구축형 문구 불러오기' }).first().click();
+    await acceptConfirmModal(page, '바꾸기');
     await page.waitForTimeout(500);
     expect('notes', await page.getByTestId('notes-mismatch-warning').count() === 0, '구축형 문구인데 불일치 경고가 보임');
     // 가견적 문구: 버튼 한 번으로 끝에 넣고, 넣은 뒤에는 버튼이 꺼진다
@@ -282,12 +284,14 @@ try {
     // 머리 높이 비교: 같은 견적을 일반 견적서로 바꿨을 때 품목 표 시작 위치(용지 위에서 px)
     await page.getByRole('button', { name: /옵션/ }).first().click();
     await page.locator('[data-branding="default"]').click();
+    await acceptConfirmModal(page, '그대로 두고 바꾸기');
     await page.waitForTimeout(500);
     const saasTop = await page.evaluate(() => {
       const paper = document.querySelector('#pdf-preview-panel .qd-paper');
       return Math.round(paper.querySelector('table.qd-items').getBoundingClientRect().top - paper.getBoundingClientRect().top);
     });
     await page.locator('[data-branding="onprem"]').click();
+    await acceptConfirmModal(page, '그대로 두고 바꾸기');
     await page.waitForTimeout(500);
     // 정가 합계 표시 켜기(옵션 탭) → 합계 위 두 줄
     await page.getByLabel('정가 합계 표시').check({ force: true });

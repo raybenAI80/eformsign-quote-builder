@@ -6,7 +6,7 @@
 // 개발 서버가 떠 있어야 한다. 견적 값은 모두 가상 값이다.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadPlaywright, launchBrowser, fillBasic, fillSales, downloadTo, dismissOnboarding, runPython } from './lib/quote-driver.mjs';
+import { loadPlaywright, launchBrowser, fillBasic, fillSales, downloadTo, dismissOnboarding, runPython, acceptConfirmModal } from './lib/quote-driver.mjs';
 
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > -1 ? process.argv[i + 1] : def; };
 const BASE = arg('base', 'http://localhost:3011');
@@ -35,6 +35,7 @@ try {
   await page.getByRole('button', { name: /옵션/ }).first().click();
   await page.waitForTimeout(400);
   await page.locator('[data-branding="onprem"]').click();
+  await acceptConfirmModal(page, '그대로 두고 바꾸기');
   await page.waitForTimeout(400);
   const seal = page.locator('div.mt-5', { hasText: '대표이사명 옆 직인 영역' }).first();
   await seal.scrollIntoViewIfNeeded();
@@ -57,6 +58,7 @@ try {
   await fillSales(page);
   await page.locator('#onprem-project-name').fill(PROJECT);
   await page.getByRole('button', { name: '구축형 문구 불러오기' }).first().click();
+  await acceptConfirmModal(page, '바꾸기');
   await page.waitForTimeout(500);
   await shot(page, '02-basic.png');
 

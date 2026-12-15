@@ -69,4 +69,9 @@ export const missingRequiredFields = (meta: QuoteMeta): { field: RequiredField; 
   RULES.filter(r => r.isMissing(meta)).map(({ field, message }) => ({ field, message }));
 
 /** 기본 정보 탭 입력칸의 id. 라벨 htmlFor 와 저장이 막혔을 때 초점 이동이 같이 쓴다 */
-export const basicFieldId = (field: keyof QuoteMeta): string => `basic-${field}`;
+// 구축형 두 칸은 출력 검사 도구(verify-onprem 등)가 예전 id 로 찾으므로 그 id 를 그대로 쓴다
+const LEGACY_FIELD_IDS: Partial<Record<keyof QuoteMeta, string>> = {
+  projectName: 'onprem-project-name',
+  paymentTerms: 'onprem-payment-terms',
+};
+export const basicFieldId = (field: keyof QuoteMeta): string => LEGACY_FIELD_IDS[field] ?? `basic-${field}`;
