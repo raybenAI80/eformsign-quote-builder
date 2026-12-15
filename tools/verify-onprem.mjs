@@ -27,7 +27,7 @@ const LICENSE_SUB = '230,000,000';
 const LABOR_SUB = '30,000,000';
 const SUPPLY = '260,000,000';
 const GRAND = '286,000,000';
-const HEAD_AMOUNT = `금 이억팔천육백만 원정 (${GRAND}) / VAT 포함`;
+const HEAD_AMOUNT = `견적금액: 금 이억팔천육백만 원정 (${GRAND}) / VAT 포함`;
 const REMARK_EM = '이중화 서버 기준'; // 「! 이중화 서버 기준」으로 넣어 강조
 const SECTION_EM = '가상 강조 참고 줄';
 const EM_COLOR = 'rgb(198, 40, 40)';
@@ -60,8 +60,10 @@ const readPaper = (page, root) => page.evaluate(root => {
   return {
     title: paper.querySelector('.qd-title, .qd-thin-t')?.textContent?.trim() ?? null,
     headAmount: paper.querySelector('[data-testid="onprem-head-amount"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
-    headAmountLines: paper.querySelector('[data-testid="onprem-head-amount"] .qd-nb') ? lines(paper.querySelector('[data-testid="onprem-head-amount"] .qd-nb')) : null,
-    head: paper.querySelector('[data-testid="onprem-head"]')?.innerText ?? null,
+    headAmountLines: paper.querySelector('[data-testid="onprem-head-amount"]') ? lines(paper.querySelector('[data-testid="onprem-head-amount"]')) : null,
+    head: [paper.querySelector('[data-testid="onprem-project"]')?.innerText, paper.querySelector('[data-testid="onprem-payment"]')?.innerText].join(' | '),
+    oldHeadBox: Boolean(paper.querySelector('[data-testid="onprem-head"]')),
+    tableTop: Math.round(paper.querySelector('table.qd-items').getBoundingClientRect().top - paper.getBoundingClientRect().top),
     headers: [...paper.querySelectorAll('table.qd-op thead th')].map(th => th.textContent.trim()),
     cats: [...paper.querySelectorAll('table.qd-op tr.qd-cat td')].map(td => td.textContent.trim()),
     subs: [...paper.querySelectorAll('table.qd-op tr.qd-op-sub')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim()),
@@ -162,8 +164,9 @@ try {
       if (!v) { fail(key, `${root} 를 찾지 못함`); continue; }
       expect(key, v.title === '이폼사인 구축형 견적서', `제목 ${v.title}`);
       expect(key, v.headAmount === HEAD_AMOUNT, `머리 견적금액 ${v.headAmount}`);
-      expect(key, v.headAmountLines === 1, `머리 견적금액 숫자가 ${v.headAmountLines}줄`);
-      expect(key, norm(v.head).includes(PROJECT), '머리에 프로젝트명이 없음');
+      expect(key, v.headAmountLines === 1, `견적금액 줄이 ${v.headAmountLines}줄`);
+      expect(key, norm(v.head).includes(PROJECT) && norm(v.head).includes('직불, 원청 기준에 따름'), `머리 칸에 프로젝트·대금지불조건이 없음: ${v.head}`);
+      expect(key, !v.oldHeadBox, '별도 머리 상자(onprem-head)가 남아 있음');
       expect(key, JSON.stringify(v.headers) === JSON.stringify(['구분', '항목', '단위', '수량', '표준단가(원)', '할인율', '제안금액(원)', '비고']), `표 머리 ${v.headers}`);
       expect(key, v.laborHead === '구분 항목 등급 M/M 공급단가(원) 할인율 최종 공급가(원) 비고', `인건비 열 이름 행 ${v.laborHead}`);
       expect(key, v.grades.includes('특급'), `등급 칸 ${v.grades}`);
@@ -190,6 +193,20 @@ try {
       expect(key, !/\{[^}]+\}/.test(notes), '참고사항에 바뀌지 않은 자리표시자가 남음');
     }
     await page.locator('#preview-panel').first().screenshot({ path: join(OUT, 'onprem-preview.png') });
+
+    // 머리 높이 비교: 같은 견적을 일반 견적서로 바꿨을 때 품목 표 시작 위치(용지 위에서 px)
+    await page.getByRole('button', { name: /옵션/ }).first().click();
+    await page.locator('[data-branding="default"]').click();
+    await page.waitForTimeout(500);
+    const saasTop = await page.evaluate(() => {
+      const paper = document.querySelector('#pdf-preview-panel .qd-paper');
+      return Math.round(paper.querySelector('table.qd-items').getBoundingClientRect().top - paper.getBoundingClientRect().top);
+    });
+    await page.locator('[data-branding="onprem"]').click();
+    await page.waitForTimeout(500);
+    results.steps.headHeight = { onpremTableTop: results.steps.pdfView?.tableTop, saasTableTop: saasTop, diff: (results.steps.pdfView?.tableTop ?? 0) - saasTop };
+    // 목표: 일반 견적서 머리와 같거나 한 줄(약 24px) 이내로만 늘어난다
+    expect('headHeight', results.steps.headHeight.diff <= 24, `구축형 머리가 일반 견적서보다 ${results.steps.headHeight.diff}px 높음`);
 
     // 6. PDF 저장 → 파일 이름·글자 대조
     const pdfFile = join(OUT, 'onprem.pdf');

@@ -21,7 +21,6 @@ import { getQuoteTitleText } from './quoteTitle';
 import { paginate, measureFlowPaper, type PageSpec } from './pagination';
 import {
   buildOnpremNoteVars,
-  formatOnpremQuoteAmount,
   onpremSettings,
   toKoreanAmountWords,
   emphasizeHtmlLines,
@@ -77,14 +76,6 @@ const NoteLines: React.FC<{ text: string | undefined; className?: string }> = ({
   );
 };
 
-/** 「금 이억오천삼백만 원정 (253,000,000) / VAT 포함」. 괄호 숫자는 한 줄로 묶는다. */
-const OnpremAmountText: React.FC<{ amount: number }> = ({ amount }) => (
-  <>
-    {`금 ${toKoreanAmountWords(amount)} 원정 `}
-    <span className="qd-nb qd-num">{`(${nf.format(Math.round(amount))})`}</span>
-    {' / VAT 포함'}
-  </>
-);
 
 interface QuotePaperProps extends PreviewPanelProps {
   id?: string;
@@ -248,6 +239,12 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
               {meta.customerManager && <p>{meta.customerManager}</p>}
               {meta.customerEmail && <p>{meta.customerEmail}</p>}
               {meta.customerContact && <p className="qd-num">{meta.customerContact}</p>}
+              {/* 구축형: 프로젝트는 고객사 칸 빈자리에 한 줄로 넣는다(별도 상자로 세로를 늘리지 않는다) */}
+              {onpremInfo?.projectName && (
+                <p className="qd-op-kv" data-testid="onprem-project">
+                  <span>{LABELS.projectName}</span> {onpremInfo.projectName}
+                </p>
+              )}
             </div>
           </div>
           <div>
@@ -261,21 +258,14 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
               {meta.contactMobile && <p className="qd-num">{`휴대전화 ${meta.contactMobile}`}</p>}
               {meta.contactDirect && <p className="qd-num">{`직통 ${meta.contactDirect}`}</p>}
               {!hasContactPhone && <p className="qd-num">{SUPPLIER_PROFILE.salesContact}</p>}
+              {onpremInfo?.paymentTerms && (
+                <p className="qd-op-kv" data-testid="onprem-payment">
+                  <span>{LABELS.paymentTerms}</span> {onpremInfo.paymentTerms}
+                </p>
+              )}
             </div>
           </div>
         </div>
-        {onprem && onpremInfo && (
-          <dl className="qd-op-head" data-testid="onprem-head">
-            <dt>{LABELS.projectName}</dt>
-            <dd>{onpremInfo.projectName || '프로젝트명'}</dd>
-            <dt>{LABELS.paymentTerms}</dt>
-            <dd>{onpremInfo.paymentTerms || '-'}</dd>
-            <dt>{LABELS.quoteAmount}</dt>
-            <dd className="qd-op-amount" data-testid="onprem-head-amount" aria-label={formatOnpremQuoteAmount(onprem.grandTotal)}>
-              <OnpremAmountText amount={onprem.grandTotal} />
-            </dd>
-          </dl>
-        )}
         </>
         )}
 
@@ -479,6 +469,12 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
               <span>총계 (VAT 포함)</span>
               <span className="qd-num" data-testid="onprem-grand-total">{toKRW(onprem.grandTotal)}</span>
             </div>
+            {/* 견적금액(한글)은 머리에 따로 두지 않고 총계 바로 아래 한 줄로만 보인다 */}
+            <p className="qd-op-words" data-testid="onprem-head-amount">
+              {`${LABELS.quoteAmount}: 금 ${toKoreanAmountWords(onprem.grandTotal)} 원정 `}
+              <span className="qd-nb qd-num">{`(${nf.format(Math.round(onprem.grandTotal))})`}</span>
+              {' / VAT 포함'}
+            </p>
             {onprem.hasNegotiable && <p className="qd-op-neg">협의 필요 항목은 합계에 넣지 않았습니다.</p>}
           </div>
           ) : (

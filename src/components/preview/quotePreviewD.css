@@ -315,38 +315,21 @@
 
 /* 구축형(On-premise) 견적서: 머리 정보(프로젝트·대금지불조건·견적금액)와 구분별 표의 소계 행.
    색·글꼴은 기존 네이비 양식 변수만 쓴다. 금액 칸은 억 단위에서도 두 줄로 꺾이지 않게 묶는다. */
-.qd-paper .qd-op-head {
-  display: grid;
-  grid-template-columns: 150px 1fr;
-  margin: 18px 0 0;
-  border: 1px solid var(--qd-n);
-}
-.qd-paper .qd-op-head dt {
-  font-family: var(--qd-head);
-  font-size: 13px;
-  font-weight: 600;
-  color: #fff;
-  background: var(--qd-n);
-  padding: 8px 18px;
-}
-.qd-paper .qd-op-head dd {
-  margin: 0;
-  padding: 8px 18px;
-  font-size: 14px;
-  color: var(--qd-ink);
-  border-bottom: 1px solid var(--qd-l);
+.qd-paper .qd-three .qd-op-kv {
   word-break: keep-all;
   overflow-wrap: break-word;
 }
-.qd-paper .qd-op-head dt:not(:last-of-type) {
-  border-bottom: 1px solid #fff;
+.qd-paper .qd-three .qd-op-kv span {
+  color: var(--qd-g);
 }
-.qd-paper .qd-op-head dd:last-of-type {
-  border-bottom: 0;
-}
-.qd-paper .qd-op-head dd.qd-op-amount {
+.qd-sm .qd-op-words {
+  margin-top: 8px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--qd-n);
+  text-align: right;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 .qd-items.qd-op th.qd-op-l {
   text-align: left;
@@ -394,7 +377,7 @@
   border-bottom: 1px solid var(--qd-l);
 }
 .qd-items tr.qd-op-secnote td {
-  padding: 8px 8px 14px;
+  padding: 6px 8px 4px;
   font-size: 12px;
   line-height: 1.6;
   color: var(--qd-ink);
@@ -407,7 +390,7 @@
   font-weight: 600;
 }
 .qd-sm .qd-op-neg {
-  margin-top: 8px;
+  margin-top: 2px;
   font-size: 12px;
   color: var(--qd-g);
   text-align: right;
