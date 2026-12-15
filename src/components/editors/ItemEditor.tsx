@@ -21,7 +21,7 @@ import { generateId } from '../../hooks/useQuote';
 import { ONPREM_LAYOUTS, ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection, type OnpremLayoutId } from '../../constants';
 import { toKRW } from '../../utils/formatters';
 import { SortableItemRow } from './SortableItemRow';
-import { removeItemById, restoreRemovedItem, isItemUndoValid, onItemUndoInvalidated, invalidateItemUndo } from '../../utils/itemUndo';
+import { removeItemById, restoreRemovedItem, isItemUndoValid, onItemUndoInvalidated, invalidateItemUndo, trackUndoToast, forgetUndoToast } from '../../utils/itemUndo';
 import { withObjectParticle } from '../../utils/josa';
 import { useModalDialog } from '../common/useModalDialog';
 
@@ -114,12 +114,10 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const lastUndoOrderRef = useRef<readonly string[] | undefined>(undefined);
-  const undoToastIdsRef = useRef(new Set<string>());
+  // 알림 닫기는 itemUndo.ts 가 id 를 기억해 처리한다(항목 탭이 안 보여도 닫힘). 여기서는 이어 받던 순서만 비운다.
   useEffect(
     () =>
       onItemUndoInvalidated(() => {
-        undoToastIdsRef.current.forEach(id => toast.dismiss(id));
-        undoToastIdsRef.current.clear();
         lastUndoOrderRef.current = undefined;
       }),
     []
@@ -133,16 +131,16 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
       const name = removed.item.item.trim();
       const shown = name.length > 20 ? `${name.slice(0, 20)}…` : name;
       const toastId = `item-deleted-${removed.item.id}`;
-      undoToastIdsRef.current.add(toastId);
+      trackUndoToast(toastId);
       toast(name ? `${withObjectParticle(`품목 「${shown}」`)} 삭제했습니다.` : '품목을 삭제했습니다.', {
         id: toastId,
         duration: 5000,
-        onDismiss: () => undoToastIdsRef.current.delete(toastId),
-        onAutoClose: () => undoToastIdsRef.current.delete(toastId),
+        onDismiss: () => forgetUndoToast(toastId),
+        onAutoClose: () => forgetUndoToast(toastId),
         action: {
           label: '되돌리기',
           onClick: () => {
-            undoToastIdsRef.current.delete(toastId);
+            forgetUndoToast(toastId);
             if (!isItemUndoValid(removed)) return;
             actions.setItems(prev => restoreRemovedItem(prev, removed));
             toast.success('삭제한 품목을 되돌렸습니다.');

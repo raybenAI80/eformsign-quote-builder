@@ -1,6 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { toast } from 'sonner';
 import type { QuoteItem } from '../types';
-import { removeItemById, restoreRemovedItem, invalidateItemUndo, type RemovedItem } from './itemUndo';
+import { removeItemById, restoreRemovedItem, invalidateItemUndo, trackUndoToast, forgetUndoToast, type RemovedItem } from './itemUndo';
+
+vi.mock('sonner', () => ({ toast: { dismiss: vi.fn() } }));
 
 const item = (id: string): QuoteItem => ({
   id, section: 'SaaS', category: '문서 생성', item: id, unitLabel: '건', qty: 1, unitPrice: 1000, discountPct: 10, notes: '',
@@ -79,5 +82,26 @@ describe('removeItemById / restoreRemovedItem', () => {
     invalidateItemUndo();
     expect(ids(restoreRemovedItem(items, removed!))).toBe('acd');
     expect(ids(restoreRemovedItem([], removed!))).toBe('');
+  });
+});
+
+describe('되돌리기 알림 닫기(컴포넌트 없이)', () => {
+  beforeEach(() => vi.mocked(toast.dismiss).mockClear());
+
+  it('invalidateItemUndo 는 구독자가 없어도 기억한 알림 id 로 dismiss 를 부른다', () => {
+    trackUndoToast('item-deleted-a');
+    trackUndoToast('item-deleted-b');
+    invalidateItemUndo();
+    expect(toast.dismiss).toHaveBeenCalledWith('item-deleted-a');
+    expect(toast.dismiss).toHaveBeenCalledWith('item-deleted-b');
+    invalidateItemUndo();
+    expect(toast.dismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it('이미 닫힌(forget) 알림은 dismiss 하지 않는다', () => {
+    trackUndoToast('item-deleted-c');
+    forgetUndoToast('item-deleted-c');
+    invalidateItemUndo();
+    expect(toast.dismiss).not.toHaveBeenCalled();
   });
 });

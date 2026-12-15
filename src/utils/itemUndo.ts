@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import type { QuoteItem } from '../types';
 
 /**
@@ -16,10 +17,24 @@ export interface RemovedItem {
 // 견적 세대. 초기화·견적서 종류 변경·템플릿/저장 견적 불러오기·구축형 구성 바꾸기 때 올린다(invalidateItemUndo)
 let undoEpoch = 0;
 const listeners = new Set<() => void>();
+// 떠 있는 「되돌리기」 알림 id. 항목 탭이 화면에 없어도(기록 탭에서 템플릿 적용 등) 무효 때 닫으려고 모듈에서 기억한다
+const undoToastIds = new Set<string>();
+
+/** 되돌리기 알림을 띄운 직후 id 를 등록한다(무효가 되면 컴포넌트 없이도 닫힌다) */
+export const trackUndoToast = (id: string): void => {
+  undoToastIds.add(id);
+};
+
+/** 알림이 닫혔거나 눌렸을 때 등록을 푼다 */
+export const forgetUndoToast = (id: string): void => {
+  undoToastIds.delete(id);
+};
 
 /** 떠 있는 품목 삭제 되돌리기를 모두 무효로 만든다(견적 내용이 통째로 바뀌는 동작에서 부른다) */
 export const invalidateItemUndo = (): void => {
   undoEpoch += 1;
+  undoToastIds.forEach(id => toast.dismiss(id));
+  undoToastIds.clear();
   listeners.forEach(fn => fn());
 };
 

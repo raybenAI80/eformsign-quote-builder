@@ -193,7 +193,7 @@
 | 할인단가 | `offerUnitPrice` | 입력하면 `discountPct`를 역산(소수 4자리)하고 `offerUnitPrice`도 저장. 단가가 숫자·양수일 때만 활성. 지원사업용에서는 열 전체가 숨김 | `:43-62`, `:200-217` |
 | 할인율 | `discountPct` | 0~100 정수. 칩 30·60·100%. 입력하면 `offerUnitPrice`를 지움 | `:219-256` |
 | 비고 | `notes` | `RichTextEditor`: 굵게, 기울임, 서식 초기화, 색상 6색(검정·빨강·파랑·초록·주황·보라). HTML 문자열로 저장 | `components/RichTextEditor.tsx` |
-| 삭제 | 휴지통 버튼과 Delete 키(행을 누른 뒤, 입력칸 밖에서) 모두 확인창 없이 바로 지우고 「품목 「이름」을 삭제했습니다」 알림에 5초 「되돌리기」를 단다. 되돌리면 같은 자리로 돌아온다(`src/utils/itemUndo.ts`). 초기화·견적서 종류 변경·불러오기·구축형 「구성으로 바꾸기/넣기」가 실행되면 떠 있던 되돌리기는 무효가 되어 알림이 닫힌다(`invalidateItemUndo`). 2026-12-15 전에는 휴지통은 말없이 지우고 Delete 키만 확인창을 띄웠다 | | `ItemEditor.tsx deleteRowWithUndo` |
+| 삭제 | 휴지통 버튼과 Delete 키(행을 누른 뒤, 입력칸 밖에서) 모두 확인창 없이 바로 지우고 「품목 「이름」을 삭제했습니다」 알림에 5초 「되돌리기」를 단다. 되돌리면 같은 자리로 돌아온다(`src/utils/itemUndo.ts`). 초기화·견적서 종류 변경·불러오기·구축형 「구성으로 바꾸기/넣기」·기록 탭 템플릿 적용·저장 견적 불러오기가 실행되면 떠 있던 되돌리기는 무효가 되어 알림이 닫힌다(`invalidateItemUndo`가 알림 id 를 모듈에서 기억해 항목 탭이 화면에 없어도 닫는다). 2026-12-15 전에는 휴지통은 말없이 지우고 Delete 키만 확인창을 띄웠다 | | `ItemEditor.tsx deleteRowWithUndo` |
 
 코드로만 정해지는 필드: `category`(예 `문서 생성`, `문서 충전`, `구독형`, `Professional Services`, `추가 옵션`), `unitLabel`(건·개월·식·회·`-`), `id`(UUID). 항목 행에서 편집할 수 없다. 출력물에는 나오지 않는다. `category`는 `문서 충전` 규칙과 `docsPaidQty` 계산에, `unitLabel`은 `docsPaidQty` 계산에만 쓰인다.
 
