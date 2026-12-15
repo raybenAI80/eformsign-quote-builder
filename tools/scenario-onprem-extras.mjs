@@ -1,7 +1,8 @@
 // 구축형 견적서 추가 기능(2026-12-15) 브라우저 시나리오와 측정.
 // 전체(--mode full): 구축형 → 유지보수 12% → 대금지불조건 선택 → 「이중화+DR」 → 인건비 1행 → 테넌트 1행 → 3rd Party 1행
 //   → 구축형 참고사항 + 가견적 문구 → PDF(정가 합계 끔) → 정가 합계 켜기 → PDF(켬) → 멀티 견적 저장 → 정가 합계 끄기 → 불러오기(켜짐 복원)
-//   → 새로고침(설정 유지). 캡처와 PDF 는 <출력 폴더>에, 측정값은 results.json 에.
+//   → 새로고침(설정 유지) → 3rd Party 행 삭제 → PDF(3rd Party 없음). 직인은 숨김, 정가 합계 끔 상태에서 PNG 도 저장한다.
+//   인건비 구분 참고 머리표(「-」)·인건비 열 이름 행과 표 머리의 열 위치·콘솔 오류 0 도 본다. 캡처와 PDF 는 <출력 폴더>에, 측정값은 results.json 에.
 // 비교(--mode compare): 두 판(예: 기준 커밋과 이 브랜치)에 모두 있는 기능만 쓴다. 운영계·개발계 라이선스 + 인건비 1행 + 구축형 참고사항,
 //   테넌트·3rd Party 없음, 정가 합계 끔 → 용지 높이·한 장 배율·PDF 쪽 크기를 잰다. 두 판 결과가 같아야 한다.
 // 실행: PW_CHROME=<chrome-headless-shell.exe> node tools/scenario-onprem-extras.mjs --base http://localhost:3041 --out .work/extras [--mode full|compare]
@@ -52,6 +53,14 @@ const measure = page => page.evaluate(({ AVAIL_W, AVAIL_H, PT_PER_MM }) => {
       .map(tr => ({ div: tr.querySelector('td.qd-op-div')?.innerText.trim() ?? '', note: tr.querySelector('.qd-note')?.innerText.replace(/\s+/g, ' ').trim() ?? '' })),
     secNotes: [...paper.querySelectorAll('[data-testid="onprem-section-note"]')].map(td => td.innerText.replace(/\s+/g, ' ').trim()),
     refNotes: [...paper.querySelectorAll('.qd-notes p span')].map(e => e.textContent.trim()).filter(Boolean),
+    // 인건비 열 이름 행 칸과 표 머리 칸의 글자 영역(좌우 여백 뺀 상자) 차이(px). 0 이면 같은 열 위치
+    laborHeadOffsets: (() => {
+      const box = el => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return [r.left + parseFloat(cs.paddingLeft), r.right - parseFloat(cs.paddingRight)]; };
+      const ths = [...paper.querySelectorAll('table.qd-op thead th')];
+      const tds = [...(paper.querySelector('table.qd-op tr.qd-op-lhead')?.children ?? [])];
+      if (!tds.length || tds.length !== ths.length) return null;
+      return tds.map((td, i) => { const a = box(td); const b = box(ths[i]); return [+(a[0] - b[0]).toFixed(1), +(a[1] - b[1]).toFixed(1)]; });
+    })(),
   };
 }, { AVAIL_W, AVAIL_H, PT_PER_MM });
 
@@ -79,7 +88,10 @@ const tab = async (page, name) => {
 const priceInputs = page => page.locator('xpath=//span[normalize-space()="단가 (정가)"]/following::input[1]');
 const qtyInputs = page => page.locator('xpath=//span[normalize-space()="수량"]/following::input[1]');
 const savePdf = async (page, file) => {
-  const dl = await downloadTo(page, () => page.locator('button[title="PDF / 인쇄"]').click(), join(OUT, file), 240000);
+  const dl = await downloadTo(page, () => page.locator('button[title="PDF / 인쇄"]').click(), join(OUT, file), 240000).catch(async e => {
+    await page.screenshot({ path: join(OUT, `fail-${file}.png`) }).catch(() => {});
+    throw e;
+  });
   return { name: dl.name, ...pdfFacts(join(OUT, file), 'On-premise (4Core)') };
 };
 
@@ -91,6 +103,7 @@ try {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   page.on('dialog', d => d.accept());
   await page.goto(`${BASE}/?bypass-auth`);
   await dismissOnboarding(page);
@@ -160,10 +173,20 @@ try {
     await page.locator('[data-optional-note="estimate"]').click();
     await page.waitForTimeout(400);
     await page.locator('[data-optional-note="estimate"]').screenshot({ path: join(OUT, '04-estimate-note-button.png') });
-    // 8. PDF(정가 합계 끔)
+    // 7-1. 직인 숨김(기본값이지만 명시적으로 고른다): 머리에 「(인)」+점선 「직인 생략」 표시
+    await tab(page, /옵션/);
+    await page.locator('div.mt-5', { hasText: '대표이사명 옆 직인 영역' }).first().locator('button', { hasText: '숨김' }).click();
+    await page.waitForTimeout(300);
+    results.steps.sealMark = await page.evaluate(() => {
+      const m = document.querySelector('#pdf-preview-panel [data-testid="seal-omit-mark"]');
+      return m ? m.textContent.replace(/\s+/g, '') : null;
+    });
+    // 8. PDF(정가 합계 끔) + PNG
     results.steps.off = await measure(page);
     await page.locator('#preview-panel').first().screenshot({ path: join(OUT, '05-preview-list-off.png') });
     results.steps.offPdf = await savePdf(page, 'extras-list-off.pdf');
+    const png = await downloadTo(page, () => page.locator('button[title="PNG 이미지로 저장"]').click(), join(OUT, 'extras-list-off.png'), 240000);
+    results.steps.offPng = png.name;
     // 9. 정가 합계 켜기 → PDF(켬)
     await tab(page, /옵션/);
     await page.getByLabel('정가 합계 표시').check({ force: true });
@@ -196,6 +219,7 @@ try {
     await page.waitForTimeout(800);
     await page.reload();
     await page.getByRole('button', { name: /기본 정보/ }).first().waitFor({ state: 'visible', timeout: 30000 });
+    await page.addStyleTag({ content: '[data-sonner-toaster]{display:none!important}' }); // 새로고침으로 사라진 알림 숨김을 다시 건다
     await page.waitForTimeout(800);
     results.steps.afterReload = {
       stored: await page.evaluate(() => {
@@ -205,6 +229,24 @@ try {
       view: await measure(page),
     };
     await page.locator('#preview-panel').first().screenshot({ path: join(OUT, '09-preview-after-reload.png') });
+    // 12. 3rd Party 행 삭제 → PDF(3rd Party 없음, 정가 합계 켬 상태 유지)
+    //   새로고침은 고객 값(고객사 4필드·프로젝트명)을 비운다(정상 동작). 비어 있으면 PDF 저장이 검증에서 멈추므로 다시 넣는다
+    await fillBasic(page, '(주)가상정보');
+    await tab(page, /기본 정보/);
+    await page.locator('#onprem-project-name').fill('가상 전자계약 플랫폼 구축');
+    await tab(page, /항목/);
+    const names = page.locator('input[placeholder="항목명을 입력"]');
+    const n = await names.count();
+    for (let i = 0; i < n; i++) {
+      if ((await names.nth(i).inputValue()).includes('PKI')) { await names.nth(i).locator('xpath=following-sibling::button[@title="삭제"]').click(); break; }
+    }
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: join(OUT, '10-after-delete-3rd-party.png') });
+    results.steps.no3p = await measure(page);
+    // 항목 탭을 아래로 내린 상태면 PDF 버튼이 눌리지 않는다. 맨 위로 올리고 저장한다
+    await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll('*').forEach(el => { if (el.scrollTop) el.scrollTop = 0; }); });
+    await tab(page, /기본 정보/);
+    results.steps.no3pPdf = await savePdf(page, 'extras-no-3rd-party.pdf');
 
     const S = results.steps;
     expect('off', S.off?.listTotal === null && S.off?.annual === '연간 테넌트 사용료 (VAT 별도) 15,000,000원 / 매년', `끔: ${S.off?.listTotal} / ${S.off?.annual}`);
@@ -232,6 +274,14 @@ try {
     expect('split', !(S.off?.refNotes ?? []).join('\n').includes('End-User'), `참고사항에 End-User 문구가 남음 ${S.off?.refNotes}`);
     expect('split', (S.off?.refNotes ?? []).some(n => n.includes('가견적')), '참고사항에 가견적 문구 없음');
     expect('pdf', S.offPdf.pages === 1 && S.onPdf.pages === 1, `쪽 수 ${S.offPdf.pages}/${S.onPdf.pages}`);
+    expect('png', /\.png$/i.test(S.offPng ?? ''), `PNG ${S.offPng}`);
+    expect('seal', S.sealMark === '(인)직인생략', `직인 숨김 표시 ${S.sealMark}`);
+    // 인건비 구분 참고도 다른 구분처럼 「-」로 시작한다
+    expect('copy', (S.off?.secNotes[2] ?? '').startsWith('- 본 용역비'), `인건비 구분 참고 ${S.off?.secNotes[2]}`);
+    // 인건비 열 이름 행의 각 칸이 표 머리 같은 칸과 같은 열 위치(왼쪽 글은 왼쪽 끝, 오른쪽 글은 오른쪽 끝 0.5px 안)
+    const offs = S.off?.laborHeadOffsets ?? [];
+    expect('align', offs.length === 7 && offs.every(([l, r]) => Math.abs(l) <= 0.5 && Math.abs(r) <= 0.5), `열 이름 행 위치 차이 ${JSON.stringify(offs)}`);
+    expect('no3p', S.no3pPdf.pages === 1 && !(S.no3p?.secNotes ?? []).join('').includes('한컴 컨버터'), `3rd Party 없음 ${S.no3pPdf.pages}쪽 ${S.no3p?.secNotes}`);
   }
   expect('errors', errors.length === 0, errors.join(' | '));
   await ctx.close();

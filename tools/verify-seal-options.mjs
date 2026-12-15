@@ -89,7 +89,7 @@ try {
       const m = document.querySelector('aside [data-testid="seal-omit-mark"]');
       const b = m?.querySelector('.qd-hd-omit');
       return {
-        mark: Boolean(m), text: m ? m.textContent.replace(/\s+/g, '') : null, border: b ? getComputedStyle(b).borderTopStyle : null,
+        mark: Boolean(m), text: m ? m.textContent.replace(/\s+/g, '') : null, border: b ? getComputedStyle(b).borderTopStyle : null, size: b ? [b.offsetWidth, b.offsetHeight] : null, z: b ? getComputedStyle(b).zIndex : null,
         guide: document.querySelectorAll('[data-testid="seal-omit-guide"]').length,
         fake: document.querySelectorAll('aside .qd-seal').length,
       };

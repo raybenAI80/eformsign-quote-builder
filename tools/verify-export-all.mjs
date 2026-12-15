@@ -149,7 +149,7 @@ function checkSeal(dir) {
   if (hid?.stamp !== 0 || hid?.omitText !== 0) f.push('숨김을 골랐는데 직인 영역이 남음');
   for (const k of ['hidden', 'omitted']) {
     const o = r.onprem?.[k];
-    if (!(o?.mark && o.text === '(인)직인생략' && o.border === 'dashed' && o.guide === 1)) f.push(`구축형 ${k}: 「(인)」+점선 「직인 생략」 표시 또는 안내가 없음 ${JSON.stringify(o)}`);
+    if (!(o?.mark && o.text === '(인)직인생략' && o.border === 'dashed' && o.guide === 1 && o.size?.[0] === 52 && o.size?.[1] === 42 && Number(o.z) >= 1)) f.push(`구축형 ${k}: 「(인)」+점선 「직인 생략」 레이어(52×42, 위에 얹힘) 또는 안내가 없음 ${JSON.stringify(o)}`);
   }
   const ost = r.onprem?.stamped;
   if (ost?.mark || ost?.guide) f.push('구축형 직인 표시(이미지 없음)인데 직인 생략 표시·안내가 남음');

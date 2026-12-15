@@ -500,6 +500,10 @@
   color: var(--qd-n);
   border-bottom: 1px solid var(--qd-l);
 }
+/* 첫 칸 「구분」을 표 머리 「구분」(th:first-child, 왼쪽 여백 0)과 같은 왼쪽 끝에 둔다. 위 규칙이 td:first-child 보다 세서 따로 0 으로 맞춘다 */
+.qd-items tr.qd-op-lhead td:first-child {
+  padding-left: 0;
+}
 .qd-items tr.qd-op-secnote td {
   padding: 6px 8px 4px;
   font-size: 12px;
@@ -985,11 +989,13 @@
 }
 
 /*
- * 직인 생략 표시(구축형 compact 머리 대표이사 줄). 「(인)」 위에 회색 점선 네모와 두 줄 글자 「직인 생략」을 겹친다.
- * 네모는 절대 위치라 줄 높이를 늘리지 않는다. 가짜 도장 그림(빨간 원 등)은 그리지 않는다(2026-12-15 사용자 지시).
+ * 직인 생략 표시(구축형 compact 머리 대표이사 줄). 「(인)」 위에 도장처럼 얹힌 레이어: 회색 점선 네모와 두 줄 글자 「직인 생략」.
+ * 크기는 42×52px(업로드 직인 기본 높이 48px 에서 사용자 요청으로 조금 줄임, 2026-12-15). 줄 높이에 맞추지 않고 위아래 줄 경계를 넘어 겹친다.
+ * 절대 위치라 머리 높이는 그대로다. 배경은 투명이라 겹친 표 선·글자가 비친다. 가짜 도장 그림(빨간 원 등)은 그리지 않는다(2026-12-15 사용자 지시).
  */
 .qd-paper .qd-hd-in {
   position: relative;
+  z-index: 2;
   display: inline-block;
   white-space: nowrap;
   word-break: keep-all;
@@ -998,21 +1004,23 @@
 }
 .qd-paper .qd-hd-omit {
   position: absolute;
+  z-index: 2;
   left: 50%;
   top: 50%;
-  width: 40px;
-  height: 26px;
-  margin-left: -20px;
-  margin-top: -13px;
+  width: 52px;
+  height: 42px;
+  margin-left: -18px; /* 가운데보다 8px 오른쪽: 왼쪽 점선이 대표이사 이름 끝 글자에 닿지 않게 한다. 네모는 여전히 「(인)」을 덮는다 */
+  margin-top: -21px;
   box-sizing: border-box;
-  border: 1px dashed #8c8c8c;
+  border: 1.5px dashed #8c8c8c;
   background: transparent;
   color: #6f6f6f;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 400;
-  line-height: 11px;
+  line-height: 15px;
   text-align: center;
   white-space: nowrap;
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   align-items: center;
