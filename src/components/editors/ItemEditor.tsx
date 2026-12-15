@@ -212,7 +212,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
           </svg>
         </div>
         <h2 className="text-lg font-semibold text-gray-900">항목 관리</h2>
-        <span className="ml-auto text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
+        <span className="ml-auto text-xs font-medium text-gray-600 bg-gray-100 px-2 py-1 rounded-full">
           총 {items.length}건
         </span>
       </div>
@@ -246,7 +246,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                   onClick={() => setActiveSector('general')}
                   className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${activeSector === 'general'
                     ? 'bg-white text-[var(--forcs-blue)]'
-                    : 'text-gray-500 hover:text-gray-700'
+                    : 'text-gray-600 hover:text-gray-800'
                     }`}
                 >
                   일반 기업용
@@ -255,7 +255,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                   onClick={() => setActiveSector('public')}
                   className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${activeSector === 'public'
                     ? 'bg-white text-[var(--forcs-blue)]'
-                    : 'text-gray-500 hover:text-gray-700'
+                    : 'text-gray-600 hover:text-gray-800'
                     }`}
                 >
                   정부·공공기관용
@@ -264,7 +264,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                   onClick={() => setActiveSector('subsidy')}
                   className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${activeSector === 'subsidy'
                     ? 'bg-white text-[var(--forcs-blue)]'
-                    : 'text-gray-500 hover:text-gray-700'
+                    : 'text-gray-600 hover:text-gray-800'
                     }`}
                 >
                   지원사업용
