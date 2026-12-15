@@ -19,18 +19,46 @@ import { applyReferenceNoteOverage } from './overageNotice';
 import { referenceNoteTierMode } from '../../utils/planType';
 import { getQuoteTitleText } from './quoteTitle';
 import { paginate, measureFlowPaper, type PageSpec } from './pagination';
+import {
+  buildOnpremNoteVars,
+  formatOnpremQuoteAmount,
+  onpremSettings,
+  toKoreanAmountWords,
+  type OnpremGroup,
+} from '../../utils/onpremQuote';
 import './quotePreviewD.css';
 
-/** 표 한 행의 그리기 단위. 구분 행(cat)과 품목 행(item)을 한 줄로 편 것이다. */
+/** 표 한 행의 그리기 단위. 구분 행(cat)·품목 행(item)·구축형 소계 행(sub)을 한 줄로 편 것이다. */
 type RenderRow =
   | { key: string; type: 'cat'; label: string; cont?: boolean }
-  | { key: string; type: 'item'; row: CalculatedRow };
+  | { key: string; type: 'item'; row: CalculatedRow }
+  | { key: string; type: 'sub'; label: string; amount: number | null };
 
 const flattenGroups = (groups: CategoryGroup[]): RenderRow[] =>
   groups.flatMap(({ section, label, rows }): RenderRow[] => [
     { key: `cat-${section}`, type: 'cat', label },
     ...rows.map((row): RenderRow => ({ key: row.id, type: 'item', row })),
   ]);
+
+/** 구축형: 「① 라이선스(영구)」 구분 행 → 품목 행 → 「① 소계 (VAT 별도)」 행. 쪽 나누기는 같은 행 목록을 쓴다. */
+const flattenOnpremGroups = (groups: OnpremGroup[]): RenderRow[] =>
+  groups.flatMap(({ section, label, no, rows, subtotal }): RenderRow[] => [
+    { key: `cat-${section}`, type: 'cat', label: `${no} ${label}` },
+    ...rows.map((row): RenderRow => ({ key: row.id, type: 'item', row })),
+    { key: `sub-${section}`, type: 'sub', label: `${no} 소계 (VAT 별도)`, amount: subtotal },
+  ]);
+
+const buildRenderRows = (model: ReturnType<typeof getPreviewModel>): RenderRow[] =>
+  model.onprem ? flattenOnpremGroups(model.onprem.groups) : flattenGroups(model.groups);
+
+/** 「금 이억오천삼백만 원정 (253,000,000) / VAT 포함」. 괄호 숫자는 한 줄로 묶는다. */
+const OnpremAmountText: React.FC<{ amount: number }> = ({ amount }) => (
+  <>
+    {`금 ${toKoreanAmountWords(amount)} 원정 `}
+    <span className="qd-nb qd-num">{`(${nf.format(Math.round(amount))})`}</span>
+    {' / VAT 포함'}
+  </>
+);
 
 interface QuotePaperProps extends PreviewPanelProps {
   id?: string;
@@ -60,7 +88,9 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
   showTail = true,
   pageNo,
 }) => {
+  const model = getPreviewModel(meta, calculation, categoryLabels);
   const {
+    onprem,
     isStamped,
     isSubsidy,
     discountLabel,
@@ -69,18 +99,18 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
     validityMonths,
     dueDateStr,
     hasEnterprise,
-    groups,
     showDiscountLines,
     showSubsidyLine,
     showRoundingLine,
     contactEmailText,
     hasContactPhone,
-  } = getPreviewModel(meta, calculation, categoryLabels);
-  const renderRows = rowsProp ?? flattenGroups(groups);
+  } = model;
+  const renderRows = rowsProp ?? buildRenderRows(model);
+  const onpremInfo = onprem ? onpremSettings(meta) : null;
   // 구독형이 Personal 뿐이면 Personal 수치로, Business 와 Personal 이 함께 있으면 두 수치를 나란히 렌더 때 보인다(저장 문구는 그대로)
   const noteTier = referenceNoteTierMode(calculation.rows);
 
-  const colSpan = showRowDiscount ? 5 : 4;
+  const colSpan = (onprem ? 6 : 4) + (showRowDiscount ? 1 : 0);
   const sealSize = meta.sealSize ?? 48;
 
   const renderTitle = () => {
@@ -208,29 +238,70 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
             </div>
           </div>
         </div>
+        {onprem && onpremInfo && (
+          <dl className="qd-op-head" data-testid="onprem-head">
+            <dt>{LABELS.projectName}</dt>
+            <dd>{onpremInfo.projectName || '프로젝트명'}</dd>
+            <dt>{LABELS.paymentTerms}</dt>
+            <dd>{onpremInfo.paymentTerms || '-'}</dd>
+            <dt>{LABELS.quoteAmount}</dt>
+            <dd className="qd-op-amount" data-testid="onprem-head-amount" aria-label={formatOnpremQuoteAmount(onprem.grandTotal)}>
+              <OnpremAmountText amount={onprem.grandTotal} />
+            </dd>
+          </dl>
+        )}
         </>
         )}
 
-        <table className="qd-items">
-          <colgroup>
-            <col />
-            <col style={{ width: '90px' }} />
-            <col style={{ width: '130px' }} />
-            {showRowDiscount && <col style={{ width: '90px' }} />}
-            <col style={{ width: '170px' }} />
-          </colgroup>
+        <table className={`qd-items${onprem ? ' qd-op' : ''}`}>
+          {onprem ? (
+            <colgroup>
+              <col style={{ width: '86px' }} />
+              <col />
+              <col style={{ width: '72px' }} />
+              <col style={{ width: '58px' }} />
+              <col style={{ width: '132px' }} />
+              {showRowDiscount && <col style={{ width: '68px' }} />}
+              <col style={{ width: '150px' }} />
+            </colgroup>
+          ) : (
+            <colgroup>
+              <col />
+              <col style={{ width: '90px' }} />
+              <col style={{ width: '130px' }} />
+              {showRowDiscount && <col style={{ width: '90px' }} />}
+              <col style={{ width: '170px' }} />
+            </colgroup>
+          )}
           <thead>
-            <tr>
-              <th>{LABELS.itemDesc}</th>
-              <th>{LABELS.qty}</th>
-              <th>{LABELS.price}</th>
-              {showRowDiscount && <th>{discountLabel}</th>}
-              <th>{LABELS.amount}</th>
-            </tr>
+            {onprem ? (
+              <tr>
+                <th>{LABELS.opDivision}</th>
+                <th className="qd-op-l">{LABELS.itemDesc}</th>
+                <th className="qd-op-c">{LABELS.opUnit}</th>
+                <th>{LABELS.opQty}</th>
+                <th>{LABELS.opPrice}</th>
+                {showRowDiscount && <th>{discountLabel}</th>}
+                <th>{LABELS.opAmount}</th>
+              </tr>
+            ) : (
+              <tr>
+                <th>{LABELS.itemDesc}</th>
+                <th>{LABELS.qty}</th>
+                <th>{LABELS.price}</th>
+                {showRowDiscount && <th>{discountLabel}</th>}
+                <th>{LABELS.amount}</th>
+              </tr>
+            )}
           </thead>
           <tbody>
             {renderRows.map(r =>
-              r.type === 'cat' ? (
+              r.type === 'sub' ? (
+                <tr key={r.key} className="qd-op-sub">
+                  <td colSpan={colSpan - 1}>{r.label}</td>
+                  <td className="qd-r qd-num qd-amt">{r.amount === null ? '협의 필요' : nf.format(r.amount)}</td>
+                </tr>
+              ) : r.type === 'cat' ? (
                 <tr key={r.key} className="qd-cat">
                   <td colSpan={colSpan}>
                     {r.label}
@@ -241,6 +312,30 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
                 (() => {
                   const row = r.row;
                   const noteHtml = row.notes || row.note || '';
+                  if (onprem) {
+                    return (
+                      <tr key={r.key} data-negotiable={row.negotiable ? 'true' : undefined}>
+                        <td className="qd-op-div">{row.division ?? ''}</td>
+                        <td className="qd-item">
+                          <b>{row.item}</b>
+                          {noteHtml && (
+                            <div className="qd-note" dangerouslySetInnerHTML={{ __html: normalizeRichText(noteHtml) }} />
+                          )}
+                        </td>
+                        <td className="qd-op-c">{row.unitLabel}</td>
+                        <td className="qd-r qd-num">{nf.format(row.qty)}</td>
+                        <td className="qd-r qd-num qd-amt">
+                          {row.negotiable ? '-' : typeof row.unitPrice === 'number' ? nf.format(row.unitPrice) : row.unitPrice || '-'}
+                        </td>
+                        {showRowDiscount && (
+                          <td className="qd-r qd-num">{!row.negotiable && row.discountPct > 0 ? `${Math.round(row.discountPct)}%` : '-'}</td>
+                        )}
+                        <td className="qd-r qd-num qd-amt">
+                          {row.negotiable ? '협의 필요' : isAmountBlank(row) ? '-' : <b>{nf.format(row.offerPrice)}</b>}
+                        </td>
+                      </tr>
+                    );
+                  }
                   return (
                     <tr key={r.key}>
                       <td className="qd-item">
@@ -325,6 +420,19 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
               </p>
             </div>
           )}
+          {onprem ? (
+          <div className="qd-sm" data-testid="onprem-sum">
+            <div className="qd-row">
+              <span>{`${onprem.groups.map(g => g.no).join(' + ')} 합계 (VAT 별도)`}</span>
+              <b className="qd-num">{toKRW(onprem.supplyTotal)}</b>
+            </div>
+            <div className="qd-gt">
+              <span>총계 (VAT 포함)</span>
+              <span className="qd-num" data-testid="onprem-grand-total">{toKRW(onprem.grandTotal)}</span>
+            </div>
+            {onprem.hasNegotiable && <p className="qd-op-neg">협의 필요 항목은 합계에 넣지 않았습니다.</p>}
+          </div>
+          ) : (
           <div className="qd-sm">
             {isSubsidy ? (
               <>
@@ -382,14 +490,18 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
               <b className="qd-num">{toKRW(calculation.grand)}</b>
             </div>
           </div>
+          )}
         </div>
 
         {meta.referenceNotes && meta.referenceNotes.length > 0 && (
           <div className="qd-notes">
             <h3>{LABELS.notes}</h3>
-            {meta.referenceNotes.map((note, i) => {
+            {(() => {
+              // 구축형 자리표시자({프로젝트명}·{연간유지보수비} 등)는 구축형 견적서에서만 바꾼다
+              const noteVars = onprem ? buildOnpremNoteVars(meta, onprem.licenseSupply) : undefined;
+              return meta.referenceNotes.map((note, i) => {
               // 초과 단가(600→800원)는 견적일 기준으로 렌더 때만 바꾼다. 저장 문구는 그대로, 인라인 태그 없이 평문.
-              const displayNote = applyReferenceNoteOverage(renderReferenceNote(note, meta.customerName), meta.quoteDate, undefined, noteTier);
+              const displayNote = applyReferenceNoteOverage(renderReferenceNote(note, meta.customerName, noteVars), meta.quoteDate, undefined, noteTier);
               return (
                 displayNote.trim() && (
                   <p key={i}>
@@ -398,7 +510,8 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
                   </p>
                 )
               );
-            })}
+            });
+            })()}
           </div>
         )}
         </>
@@ -420,7 +533,7 @@ const PagedQuotePreview: React.FC<PreviewPanelProps> = props => {
   const { meta, calculation, categoryLabels, forExport } = props;
   const measurerRef = useRef<HTMLDivElement>(null);
   const model = getPreviewModel(meta, calculation, categoryLabels);
-  const rows = useMemo(() => flattenGroups(model.groups), [model.groups]);
+  const rows = useMemo(() => buildRenderRows(model), [model]);
   const [layout, setLayout] = useState<{ specs: PageSpec[]; rowCount: number } | null>(null);
 
   const measure = useCallback(() => {

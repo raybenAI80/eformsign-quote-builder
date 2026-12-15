@@ -16,9 +16,36 @@ import {
 import { AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { QuoteItem, CalculationResult } from '../../types';
-import { QUICK_ADD_CATALOG } from '../../constants';
+import { ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection } from '../../constants';
 import { toKRW } from '../../utils/formatters';
 import { SortableItemRow } from './SortableItemRow';
+
+/** 구분 키를 사람이 읽는 이름으로 (라벨 편집 창의 왼쪽 글자) */
+const SECTION_KEY_LABEL: Partial<Record<string, string>> = {
+  SaaS: '문서',
+  Credit: '크레딧',
+  Service: '프리미엄 서비스',
+  Option: '추가 옵션',
+  License: '라이선스',
+  ThirdParty: '3rd Party',
+  Labor: '인건비',
+  Tenant: '테넌트',
+};
+
+const isEditableSection = (section: string, isOnprem: boolean): boolean =>
+  (isOnprem ? ONPREM_SECTIONS : SAAS_SECTIONS).some(s => s === section);
+
+/** 구축형 빠른 추가 버튼 묶음. 키는 QUICK_ADD_CATALOG 에 있다. */
+const ONPREM_QUICK_ADD_GROUPS: ReadonlyArray<{ section: CategorySection; headingClass: string; keys: readonly string[] }> = [
+  {
+    section: 'License',
+    headingClass: 'text-blue-600',
+    keys: ['onpremLicenseProd', 'onpremLicenseDev', 'onpremAccount', 'onpremDialogueFlow', 'onpremSealManagement'],
+  },
+  { section: 'ThirdParty', headingClass: 'text-purple-600', keys: ['onpremThirdParty'] },
+  { section: 'Labor', headingClass: 'text-teal-600', keys: ['onpremIntegration'] },
+  { section: 'Tenant', headingClass: 'text-amber-600', keys: ['onpremTenant'] },
+];
 
 interface ItemEditorProps {
   items: QuoteItem[];
@@ -38,6 +65,8 @@ interface ItemEditorProps {
   isEditing: boolean;
   showDiscount?: boolean;
   sector?: 'general' | 'public' | 'subsidy';
+  /** 구축형 견적서(brandingMode 'onprem')면 구축형 빠른 추가만 보이고 고객 구분 탭·지원율 입력은 숨긴다 */
+  isOnprem?: boolean;
   onSectorChange?: (sector: 'general' | 'public' | 'subsidy') => void;
   subsidyRate?: number;
   onSubsidyRateChange?: (rate: number) => void;
@@ -52,13 +81,15 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
   isEditing,
   showDiscount,
   sector,
+  isOnprem = false,
   onSectorChange,
   subsidyRate,
   onSubsidyRateChange,
 }) => {
   const [repeatCount, setRepeatCount] = useState(1);
   const [lastFocusedRow, setLastFocusedRow] = useState<string | null>(null);
-  const activeSector = sector ?? 'general';
+  // 구축형은 고객 구분 계산을 쓰지 않는다(quoteCalcOptions). 화면도 일반 기업용과 같게 그린다.
+  const activeSector = isOnprem ? 'general' : (sector ?? 'general');
   const setActiveSector = (s: 'general' | 'public' | 'subsidy') => onSectorChange?.(s);
   const [showCategoryEditor, setShowCategoryEditor] = useState(false);
 
@@ -148,7 +179,8 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                 </button>
               </div>
 
-              {/* Sector Tabs */}
+              {/* Sector Tabs (구축형은 숨김) */}
+              {!isOnprem && (
               <div className="flex rounded-lg bg-gray-100 p-1">
                 <button
                   onClick={() => setActiveSector('general')}
@@ -178,6 +210,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                   지원사업용
                 </button>
               </div>
+              )}
             </div>
 
             {/* 지원사업용 선택 시: 지원율 입력 */}
@@ -219,9 +252,9 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                     </button>
                   </div>
                   <div className="space-y-3">
-                    {categoryLabels.map((cat) => (
+                    {categoryLabels.filter(cat => isEditableSection(cat.section, isOnprem)).map((cat) => (
                       <div key={cat.section} className="flex items-center gap-3">
-                        <span className="text-xs text-gray-400 w-24 shrink-0">{{ 'SaaS': '문서', 'Credit': '크레딧', 'Service': '프리미엄 서비스', 'Option': '추가 옵션' }[cat.section]}</span>
+                        <span className="text-xs text-gray-400 w-24 shrink-0">{SECTION_KEY_LABEL[cat.section] ?? cat.section}</span>
                         <input
                           type="text"
                           className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] outline-none"
@@ -256,6 +289,35 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
               </div>
             )}
 
+            {isOnprem ? (
+              <div className="space-y-6" data-testid="onprem-quick-add">
+                {ONPREM_QUICK_ADD_GROUPS.map(group => (
+                  <div key={group.section}>
+                    <h4 className={`mb-3 text-xs font-bold tracking-wider ${group.headingClass}`}>항목: {getLabel(group.section)}</h4>
+                    <div className="flex flex-wrap gap-2">
+                      {group.keys.map(key => {
+                        const item = QUICK_ADD_CATALOG[key];
+                        if (!item) return null;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            data-quick-add={key}
+                            onClick={() => {
+                              actions.addManyRows(item.factory, 1);
+                              toast.success(`${item.label} 항목을 추가했습니다.`);
+                            }}
+                            className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all hover:shadow-md active:scale-95 ${item.style}`}
+                          >
+                            + {item.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div className="space-y-6">
               {/* 1. Document (문서) */}
               <div>
@@ -392,6 +454,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                 </div>
               </div>
             </div>
+            )}
           </div>
 
           {/* Items List */}
@@ -411,6 +474,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                         onFocus={() => setLastFocusedRow(item.id)}
                         isFocused={lastFocusedRow === item.id}
                         showDiscount={activeSector === 'subsidy' ? false : showDiscount}
+                        isOnprem={isOnprem}
                       />
                     ))}
                   </AnimatePresence>

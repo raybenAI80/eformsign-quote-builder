@@ -1,0 +1,209 @@
+// 구축형(On-premise) 견적서 브라우저 시나리오 검증.
+// 옵션 탭 「구축형 견적서」 선택 → 프로젝트명 입력 → 항목 탭 구축형 빠른 추가(운영계·개발계 라이선스, 연동 인건비=협의 필요)
+// → 할인율·수량 입력 → 구축형 참고사항 불러오기 → 미리보기(제목·머리 견적금액·구분 소계·총계·협의 필요·결제 정보 없음·F1 하단·금액 한 줄)
+// → PDF·PNG 저장 → PDF 글자 대조. 기대와 다르면 exit 1.
+// 실행: PW_CHROME=<chrome-headless-shell.exe> node --env-file=<.env> --env-file=<.env.local> tools/verify-onprem.mjs <출력 폴더>
+//   (QB_BASE_URL 이 있으면 vite 를 새로 띄우지 않는다. verify:export 가 쓴다)
+// 결과: <출력 폴더>/onprem-*.png(옵션·항목·미리보기), onprem.pdf, onprem-pdf-<쪽>.png, onprem.png, results.json
+// 견적 값은 모두 가상 값이다(실제 고객 견적의 이름·금액을 쓰지 않는다).
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { loadPlaywright, startVite, fillBasic, fillSales, downloadTo, launchBrowser, runPython, dismissOnboarding } from './lib/quote-driver.mjs';
+
+const OUT = resolve(process.argv[2] ?? '.work/verify-onprem');
+mkdirSync(OUT, { recursive: true });
+const { chromium } = loadPlaywright();
+const results = { steps: {}, failures: [] };
+const fail = (key, msg) => results.failures.push(`${key}: ${msg}`);
+const expect = (key, cond, msg) => { if (!cond) fail(key, msg); };
+const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+
+// 기대값 (구현을 import 하지 않고 따로 적는다)
+const PROJECT = '가상 전자계약 플랫폼 구축';
+// 운영계 2억 × 2 × (1-50%) = 2억, 개발계 2억 × 1 × (1-85%) = 3천만, 연동 인건비 = 협의 필요(합계 제외)
+const SUPPLY = '230,000,000';
+const GRAND = '253,000,000';
+const HEAD_AMOUNT = `금 이억오천삼백만 원정 (${GRAND}) / VAT 포함`;
+const ANNUAL = '약 34,500,000원'; // 라이선스 공급가 2.3억 × 15%
+
+function pdfText(file) {
+  const py = 'import sys,json,fitz;d=fitz.open(sys.argv[1]);print(json.dumps([p.get_text() for p in d]))';
+  const r = runPython(['-c', py, file]);
+  if (r.status !== 0) throw new Error(`PDF 글자 추출 실패: ${r.stderr}`);
+  return JSON.parse(r.stdout);
+}
+
+function pdfPagesPng(file, prefix) {
+  const py = 'import sys,fitz;d=fitz.open(sys.argv[1])\nfor i,p in enumerate(d): p.get_pixmap(matrix=fitz.Matrix(2,2),alpha=False).save(f"{sys.argv[2]}-{i+1}.png")\nprint(len(d))';
+  const r = runPython(['-c', py, file, prefix]);
+  if (r.status !== 0) throw new Error(`PDF 렌더 실패: ${r.stderr}`);
+  return Number(r.stdout.trim());
+}
+
+/** 미리보기 용지 하나에서 구축형 표시를 읽는다. 금액 칸은 그려진 줄 수(서로 다른 top 개수)도 센다. */
+const readPaper = (page, root) => page.evaluate(root => {
+  const paper = document.querySelector(root);
+  if (!paper) return null;
+  const lines = el => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return new Set([...r.getClientRects()].filter(q => q.width > 0).map(q => Math.round(q.top))).size;
+  };
+  const amountCells = [...paper.querySelectorAll('table.qd-op td.qd-amt')];
+  return {
+    title: paper.querySelector('.qd-title, .qd-thin-t')?.textContent?.trim() ?? null,
+    headAmount: paper.querySelector('[data-testid="onprem-head-amount"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
+    headAmountLines: paper.querySelector('[data-testid="onprem-head-amount"] .qd-nb') ? lines(paper.querySelector('[data-testid="onprem-head-amount"] .qd-nb')) : null,
+    head: paper.querySelector('[data-testid="onprem-head"]')?.innerText ?? null,
+    headers: [...paper.querySelectorAll('table.qd-op thead th')].map(th => th.textContent.trim()),
+    cats: [...paper.querySelectorAll('table.qd-op tr.qd-cat td')].map(td => td.textContent.trim()),
+    subs: [...paper.querySelectorAll('table.qd-op tr.qd-op-sub')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim()),
+    negotiableAmount: paper.querySelector('table.qd-op tr[data-negotiable="true"] td:last-child')?.textContent?.trim() ?? null,
+    divisions: [...paper.querySelectorAll('table.qd-op td.qd-op-div')].map(td => td.textContent.trim()),
+    multiLineAmounts: amountCells.filter(td => td.textContent.trim() && lines(td) > 1).map(td => td.textContent.trim()),
+    sum: paper.querySelector('[data-testid="onprem-sum"]')?.innerText?.replace(/\s+/g, ' ').trim() ?? null,
+    grand: paper.querySelector('[data-testid="onprem-grand-total"]')?.textContent?.trim() ?? null,
+    hasPayment: Boolean(paper.querySelector('.qd-pay')),
+    footer: paper.querySelector('.qd-foot')?.getAttribute('data-footer') ?? null,
+    notes: [...paper.querySelectorAll('.qd-notes p span')].map(s => s.textContent.trim()),
+  };
+}, root);
+
+const vite = await startVite(Number(process.env.QB_PORT ?? 3023));
+try {
+  const browser = await launchBrowser(chromium);
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, acceptDownloads: true });
+    await ctx.addInitScript(() => { try { delete window.showSaveFilePicker; delete Window.prototype.showSaveFilePicker; } catch { /* 이미 없음 */ } });
+    const page = await ctx.newPage();
+    const pageErrors = [];
+    page.on('pageerror', e => pageErrors.push(String(e)));
+    page.on('dialog', d => d.accept());
+    await page.goto(`${vite.base}/?bypass-auth`);
+    await dismissOnboarding(page);
+    await page.addStyleTag({ content: '[data-sonner-toaster]{display:none!important}' });
+    await fillBasic(page, '(주)가상정보');
+    await fillSales(page);
+
+    // 1. 옵션 탭: 견적서 종류 카드 4종, 구축형 선택
+    await page.getByRole('button', { name: /옵션/ }).first().click();
+    await page.waitForTimeout(400);
+    const cards = await page.locator('[data-branding]').evaluateAll(els => els.map(e => e.getAttribute('data-branding')));
+    results.steps.cards = cards;
+    expect('cards', JSON.stringify(cards) === JSON.stringify(['default', 'public', 'ai', 'onprem']), `카드 순서 ${cards}`);
+    await page.locator('[data-branding="onprem"]').click();
+    await page.waitForTimeout(400);
+    expect('maintenance', await page.getByTestId('onprem-maintenance').count() === 1, '유지보수 설정이 보이지 않음');
+    await page.locator('[data-branding="onprem"]').locator('xpath=ancestor::section[1]').screenshot({ path: join(OUT, 'onprem-options.png') });
+
+    // 2. 기본 정보: 프로젝트명, 구축형 참고사항 불러오기
+    await page.getByRole('button', { name: /기본 정보/ }).first().click();
+    await page.waitForTimeout(400);
+    await page.locator('#onprem-project-name').fill(PROJECT);
+    const payment = await page.locator('#onprem-payment-terms').inputValue();
+    results.steps.paymentDefault = payment;
+    expect('payment', payment === '직불, 원청 기준에 따름', `대금지불조건 기본값 ${payment}`);
+
+    // 3. 항목 탭: 구축형 빠른 추가만 보이고 고객 구분 탭은 숨김
+    await page.getByRole('button', { name: /항목/ }).first().click();
+    await page.waitForTimeout(400);
+    expect('items', await page.getByTestId('onprem-quick-add').count() === 1, '구축형 빠른 추가가 없음');
+    expect('items', await page.getByRole('button', { name: '지원사업용' }).count() === 0, '구축형인데 고객 구분 탭이 보임');
+    expect('items', await page.getByRole('button', { name: /Enterprise 2,000건/ }).count() === 0, '구축형인데 SaaS 빠른 추가가 보임');
+    for (const key of ['onpremLicenseProd', 'onpremLicenseDev', 'onpremIntegration']) {
+      await page.locator(`[data-quick-add="${key}"]`).click();
+      await page.waitForTimeout(300);
+    }
+    const qty = page.locator('xpath=//span[normalize-space()="수량"]/following::input[1]');
+    await qty.first().fill('2');
+    const pct = page.locator('input[pattern="[0-9]*"]');
+    await pct.nth(0).fill('50');
+    await pct.nth(1).fill('85');
+    await page.waitForTimeout(300);
+    const negotiableChecked = await page.locator('[data-testid="onprem-row-fields"] input[type="checkbox"]').nth(2).isChecked();
+    expect('items', negotiableChecked, '연동 인건비 행이 협의 필요로 추가되지 않음');
+    await page.locator('[data-testid="onprem-quick-add"]').screenshot({ path: join(OUT, 'onprem-quick-add.png') });
+
+    // 4. 참고사항: 구축형 문구 불러오기 → 경고 없음
+    await page.getByRole('button', { name: /기본 정보/ }).first().click();
+    await page.waitForTimeout(400);
+    await page.getByRole('button', { name: '구축형 문구 불러오기' }).first().click();
+    await page.waitForTimeout(500);
+    expect('notes', await page.getByTestId('notes-mismatch-warning').count() === 0, '구축형 문구인데 불일치 경고가 보임');
+
+    // 5. 미리보기와 PDF 캡처용 렌더
+    for (const [key, root] of [['screen', '#preview-panel'], ['pdfView', '#pdf-preview-panel .qd-paper']]) {
+      const v = await readPaper(page, root);
+      results.steps[key] = v;
+      if (!v) { fail(key, `${root} 를 찾지 못함`); continue; }
+      expect(key, v.title === '이폼사인 구축형 견적서', `제목 ${v.title}`);
+      expect(key, v.headAmount === HEAD_AMOUNT, `머리 견적금액 ${v.headAmount}`);
+      expect(key, v.headAmountLines === 1, `머리 견적금액 숫자가 ${v.headAmountLines}줄`);
+      expect(key, norm(v.head).includes(PROJECT), '머리에 프로젝트명이 없음');
+      expect(key, JSON.stringify(v.headers) === JSON.stringify(['구분', '항목', '단위', '수량', '표준단가(원)', '할인율', '제안금액(원)']), `표 머리 ${v.headers}`);
+      expect(key, JSON.stringify(v.cats) === JSON.stringify(['① 라이선스(영구)', '② 인건비']), `구분 행 ${v.cats}`);
+      expect(key, JSON.stringify(v.subs) === JSON.stringify([`① 소계 (VAT 별도) ${SUPPLY}`, '② 소계 (VAT 별도) 협의 필요']), `소계 ${v.subs}`);
+      expect(key, v.negotiableAmount === '협의 필요', `협의 필요 행 금액 ${v.negotiableAmount}`);
+      expect(key, v.divisions.slice(0, 2).join(',') === '운영계,개발계', `구분 칸 ${v.divisions}`);
+      expect(key, v.multiLineAmounts.length === 0, `두 줄로 꺾인 금액 칸 ${v.multiLineAmounts}`);
+      expect(key, norm(v.sum).includes(`① + ② 합계 (VAT 별도) ${SUPPLY}원`), `합계 ${v.sum}`);
+      expect(key, v.grand === `${GRAND}원`, `총계 ${v.grand}`);
+      expect(key, !v.hasPayment, '결제 정보가 보임');
+      expect(key, v.footer !== null && v.footer !== 'general', `하단 ${v.footer} (F1 이어야 함)`);
+      const notes = v.notes.join('\n');
+      expect(key, notes.includes(`『${PROJECT}』`), '참고사항에 프로젝트명이 없음');
+      expect(key, notes.includes(ANNUAL), `참고사항에 연간 유지보수비 ${ANNUAL} 없음`);
+      expect(key, !/\{[^}]+\}/.test(notes), '참고사항에 바뀌지 않은 자리표시자가 남음');
+    }
+    await page.locator('#preview-panel').first().screenshot({ path: join(OUT, 'onprem-preview.png') });
+
+    // 6. PDF 저장 → 파일 이름·글자 대조
+    const pdfFile = join(OUT, 'onprem.pdf');
+    const dl = await downloadTo(page, async () => {
+      await page.locator('button[title="PDF / 인쇄"]').click();
+      const modal = page.getByTestId('notes-mismatch-modal');
+      if (await modal.waitFor({ timeout: 2000 }).then(() => true, () => false)) fail('pdf', '구축형 문구인데 저장 직전 확인창이 뜸');
+    }, pdfFile, 240000);
+    const pages = pdfPagesPng(pdfFile, join(OUT, 'onprem-pdf'));
+    const text = norm(pdfText(pdfFile).join('\n'));
+    results.steps.pdf = { name: dl.name, pages };
+    expect('pdf', dl.name.includes('구축형 견적서'), `PDF 파일 이름 ${dl.name}`);
+    for (const want of ['이폼사인 구축형 견적서', '이억오천삼백만', GRAND, SUPPLY, '협의 필요', PROJECT, '총계 (VAT 포함)', ANNUAL]) {
+      expect('pdf', text.includes(want), `PDF 글자에 ${want} 없음`);
+    }
+
+    // 7. PNG 저장
+    const png = await downloadTo(page, () => page.locator('button[title="PNG 이미지로 저장"]').click(), join(OUT, 'onprem.png'), 240000);
+    results.steps.png = { name: png.name };
+    expect('png', png.name.includes('구축형 견적서') && png.name.endsWith('.png'), `PNG 파일 이름 ${png.name}`);
+
+    // 8. 새로고침: 프로젝트명(고객 값)은 비고, 견적서 종류·유지보수 설정은 유지
+    await page.waitForTimeout(800);
+    await page.reload();
+    await page.getByRole('button', { name: /기본 정보/ }).first().waitFor({ state: 'visible', timeout: 30000 });
+    await page.waitForTimeout(600);
+    const after = await page.evaluate(() => {
+      const raw = JSON.parse(localStorage.getItem('eformsign_quote_simple_contacts_v2_ascii') || '{}');
+      return { branding: raw.meta?.brandingMode, rate: raw.meta?.maintenanceRate };
+    });
+    const skipTour = page.getByText('건너뛰기').first();
+    if (await skipTour.isVisible().catch(() => false)) await skipTour.click();
+    await page.getByRole('button', { name: /기본 정보/ }).first().click();
+    await page.waitForTimeout(400);
+    const projectAfter = await page.locator('#onprem-project-name').inputValue({ timeout: 5000 }).catch(() => null);
+    results.steps.reload = { ...after, projectAfter };
+    expect('reload', after.branding === 'onprem', `새로고침 뒤 견적서 종류 ${after.branding}`);
+    expect('reload', projectAfter === '', `새로고침 뒤 프로젝트명 ${projectAfter} (비어야 함)`);
+
+    expect('errors', pageErrors.length === 0, `페이지 오류 ${pageErrors.join(' | ')}`);
+    await ctx.close();
+  } finally {
+    await browser.close();
+  }
+} finally {
+  vite.stop();
+  writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 2));
+  console.log(JSON.stringify(results, null, 1));
+}
+if (results.failures.length) { console.error('FAIL', results.failures); process.exit(1); }
+console.log('OK onprem');

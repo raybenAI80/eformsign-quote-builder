@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { MismatchedNote, PlanType } from '../utils/planType';
-import { otherPlanLabel, PLAN_TYPE_LABEL } from '../utils/planType';
+import { mismatchBelongsLabel, PLAN_TYPE_LABEL } from '../utils/planType';
 
 interface NotesMismatchModalProps {
     isOpen: boolean;
@@ -41,7 +41,7 @@ export const NotesMismatchModal: React.FC<NotesMismatchModalProps> = ({
     if (!isOpen || planType === 'none' || planType === 'mixed') return null;
 
     const own = PLAN_TYPE_LABEL[planType];
-    const other = otherPlanLabel(planType);
+    const other = mismatchBelongsLabel(mismatches);
 
     return createPortal(
         <div

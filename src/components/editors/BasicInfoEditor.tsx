@@ -18,17 +18,21 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { QuoteItem, QuoteMeta } from '../../types';
-import { buildQuoteNo, formatSequence, addValidityEndLocal, parseLocalDate } from '../../hooks/useQuote';
+import { buildQuoteNo, formatSequence, addValidityEndLocal, parseLocalDate, calculateQuote, quoteCalcOptions } from '../../hooks/useQuote';
+import { buildOnpremNoteVars, calculateOnpremQuote } from '../../utils/onpremQuote';
 import { parseNum } from '../../utils/helpers';
 import {
     PLAN_TYPE_LABEL,
     detectPlanType,
     findMismatchedNotes,
-    otherPlanLabel,
+    isPlanCategory,
+    mismatchBelongsLabel,
     planBadgeLabel,
+    mixedPlanLabel,
     type PlanType,
 } from '../../utils/planType';
 import {
+    NOTE_SET_TYPES,
     builtInNotes,
     notesForType,
     sameNotes,
@@ -38,6 +42,8 @@ import {
 import {
     CUSTOMER_NAME_PLACEHOLDER,
     hasCustomerPlaceholder,
+    hasOnpremPlaceholder,
+    type ReferenceNoteVars,
     renderReferenceNote,
     restoreCustomerPlaceholders,
     toEditableReferenceNote,
@@ -135,10 +141,16 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
     const badgeLabel = useMemo(() => planBadgeLabel(items), [items]);
     const notes = useMemo(() => meta.referenceNotes ?? [], [meta.referenceNotes]);
     const mismatches = useMemo(() => findMismatchedNotes(notes, planType), [notes, planType]);
-    const mismatchIndexes = useMemo(() => new Set(mismatches.map(m => m.index)), [mismatches]);
+    const mismatchBelongs = useMemo(() => new Map(mismatches.map(m => [m.index, m.belongs])), [mismatches]);
+    const isOnprem = meta.brandingMode === 'onprem';
+    // 구축형 자리표시자({프로젝트명}·{연간유지보수비} 등)를 편집 칸 아래에 미리 보여 줄 값. 미리보기와 같은 계산을 쓴다.
+    const onpremNoteVars: ReferenceNoteVars | undefined = useMemo(() => {
+        const calc = calculateQuote(items, meta.vatRate, quoteCalcOptions(meta));
+        return buildOnpremNoteVars(meta, calculateOnpremQuote({ calculation: calc }).licenseSupply);
+    }, [items, meta]);
     // 「이대로 둠」: 이 화면에서만 기억한다. 참고사항이나 요금제 품목이 바뀌면 키가 달라져 경고가 다시 보인다.
     const planItemCount = useMemo(
-        () => items.filter(i => i.category === '문서 충전' || i.category === '구독형').length,
+        () => items.filter(i => isPlanCategory(i.category)).length,
         [items]
     );
     const warnKey = `${planType}|${planItemCount}|${JSON.stringify(notes)}`;
@@ -172,11 +184,12 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
         const set = notesForType(type);
         const target = restoreCustomerPlaceholders(set, meta.customerName) ?? set;
         if (sameNotes(notes, target)) return;
-        const otherType: NoteSetType = type === 'prepaid' ? 'subscription' : 'prepaid';
         // 경고 상자의 「바꾸기」: 사용자가 고치지 않은 다른 요금제 문구 그대로이면 잃을 것이 없으므로 묻지 않는다.
         const pristineOther =
             skipConfirmWhenPristineOther &&
-            (sameNotes(notes, notesForType(otherType)) || sameNotes(notes, builtInNotes(otherType)));
+            NOTE_SET_TYPES.filter(t => t !== type).some(
+                otherType => sameNotes(notes, notesForType(otherType)) || sameNotes(notes, builtInNotes(otherType))
+            );
         if (!pristineOther) {
             const label = PLAN_TYPE_LABEL[type];
             if (!window.confirm(`현재 참고사항 ${notes.length}줄이 모두 ${label} 문구로 바뀝니다. 계속할까요?`)) return;
@@ -295,6 +308,36 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             onChange={e => handleSequenceChange(e.target.value)}
                         />
                     </div>
+                    {isOnprem && (
+                        <>
+                            <div className="col-span-2" data-testid="onprem-project-field">
+                                <label htmlFor="onprem-project-name" className="mb-1.5 block text-xs font-bold text-gray-700">
+                                    프로젝트명 <span className="font-medium text-gray-400">(구축형)</span>
+                                </label>
+                                <input
+                                    id="onprem-project-name"
+                                    type="text"
+                                    className="input-field w-full bg-gray-50/50"
+                                    value={meta.projectName ?? ''}
+                                    onChange={e => applyMetaPatch({ projectName: e.target.value })}
+                                    placeholder="예: 전자계약 시스템 구축 사업"
+                                />
+                                <p className="mt-1.5 text-[11px] text-gray-400 font-medium">견적서 머리와 참고사항의 {'{프로젝트명}'} 자리에 들어갑니다.</p>
+                            </div>
+                            <div className="col-span-2" data-testid="onprem-payment-field">
+                                <label htmlFor="onprem-payment-terms" className="mb-1.5 block text-xs font-bold text-gray-700">
+                                    대금지불조건 <span className="font-medium text-gray-400">(구축형)</span>
+                                </label>
+                                <input
+                                    id="onprem-payment-terms"
+                                    type="text"
+                                    className="input-field w-full bg-gray-50/50"
+                                    value={meta.paymentTerms ?? ''}
+                                    onChange={e => applyMetaPatch({ paymentTerms: e.target.value })}
+                                />
+                            </div>
+                        </>
+                    )}
                 </fieldset>
             </section>
 
@@ -517,7 +560,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                 참고사항이 요금제와 맞지 않습니다
                             </h3>
                             <p className="mt-0.5 text-[13px] text-amber-800">
-                                {PLAN_TYPE_LABEL[planType]} 품목이 있는데 {otherPlanLabel(planType)} 문장이 남아 있습니다.
+                                {PLAN_TYPE_LABEL[planType]} 품목이 있는데 {mismatchBelongsLabel(mismatches)} 문장이 남아 있습니다.
                             </p>
                             <ul className="mt-2.5 flex list-none flex-col gap-1.5 p-0">
                                 {mismatches.map(m => (
@@ -534,7 +577,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                     type="button"
                                     className="btn-primary"
                                     disabled={!isEditing}
-                                    onClick={() => loadNotesOfType(planType === 'subscription' ? 'subscription' : 'prepaid', true)}
+                                    onClick={() => loadNotesOfType(planType, true)}
                                 >
                                     {PLAN_TYPE_LABEL[planType]} 문구로 바꾸기
                                 </button>
@@ -565,7 +608,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         </div>
                         <div className="min-w-0 flex-1">
                             <p className="text-[13px] leading-relaxed text-blue-900">
-                                충전형과 구독형 품목이 함께 있습니다. 자동 판단을 하지 않으니 참고사항을 직접 확인해 주세요.
+                                {mixedPlanLabel(items)} 품목이 함께 있습니다. 자동 판단을 하지 않으니 참고사항을 직접 확인해 주세요.
                             </p>
                             <div className="mt-2.5 flex flex-wrap gap-2">
                                 <button type="button" disabled={!isEditing} onClick={() => loadNotesOfType('prepaid')} className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-sm font-medium text-purple-600 transition-colors hover:bg-purple-100">
@@ -573,6 +616,9 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                 </button>
                                 <button type="button" disabled={!isEditing} onClick={() => loadNotesOfType('subscription')} className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-sm font-medium text-purple-600 transition-colors hover:bg-purple-100">
                                     구독형 문구 불러오기
+                                </button>
+                                <button type="button" disabled={!isEditing} onClick={() => loadNotesOfType('onprem')} className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-sm font-medium text-purple-600 transition-colors hover:bg-purple-100">
+                                    구축형 문구 불러오기
                                 </button>
                             </div>
                         </div>
@@ -589,7 +635,8 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                     note={note}
                                     index={index}
                                     customerName={meta.customerName}
-                                    flag={mismatchIndexes.has(index) ? `${otherPlanLabel(planType)} 문구입니다` : undefined}
+                                    noteVars={isOnprem ? onpremNoteVars : undefined}
+                                    flag={mismatchBelongs.has(index) ? `${mismatchBelongs.get(index)} 문구입니다` : undefined}
                                     onUpdate={(newValue) => {
                                         const newNotes = [...(meta.referenceNotes || [])];
                                         newNotes[index] = newValue;
@@ -640,6 +687,13 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             >
                                 구독형 문구 불러오기
                             </button>
+                            <button
+                                type="button"
+                                onClick={() => loadNotesOfType('onprem')}
+                                className="whitespace-nowrap border-l border-purple-200 px-3.5 py-2.5 text-sm font-medium text-purple-600 transition-colors hover:bg-purple-100"
+                            >
+                                구축형 문구 불러오기
+                            </button>
                         </div>
                         <div className="relative" ref={saveChoiceRef}>
                             <button
@@ -663,7 +717,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                     className="notes-kr absolute bottom-full right-0 z-20 mb-2 w-60 rounded-xl border border-gray-200 bg-white p-2 shadow-xl"
                                 >
                                     <p className="px-2 pb-1.5 pt-1 text-xs text-gray-500">어느 요금제의 기본값으로 저장할까요?</p>
-                                    {(['prepaid', 'subscription'] as const).map(type => (
+                                    {NOTE_SET_TYPES.map(type => (
                                         <button
                                             key={type}
                                             type="button"
@@ -728,6 +782,8 @@ interface SortableNoteItemProps {
     note: string;
     index: number;
     customerName: string;
+    /** 구축형 견적이면 구축형 자리표시자에 넣을 값 */
+    noteVars?: ReferenceNoteVars;
     /** 요금제와 맞지 않는 문장이면 붙이는 표시 문구 */
     flag?: string;
     onUpdate: (value: string) => void;
@@ -740,6 +796,7 @@ const SortableNoteItem: React.FC<SortableNoteItemProps> = ({
     note,
     index,
     customerName,
+    noteVars,
     flag,
     onUpdate,
     onRemove,
@@ -757,7 +814,9 @@ const SortableNoteItem: React.FC<SortableNoteItemProps> = ({
     // shown only as a hint. Editing the substituted text used to bake the customer
     // name into the note and break the link with the customer-name field.
     const editableValue = toEditableReferenceNote(note);
-    const renderedValue = hasCustomerPlaceholder(note) ? renderReferenceNote(note, customerName) : null;
+    const showOnprem = noteVars !== undefined && hasOnpremPlaceholder(note);
+    const renderedValue =
+        hasCustomerPlaceholder(note) || showOnprem ? renderReferenceNote(note, customerName, noteVars) : null;
 
     return (
         <div
@@ -806,7 +865,14 @@ const SortableNoteItem: React.FC<SortableNoteItemProps> = ({
                     )}
                     {renderedValue !== null && (
                         <p className="px-1 text-xs text-gray-500 break-keep" data-testid={`note-rendered-${index}`}>
-                            <span className="font-medium text-purple-600">{CUSTOMER_NAME_PLACEHOLDER}</span> → 고객사명으로 표시: {renderedValue}
+                            {showOnprem ? (
+                                <span className="font-medium text-purple-600">견적서에 표시:</span>
+                            ) : (
+                                <>
+                                    <span className="font-medium text-purple-600">{CUSTOMER_NAME_PLACEHOLDER}</span> → 고객사명으로 표시:
+                                </>
+                            )}{' '}
+                            {renderedValue}
                         </p>
                     )}
                 </div>

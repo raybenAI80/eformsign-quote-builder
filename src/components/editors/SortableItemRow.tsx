@@ -7,6 +7,7 @@ import { clamp, parseNum } from '../../utils/helpers';
 import { RichTextEditor } from '../RichTextEditor';
 import { ThousandsInput } from '../common/ThousandsInput';
 import { parseThousands } from '../../utils/thousands';
+import { ONPREM_DIVISIONS, ONPREM_SECTIONS, SAAS_SECTIONS } from '../../constants';
 
 export interface SortableItemRowProps {
     item: QuoteItem;
@@ -17,6 +18,8 @@ export interface SortableItemRowProps {
     onFocus: () => void;
     isFocused: boolean;
     showDiscount?: boolean;
+    /** 구축형 견적서면 구분(운영계·개발계)·단위·협의 필요 칸을 보이고, 구분 선택 목록을 구축형 4종으로 줄인다 */
+    isOnprem?: boolean;
 }
 
 export const SortableItemRow: React.FC<SortableItemRowProps> = ({
@@ -28,6 +31,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
     onFocus,
     isFocused,
     showDiscount,
+    isOnprem = false,
 }) => {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
 
@@ -67,7 +71,16 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
         Credit: 'bg-purple-50/50',
         Service: 'bg-teal-50/50',
         Option: 'bg-amber-50/50',
+        License: 'bg-blue-50/50',
+        ThirdParty: 'bg-purple-50/50',
+        Labor: 'bg-teal-50/50',
+        Tenant: 'bg-amber-50/50',
     };
+    // 구분 선택 목록: 견적서 종류에 맞는 4종만. 지금 행의 구분이 목록 밖이면(종류를 바꾼 경우) 그 구분도 남겨 둔다.
+    const sectionOptions = categoryLabels.filter(
+        cat => (isOnprem ? ONPREM_SECTIONS : SAAS_SECTIONS).some(s => s === cat.section) || cat.section === item.section
+    );
+    const divisionListId = `onprem-divisions-${item.id}`;
     const sectionBg = sectionBgColors[item.section] || 'bg-white';
 
     const style = {
@@ -115,7 +128,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                             value={item.section}
                             onChange={e => onUpdate({ section: e.target.value as QuoteItem['section'] })}
                         >
-                            {categoryLabels.map(cat => (
+                            {sectionOptions.map(cat => (
                                 <option key={cat.section} value={cat.section}>{cat.label}</option>
                             ))}
                         </select>
@@ -144,6 +157,51 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                         </svg>
                     </button>
                 </div>
+
+                {/* 구축형 전용: 구분(운영계·개발계)·단위·협의 필요 */}
+                {isOnprem && (
+                    <div className="sm:col-span-12 flex flex-wrap items-end gap-3" data-testid="onprem-row-fields">
+                        <label className="block group/field flex-[1_1_120px] min-w-[120px]">
+                            <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                                구분
+                            </span>
+                            <input
+                                className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                                list={divisionListId}
+                                value={item.division ?? ''}
+                                onChange={e => onUpdate({ division: e.target.value })}
+                                placeholder="예: 운영계"
+                                aria-label="구분"
+                            />
+                            <datalist id={divisionListId}>
+                                {ONPREM_DIVISIONS.map(d => (
+                                    <option key={d} value={d} />
+                                ))}
+                            </datalist>
+                        </label>
+                        <label className="block group/field flex-[0.8_1_96px] min-w-[96px]">
+                            <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                                단위
+                            </span>
+                            <input
+                                className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                                value={item.unitLabel ?? ''}
+                                onChange={e => onUpdate({ unitLabel: e.target.value })}
+                                placeholder="예: 4Core"
+                                aria-label="단위"
+                            />
+                        </label>
+                        <label className="flex h-[34px] cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-600 hover:border-[var(--forcs-blue)]">
+                            <input
+                                type="checkbox"
+                                checked={item.negotiable === true}
+                                onChange={e => onUpdate({ negotiable: e.target.checked })}
+                            />
+                            협의 필요
+                            <span className="font-normal text-gray-400">(금액을 합계에서 뺍니다)</span>
+                        </label>
+                    </div>
+                )}
 
                 {/* Row 2: Qty, Price, Discount in one row */}
                 <div className="sm:col-span-12 flex flex-wrap gap-3">

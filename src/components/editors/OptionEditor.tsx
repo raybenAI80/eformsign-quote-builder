@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { QuoteMeta, QuotePreset } from '../../types';
 import { toast } from 'sonner';
 import { nf } from '../../utils/formatters';
+import { ONPREM_MAINTENANCE_RATES, ONPREM_UPDATE_INCLUDED_RATE } from '../../constants';
+import { onpremSettings } from '../../utils/onpremQuote';
 
 interface OptionEditorProps {
   meta: QuoteMeta;
@@ -27,6 +29,7 @@ const BRANDING_OPTIONS: Array<{
     { id: 'default', label: '일반 견적서', desc: '이폼사인 SaaS', icon: '📄' },
     { id: 'public', label: '공공 견적서', desc: '이폼사인 CSAP', icon: '🏛️' },
     { id: 'ai', label: 'AI 견적서', desc: 'AI 초거대 지원과제', icon: '🤖' },
+    { id: 'onprem', label: '구축형 견적서', desc: '이폼사인 On-premise', icon: '🖥️' },
   ];
 
 export const OptionEditor: React.FC<OptionEditorProps> = ({
@@ -66,11 +69,12 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
       {/* Branding Settings */}
       <section className={!isEditing ? 'opacity-60 pointer-events-none' : ''}>
         <h2 className="section-heading mb-4">브랜딩 설정</h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {BRANDING_OPTIONS.map(option => (
             <button
               key={option.id}
               type="button"
+              data-branding={option.id}
               onClick={() => setMeta(prev => ({ ...prev, brandingMode: option.id }))}
               className={`relative flex flex-col items-center justify-center rounded-xl border-2 p-4 text-center transition-all ${meta.brandingMode === option.id
                 ? 'border-[var(--forcs-blue)] bg-[var(--forcs-blue-light)] text-[var(--forcs-blue)] ring-1 ring-[var(--forcs-blue)]'
@@ -97,6 +101,7 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
             </button>
           ))}
         </div>
+        {meta.brandingMode === 'onprem' && <OnpremMaintenanceSettings meta={meta} setMeta={setMeta} />}
       </section>
 
       {/* 표시 설정 */}
@@ -153,7 +158,7 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
             </div>
             <p className="text-[11px] text-gray-500 mt-2 leading-relaxed">
               깎인 금액은 견적서에 &lsquo;단수 절사&rsquo; 항목으로 부가세 아래에 표시되며, 공급가액과 부가세는 절사 전 금액이 그대로 유지됩니다.
-              지원사업용 모드에서는 적용되지 않습니다.
+              지원사업용 모드와 구축형 견적서에는 적용되지 않습니다.
             </p>
           </div>
 
@@ -406,6 +411,92 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+/**
+ * 구축형 견적서의 유지보수 설정(견적 단위). 요율·무상 기간은 참고사항의 {유지보수요율}·{무상유지보수기간} 자리에,
+ * 연간 금액(라이선스 구분 공급가 × 요율)은 {연간유지보수비} 자리에 들어간다. 견적 합계에는 넣지 않는다.
+ */
+const OnpremMaintenanceSettings: React.FC<{
+  meta: QuoteMeta;
+  setMeta: React.Dispatch<React.SetStateAction<QuoteMeta>>;
+}> = ({ meta, setMeta }) => {
+  const { maintenanceRate, freeMaintenanceMonths } = onpremSettings(meta);
+  const isPreset = ONPREM_MAINTENANCE_RATES.includes(maintenanceRate);
+  const [customOpen, setCustomOpen] = useState(!isPreset);
+  const showCustom = customOpen || !isPreset;
+  const chip = (active: boolean) =>
+    `rounded-xl border-2 px-3 py-2 text-sm font-bold transition-all ${
+      active
+        ? 'border-[var(--forcs-blue)] bg-blue-50 text-[var(--forcs-blue)] shadow-sm'
+        : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+    }`;
+  const toInt = (raw: string, max: number): number => {
+    const n = Number(raw.replace(/[^0-9]/g, '') || '0');
+    return Math.max(0, Math.min(max, Number.isFinite(n) ? n : 0));
+  };
+  return (
+    <div className="notes-kr mt-4 rounded-2xl border border-[var(--forcs-border)] bg-white p-5 shadow-sm" data-testid="onprem-maintenance">
+      <span className="text-sm font-bold text-gray-800">구축형 유지보수</span>
+      <p className="text-xs text-gray-500 mt-0.5">
+        참고사항의 유지보수 문구에 들어갑니다. 연간 금액은 라이선스 구분 공급가에 요율을 곱한 값이며, 견적 합계에는 넣지 않습니다.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="유상 유지보수 요율">
+        {ONPREM_MAINTENANCE_RATES.map(rate => (
+          <button
+            key={rate}
+            type="button"
+            className={chip(!showCustom && maintenanceRate === rate)}
+            onClick={() => {
+              setCustomOpen(false);
+              setMeta(prev => ({ ...prev, maintenanceRate: rate }));
+            }}
+          >
+            {rate === ONPREM_UPDATE_INCLUDED_RATE ? `${rate}% (업데이트 포함)` : `${rate}%`}
+          </button>
+        ))}
+        <button type="button" className={chip(showCustom)} onClick={() => setCustomOpen(true)}>
+          직접 입력
+        </button>
+        {showCustom && (
+          <label className="flex items-center gap-1.5 text-sm text-gray-700">
+            <input
+              type="text"
+              // numeric-input-ok: 유지보수 요율(%) 0~100 정수, 천 단위 쉼표 없음
+              inputMode="numeric"
+              aria-label="유지보수 요율 직접 입력(%)"
+              className="input-field w-20 text-right"
+              value={String(maintenanceRate)}
+              onFocus={e => e.target.select()}
+              onChange={e => {
+                const rate = toInt(e.target.value, 100);
+                setMeta(prev => ({ ...prev, maintenanceRate: rate }));
+              }}
+            />
+            %
+          </label>
+        )}
+      </div>
+      <label className="mt-4 flex flex-wrap items-center gap-2 text-sm text-gray-700">
+        <span className="font-bold text-gray-800">무상 유지보수 기간</span>
+        <span>검수 후</span>
+        <input
+          type="text"
+          // numeric-input-ok: 개월 수 0~120 정수, 천 단위 쉼표 없음
+          inputMode="numeric"
+          aria-label="무상 유지보수 기간(개월)"
+          className="input-field w-20 text-right"
+          value={String(freeMaintenanceMonths)}
+          onFocus={e => e.target.select()}
+          onChange={e => {
+            const months = toInt(e.target.value, 120);
+            setMeta(prev => ({ ...prev, freeMaintenanceMonths: months }));
+          }}
+        />
+        <span>개월</span>
+      </label>
     </div>
   );
 };

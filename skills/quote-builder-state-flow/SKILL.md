@@ -107,6 +107,14 @@ vitest 통과와 배포 번들 grep 은 완료 근거가 아니다. 아래를 �
 - **세 축은 서로 다르다**: `brandingMode`(하단 종류 F1·F2), `sector`(가격 계산용), 요금제 유형(참고사항 문구용)을 하나로 합쳐 판정하지 않는다. 요금제 유형을 sector 나 brandingMode 로 추정하면 어긋난다.
 - **검증**: `node --env-file=<메인 체크아웃의 환경변수 파일> tools/verify-reference-notes.mjs <출력 폴더>`. `PW_CHROME` 에 chrome-headless-shell 경로를 주고, 이미 떠 있는 서버를 쓰려면 `QB_BASE_URL` 을 준다. 첫 화면 문구, 구독형 경고, 견적일별 600/800원, 저장 확인창, 혼합 안내, 새로고침 뒤 문구 불변, 유형별 기본값 저장·불러오기를 확인하고 하나라도 어긋나면 exit 1 이다. `verify:export` 에는 포함하지 않았다.
 
+### 5-1-1. 구축형 견적서 (`onprem`, 2026-12-15)
+
+- **네 번째 요금제 유형**: `detectPlanType` 은 category `'구축형'`(`ONPREM_CATEGORY`) 이면 `onprem` 이다. 두 유형 이상이 섞이면 혼합이다. 기본 문구는 `ONPREM_REFERENCE_NOTES`(11문장), 사용자 기본값 키는 `eformsign_custom_reference_notes_onprem` 이다(`NOTE_SET_TYPES` 에 4번째로 들어 있다).
+- **불일치 규칙**: 구축형 전용 문장(On-premise·End-User·유지보수·`{프로젝트명}`)이 SaaS 견적에 있거나, SaaS 전용 문장(클라우드 서비스 업데이트·www.eformsign.com 이용약관·전자계약 서비스 eformsign 도입·Trial 기간)이 구축형 견적에 있으면 경고한다. 문장마다 어느 유형 문구인지(`belongs`)를 들고 있고, 경고 문구는 `mismatchBelongsLabel` 이 만든다.
+- **자리표시자**: `{프로젝트명}`·`{무상유지보수기간}`·`{유지보수요율}`·`{연간유지보수비}` 는 렌더 때만 바꾼다. 바꾸는 곳은 `renderReferenceNote(note, customerName, vars)` 한 곳이고 `buildOnpremNoteVars(meta, licenseSupply)` 가 값을 만든다. 구축형이 아닌 견적서에서는 `vars` 를 넘기지 않아 글자가 그대로 남는다.
+- **세 축 규칙은 그대로다**: 구축형 출력(표·합계·머리 정보·결제 정보 숨김)은 `brandingMode === 'onprem'` 하나로 판정한다. 품목 category 로 출력 종류를 추정하지 않는다. 계산 옵션은 `quoteCalcOptions(meta)` 를 거쳐야 한다(`calculateQuote` 호출 5곳이 모두 이 함수를 쓴다). 구축형은 고객 구분 `general`·지원율 0·끝전 절사 0 으로 고정한다.
+- **검증**: `tools/verify-onprem.mjs`(verify:export 12단계). 기능 지도 4-3절에 화면·저장 규칙을 적었다.
+
 ## 6. PDF 저장 방식 (한 장 / 여러 쪽)
 
 - **상태**: `pdfLayout`('fit' 기본 | 'paged')은 `App.tsx` 상태이고 사용자 기기 localStorage(`eformsign_quote_pdf_layout`, `src/utils/pdfLayoutPref.ts`)에만 기억한다. 견적 데이터(meta·items)·저장 견적에는 들어가지 않는다. 초기화 버튼은 이 설정을 건드리지 않는다.
@@ -136,7 +144,7 @@ PDF·PNG 저장, 화질 상수, 쪽 나눔, 결제 정보·직인·하단 표시
 |---|---|---|
 | 숫자 입력칸 추가·수정 | `ThousandsInput` 사용(날 `<input inputMode="numeric">` 금지, 퍼센트처럼 쉼표가 필요 없으면 윗줄에 `// numeric-input-ok: <이유>`). 정적 검사 `src/__guards__/guards.test.ts` + `tools/verify-thousands-input.mjs` + `tools/verify-input-width.mjs` | `2,00000` 같은 쉼표 깨짐, 칸 너비 잘림 |
 | 숫자·날짜를 글자로 만드는 코드 | 인자 없는 `toLocaleString()`·`toLocaleDateString()` 금지. 숫자는 `nf`·`formatThousands`·`toKRW`, 날짜는 `'ko-KR'` 명시(같은 정적 검사) | 브라우저 언어에 따라 달라지는 표기 |
-| PDF·PNG·인쇄·CSS 로드·`html2canvas`·`@media print` | `npm run verify:export` 11종 전부(styles·print·sumarea·savedquotes 포함, 약 9분). PR 에서는 CI 의 `export` job 이 같은 11종을 돌린다(`export-pipeline.md` 5절 CI). 로컬에서 먼저 돌려 두면 CI 실패를 줄인다. 개발 서버는 CSS 를 `<style>` 로 넣으므로 빌드 번들이 필요한 인쇄는 `node tools/verify-print.mjs --targets dev,build` 도 | 옛 해시 CSS 404 로 서식 누락, 인쇄 빈 쪽 |
+| PDF·PNG·인쇄·CSS 로드·`html2canvas`·`@media print` | `npm run verify:export` 12종 전부(styles·print·sumarea·savedquotes·onprem 포함, 약 9분). PR 에서는 CI 의 `export` job 이 같은 12종을 돌린다(`export-pipeline.md` 5절 CI). 로컬에서 먼저 돌려 두면 CI 실패를 줄인다. 개발 서버는 CSS 를 `<style>` 로 넣으므로 빌드 번들이 필요한 인쇄는 `node tools/verify-print.mjs --targets dev,build` 도 | 옛 해시 CSS 404 로 서식 누락, 인쇄 빈 쪽 |
 | 저장된 견적서(멀티 견적) 저장·불러오기·병합, `eq_saved_quotes` 형식, PDF 글자 층(`textExtractor`) | `src/utils/savedQuotesStorage.test.ts`·`src/hooks/useSavedQuotes.test.ts`·`src/utils/textExtractor.test.ts` + `node tools/verify-saved-quotes.mjs`(`verify:export` 의 `savedquotes`). 저장소 읽기는 반드시 `loadFromStorage`(검증 통과분만), 쓰기는 `commitSavedQuotes`(쓰기 직전 재읽기·실패 시 상태 불변) 로만 | 깨진 저장소로 흰 화면, 저장 실패를 성공으로 안내, 탭 간 덮어쓰기, 한도(현재 50개) 초과 시 말없이 삭제, PDF 글자 검색 공백 누락(함정 15) |
 | 컴포넌트·기능·파일 추가·삭제 | `node tools/check-unused-modules.mjs`(테스트도 같은 검사를 한다). 그리고 **그 기능을 부르는 버튼·메뉴가 화면에 실제로 있는가**를 앱에서 눌러 확인. 파일이 import 되어도 그 import 가 죽은 코드 안이면 검사를 통과한다 | 화면에서 도달 불가한 죽은 코드를 기능으로 오인(CSV 내보내기·SummaryBar 사건) |
 | 병합 후 | `node tools/check-prod-deploy.mjs --sha <병합 커밋> --expect "<문구>"`. 기대 문자열은 **이번 변경에만 있는 JS 문자열**(UI 문구)을 쓴다. CSS 만 바뀐 변경은 JS 번들에 새 문자열이 없으므로 `--expect` 가 의미 없다: 이 경우 새 CSS 클래스명이 들어 있는 CSS 번들을 직접 확인하거나 배포 상태(Vercel success)만 확인한다 | "배포됐을 것"이라는 추측 |
