@@ -10,6 +10,8 @@ import {
   onpremLayoutItem,
   type OnpremLayoutId,
   ONPREM_DEFAULT_SECTION_NOTES,
+  ONPREM_MAINTENANCE_NOTE,
+  ONPREM_MAINTENANCE_NOTE_UPDATE_INCLUDED,
   SAAS_SECTIONS,
   ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
   ONPREM_DEFAULT_MAINTENANCE_RATE,
@@ -164,7 +166,10 @@ export const onpremSettings = (
       : ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
 });
 
-/** 연간 유지보수비 = 라이선스 구분 공급가 × 요율. 견적 합계에는 넣지 않는다(참고사항 문구에만 쓴다). */
+/**
+ * 연간 유지보수비 = 라이선스 구분 공급가 × 요율. 견적 합계에는 넣지 않는다.
+ * 지금 기본 문구에는 금액이 없다(2026-12-15). 옛 문구·사용자 문구의 {연간유지보수비} 자리에만 쓰이므로 지우지 않는다.
+ */
 export const annualMaintenanceAmount = (licenseSupply: number, rate: number): number =>
   Math.round((licenseSupply * rate) / 100);
 
@@ -190,6 +195,9 @@ export const buildOnpremNoteVars = (
     freeMaintenance: freeMaintenanceText(s.freeMaintenanceMonths),
     maintenanceRate: maintenanceRateText(s.maintenanceRate),
     annualMaintenance: annualMaintenanceText(annualMaintenanceAmount(licenseSupply, s.maintenanceRate)),
+    ...(s.maintenanceRate === ONPREM_UPDATE_INCLUDED_RATE
+      ? { wholeNote: { from: ONPREM_MAINTENANCE_NOTE, to: ONPREM_MAINTENANCE_NOTE_UPDATE_INCLUDED } }
+      : {}),
   };
 };
 

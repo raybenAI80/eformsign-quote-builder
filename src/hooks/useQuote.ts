@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { restoreCustomerPlaceholders } from '../utils/referenceNotes';
-import { alignNotesWithBranding, notesForType } from '../utils/referenceNoteSets';
+import { alignNotesWithBranding, migrateLegacyOnpremNotes, notesForType } from '../utils/referenceNoteSets';
 import {
   QuoteItem,
   QuoteMeta,
@@ -269,8 +269,9 @@ const ensureMetaDefaults = (meta: QuoteMeta & { aiBranding?: boolean }, items?: 
   const defaultNotes = brandingMode === 'onprem' ? notesForType('onprem') : [...DEFAULT_REFERENCE_NOTES];
   // Notes saved by the old editor may have the customer name baked in; restore the placeholder
   // (uses this meta's own customerName, so it runs before normalizeRestoredMeta clears it).
+  // PR #29 의 옛 유지보수 기본 문구(연간 금액 포함)와 글자 그대로 같은 줄만 지금 기본 문구로 바꾼다(2026-12-15).
   const referenceNotes = meta.referenceNotes?.length
-    ? restoreCustomerPlaceholders(meta.referenceNotes, meta.customerName) ?? meta.referenceNotes
+    ? migrateLegacyOnpremNotes(restoreCustomerPlaceholders(meta.referenceNotes, meta.customerName) ?? meta.referenceNotes)
     : defaultNotes;
   return {
     ...meta,

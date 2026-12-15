@@ -154,7 +154,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
     const mismatches = useMemo(() => findMismatchedNotes(notes, planType), [notes, planType]);
     const mismatchBelongs = useMemo(() => new Map(mismatches.map(m => [m.index, m.belongs])), [mismatches]);
     const isOnprem = meta.brandingMode === 'onprem';
-    // 구축형 자리표시자({프로젝트명}·{연간유지보수비} 등)를 편집 칸 아래에 미리 보여 줄 값. 미리보기와 같은 계산을 쓴다.
+    // 구축형 자리표시자({프로젝트명}·{유지보수요율} 등)를 편집 칸 아래에 미리 보여 줄 값. 미리보기와 같은 계산을 쓴다.
     const onpremNoteVars: ReferenceNoteVars | undefined = useMemo(() => {
         const calc = calculateQuote(items, meta.vatRate, quoteCalcOptions(meta));
         return buildOnpremNoteVars(meta, calculateOnpremQuote({ calculation: calc }).licenseSupply);

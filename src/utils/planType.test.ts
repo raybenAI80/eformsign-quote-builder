@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { notePlanType, detectPlanType, detectSubscriptionTiers, findMismatchedNotes, isPersonalOnlySubscription, mismatchBelongsLabel, mixedPlanLabel, planBadgeLabel, referenceNoteTierMode } from './planType';
-import { ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
+import { ONPREM_MAINTENANCE_NOTE, ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
 
 const item = (category: string) => ({ category });
 
@@ -118,6 +118,11 @@ describe('구축형(onprem) 요금제 유형', () => {
 
   it('구축형 견적에서 기본 세트는 경고가 없다', () => {
     expect(findMismatchedNotes(ONPREM_REFERENCE_NOTES, 'onprem')).toEqual([]);
+  });
+
+  it('새 유지보수 기본 문구는 SaaS 견적에서 구축형 문장으로 잡힌다', () => {
+    const found = findMismatchedNotes([ONPREM_MAINTENANCE_NOTE], 'prepaid');
+    expect(found.map(f => f.belongs)).toEqual(['구축형']);
   });
 
   it('구축형 견적에 남은 충전형 세트 문장은 유형별 이름이 붙는다(충전형·SaaS)', () => {

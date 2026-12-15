@@ -12,11 +12,12 @@ import {
   builtInNotes,
   notesForType,
   readCustomNotes,
+  migrateLegacyOnpremNotes,
   sameNotes,
   writeCustomNotes,
 } from './referenceNoteSets';
 import type { QuoteMeta } from '../types';
-import { DEFAULT_REFERENCE_NOTES, ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
+import { DEFAULT_REFERENCE_NOTES, ONPREM_LEGACY_MAINTENANCE_NOTE, ONPREM_MAINTENANCE_NOTE, ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
 
 describe('reference note defaults', () => {
   it('DEFAULT_REFERENCE_NOTES is the prepaid set; subscription has 9 lines', () => {
@@ -192,5 +193,22 @@ describe('alignNotesWithBranding', () => {
     const same = m('onprem', [...ONPREM_REFERENCE_NOTES]);
     expect(withBrandingNotes(same, [])).toBe(same);
     expect(withBrandingNotes(m('onprem', [...PREPAID_REFERENCE_NOTES]), []).referenceNotes).toEqual([...ONPREM_REFERENCE_NOTES]);
+  });
+});
+
+describe('migrateLegacyOnpremNotes (2026-12-15 유지보수 문구 교체)', () => {
+  beforeEach(() => localStorage.clear());
+  it('옛 기본 문구와 글자 그대로 같은 줄만 바꾼다', () => {
+    expect(migrateLegacyOnpremNotes(['가상 1', ONPREM_LEGACY_MAINTENANCE_NOTE])).toEqual(['가상 1', ONPREM_MAINTENANCE_NOTE]);
+    const same = ['가상 1', `${ONPREM_LEGACY_MAINTENANCE_NOTE} `];
+    expect(migrateLegacyOnpremNotes(same)).toBe(same);
+  });
+  it('사용자 구축형 기본값(localStorage)에 든 옛 문구도 읽을 때 바꾼다', () => {
+    localStorage.setItem(CUSTOM_NOTES_KEYS.onprem, JSON.stringify(['가상 1', ONPREM_LEGACY_MAINTENANCE_NOTE]));
+    expect(readCustomNotes('onprem')).toEqual(['가상 1', ONPREM_MAINTENANCE_NOTE]);
+  });
+  it('기본 세트에는 새 문구가 들어 있고 옛 문구는 없다', () => {
+    expect(ONPREM_REFERENCE_NOTES).toContain(ONPREM_MAINTENANCE_NOTE);
+    expect(ONPREM_REFERENCE_NOTES).not.toContain(ONPREM_LEGACY_MAINTENANCE_NOTE);
   });
 });

@@ -1,5 +1,12 @@
 // Per-plan-type reference-note sets (충전형·구독형·구축형): built-in text and the user's saved custom set (browser localStorage).
-import { ONPREM_OPTIONAL_NOTES, ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
+import {
+  ONPREM_LEGACY_MAINTENANCE_NOTE,
+  ONPREM_MAINTENANCE_NOTE,
+  ONPREM_OPTIONAL_NOTES,
+  ONPREM_REFERENCE_NOTES,
+  PREPAID_REFERENCE_NOTES,
+  SUBSCRIPTION_REFERENCE_NOTES,
+} from '../constants';
 import type { QuoteItem, QuoteMeta } from '../types';
 import { presentPlanTypes } from './planType';
 import { restoreCustomerPlaceholders, toEditableReferenceNote } from './referenceNotes';
@@ -38,10 +45,19 @@ const readKey = (key: string): string[] | null => {
   }
 };
 
+/**
+ * PR #29(2026-12-15)의 유지보수 기본 문구와 글자 그대로 같은 줄만 지금 기본 문구로 바꾼다. 고친 문구는 그대로 둔다.
+ * 바꿀 줄이 없으면 같은 배열을 돌려준다.
+ */
+export const migrateLegacyOnpremNotes = (notes: string[]): string[] =>
+  notes.includes(ONPREM_LEGACY_MAINTENANCE_NOTE)
+    ? notes.map(n => (n === ONPREM_LEGACY_MAINTENANCE_NOTE ? ONPREM_MAINTENANCE_NOTE : n))
+    : notes;
+
 /** The saved custom set for a type, or null when none (or the stored value is broken). */
 export const readCustomNotes = (type: NoteSetType): string[] | null => {
   const own = readKey(CUSTOM_NOTES_KEYS[type]);
-  if (own) return own;
+  if (own) return type === 'onprem' ? migrateLegacyOnpremNotes(own) : own;
   return type === 'prepaid' ? readKey(LEGACY_CUSTOM_NOTES_KEY) : null;
 };
 

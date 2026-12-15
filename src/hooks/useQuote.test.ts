@@ -5,6 +5,8 @@ import {
     DEFAULT_REFERENCE_NOTES,
     DEFAULT_CATEGORY_LABELS,
     ONPREM_REFERENCE_NOTES,
+    ONPREM_LEGACY_MAINTENANCE_NOTE,
+    ONPREM_MAINTENANCE_NOTE,
     ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
     ONPREM_DEFAULT_MAINTENANCE_RATE,
     ONPREM_DEFAULT_PAYMENT_TERMS,
@@ -786,6 +788,16 @@ describe('normalizeRestoredMeta 구축형 참고사항', () => {
     it('손으로 고친 참고사항은 그대로 둔다', () => {
         const edited = [...DEFAULT_REFERENCE_NOTES, '가상 추가 문장'];
         const restored = normalizeRestoredMeta({ ...createDefaultMeta(), brandingMode: 'onprem', referenceNotes: edited });
+        expect(restored.referenceNotes).toEqual(edited);
+    });
+    it('PR #29 때 저장한 옛 유지보수 기본 문구는 지금 기본 문구로 바뀌고, 나머지 줄은 그대로다', () => {
+        const saved = ONPREM_REFERENCE_NOTES.map(n => (n === ONPREM_MAINTENANCE_NOTE ? ONPREM_LEGACY_MAINTENANCE_NOTE : n));
+        const restored = normalizeRestoredMeta({ ...createDefaultMeta(), brandingMode: 'onprem', referenceNotes: [...saved, '가상 추가 문장'] }, []);
+        expect(restored.referenceNotes).toEqual([...ONPREM_REFERENCE_NOTES, '가상 추가 문장']);
+    });
+    it('옛 유지보수 문구를 한 글자라도 고쳤으면 바꾸지 않는다', () => {
+        const edited = ONPREM_REFERENCE_NOTES.map(n => (n === ONPREM_MAINTENANCE_NOTE ? `${ONPREM_LEGACY_MAINTENANCE_NOTE} 가상` : n));
+        const restored = normalizeRestoredMeta({ ...createDefaultMeta(), brandingMode: 'onprem', referenceNotes: edited }, []);
         expect(restored.referenceNotes).toEqual(edited);
     });
     it('일반용 + 고치지 않은 구축형 문구는 SaaS 세트로 바뀐다', () => {
