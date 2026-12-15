@@ -378,6 +378,10 @@ function QuoteBuilder() {
             showDiscount={meta.showDiscount}
             sector={meta.sector}
             isOnprem={meta.brandingMode === 'onprem'}
+            sectionNotes={meta.onpremSectionNotes}
+            onSectionNotesChange={(section, text) =>
+              actions.setMeta(prev => ({ ...prev, onpremSectionNotes: { ...prev.onpremSectionNotes, [section]: text } }))
+            }
             onSectorChange={(s) => actions.setMeta(prev => ({ ...prev, sector: s }))}
             subsidyRate={meta.subsidyRate}
             onSubsidyRateChange={(rate) => actions.setMeta(prev => ({ ...prev, subsidyRate: rate }))}

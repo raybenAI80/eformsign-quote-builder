@@ -713,3 +713,20 @@ describe('mergeCategoryLabels (옛 저장본의 구분 이름)', () => {
         expect(mergeCategoryLabels(undefined)).toEqual(DEFAULT_CATEGORY_LABELS);
     });
 });
+
+describe('구축형 구분별 참고 문구(onpremSectionNotes) 분류', () => {
+    const custom = { License: '! 가상 라이선스 문구', Labor: '' };
+    it('견적 내용이라 초기화하면 기본값(키 없음)으로 돌아간다', () => {
+        expect(buildResetMeta({ ...createDefaultMeta(), onpremSectionNotes: custom }).onpremSectionNotes).toBeUndefined();
+    });
+    it('앱 로드 복원에서는 유지된다', () => {
+        expect(normalizeRestoredMeta({ ...createDefaultMeta(), onpremSectionNotes: custom }).onpremSectionNotes).toEqual(custom);
+    });
+    it('품목 비고·등급은 계산에 영향이 없고 그대로 남는다', () => {
+        const items = [{ id: 'l1', section: 'Labor' as const, category: '구축형', item: '가상 용역', unitLabel: 'M/M', qty: 2.5, unitPrice: 10000000, discountPct: 0, notes: '', grade: '특급', remark: '* 비상주' }];
+        const r = calculateQuote(items, 10, quoteCalcOptions({ ...createDefaultMeta(), brandingMode: 'onprem' }));
+        expect(r.offerSum).toBe(25000000);
+        expect(r.rows[0].grade).toBe('특급');
+        expect(r.rows[0].remark).toBe('* 비상주');
+    });
+});

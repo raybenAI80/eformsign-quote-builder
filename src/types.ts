@@ -8,6 +8,10 @@ export interface QuoteItem {
   division?: string;
   /** 금액을 「협의 필요」로 표시하는 행. 계산에서 정가·공급가를 0원으로 보고 합계에서 뺀다. */
   negotiable?: boolean;
+  /** 구축형 인건비 행의 「등급」(특급·고급·중급·초급 또는 직접 입력). 수량은 M/M(소수 1자리)로 쓴다. */
+  grade?: string;
+  /** 구축형 표의 「비고」 칸(여러 줄, 일반 글자). 줄 앞 「!」는 빨간 글자로 강조한다. SaaS 견적서에는 나오지 않는다. */
+  remark?: string;
   item: string;
   unitLabel: string;
   qty: number;
@@ -71,7 +75,15 @@ export interface QuoteMeta {
   maintenanceRate?: number;
   /** 구축형 무상 유지보수 기간(개월, 견적 단위 설정) */
   freeMaintenanceMonths?: number;
+  /**
+   * 구축형 구분별 참고 문구(구분 표 바로 아래에 보인다, 여러 줄). 견적 내용이라 초기화 때 기본값으로 돌아가고 복원 때 유지된다.
+   * 키가 없으면 기본 문구, 빈 문자열이면 보이지 않는다. 줄 앞 「!」는 강조.
+   */
+  onpremSectionNotes?: Partial<Record<OnpremSectionKey, string>>;
 }
+
+/** 구축형 구분 키(constants.ts ONPREM_SECTIONS 와 같은 값) */
+export type OnpremSectionKey = 'License' | 'ThirdParty' | 'Labor' | 'Tenant';
 
 export interface CalculatedRow extends QuoteItem {
   msrp: number;

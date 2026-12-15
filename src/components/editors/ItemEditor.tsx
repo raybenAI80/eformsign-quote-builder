@@ -15,7 +15,8 @@ import {
 } from '@dnd-kit/sortable';
 import { AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
-import { QuoteItem, CalculationResult } from '../../types';
+import type { QuoteItem, CalculationResult, OnpremSectionKey, QuoteMeta } from '../../types';
+import { onpremSectionNote } from '../../utils/onpremQuote';
 import { ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection } from '../../constants';
 import { toKRW } from '../../utils/formatters';
 import { SortableItemRow } from './SortableItemRow';
@@ -67,6 +68,9 @@ interface ItemEditorProps {
   sector?: 'general' | 'public' | 'subsidy';
   /** 구축형 견적서(brandingMode 'onprem')면 구축형 빠른 추가만 보이고 고객 구분 탭·지원율 입력은 숨긴다 */
   isOnprem?: boolean;
+  /** 구축형 구분별 참고 문구(meta.onpremSectionNotes)와 바꾸는 함수 */
+  sectionNotes?: QuoteMeta['onpremSectionNotes'];
+  onSectionNotesChange?: (section: OnpremSectionKey, text: string) => void;
   onSectorChange?: (sector: 'general' | 'public' | 'subsidy') => void;
   subsidyRate?: number;
   onSubsidyRateChange?: (rate: number) => void;
@@ -82,6 +86,8 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
   showDiscount,
   sector,
   isOnprem = false,
+  sectionNotes,
+  onSectionNotesChange,
   onSectorChange,
   subsidyRate,
   onSubsidyRateChange,
@@ -316,6 +322,25 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                     </div>
                   </div>
                 ))}
+                {ONPREM_SECTIONS.filter(sec => items.some(it => it.section === sec)).length > 0 && (
+                  <div className="space-y-3 border-t border-gray-100 pt-4" data-testid="onprem-section-notes">
+                    <h4 className="text-xs font-bold tracking-wider text-gray-500">구분 표 아래 참고 문구</h4>
+                    {ONPREM_SECTIONS.filter(sec => items.some(it => it.section === sec)).map(sec => (
+                      <label key={sec} className="block">
+                        <span className="mb-1 block text-[11px] font-semibold text-gray-500">{getLabel(sec)}</span>
+                        <textarea
+                          className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                          rows={3}
+                          value={onpremSectionNote(sectionNotes, sec)}
+                          onChange={e => onSectionNotesChange?.(sec, e.target.value)}
+                          placeholder="비워 두면 견적서에 나오지 않습니다"
+                          data-section-note={sec}
+                        />
+                      </label>
+                    ))}
+                    <p className="text-[11px] text-gray-400">줄 앞에 ! 를 붙이면 견적서에서 빨간 글자로 강조합니다.</p>
+                  </div>
+                )}
               </div>
             ) : (
             <div className="space-y-6">

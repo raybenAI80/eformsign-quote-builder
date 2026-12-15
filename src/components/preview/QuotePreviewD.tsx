@@ -1,6 +1,6 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toKRW, nf } from '../../utils/formatters';
-import type { CalculatedRow } from '../../types';
+import type { CalculatedRow, QuoteMeta } from '../../types';
 import { SUPPLIER_PROFILE } from '../../constants';
 import { renderReferenceNote } from '../../utils/referenceNotes';
 import {
@@ -24,6 +24,10 @@ import {
   formatOnpremQuoteAmount,
   onpremSettings,
   toKoreanAmountWords,
+  emphasizeHtmlLines,
+  isOnpremSection,
+  onpremSectionNote,
+  splitNoteLines,
   type OnpremGroup,
 } from '../../utils/onpremQuote';
 import './quotePreviewD.css';
@@ -32,7 +36,11 @@ import './quotePreviewD.css';
 type RenderRow =
   | { key: string; type: 'cat'; label: string; cont?: boolean }
   | { key: string; type: 'item'; row: CalculatedRow }
-  | { key: string; type: 'sub'; label: string; amount: number | null };
+  | { key: string; type: 'sub'; label: string; amount: number | null }
+  /** 구축형 인건비 구분의 열 이름 행(구분·항목·등급·M/M·공급단가·할인율·최종 공급가·비고) */
+  | { key: string; type: 'laborHead' }
+  /** 구축형 구분 표 바로 아래의 참고 문구 */
+  | { key: string; type: 'secNote'; text: string };
 
 const flattenGroups = (groups: CategoryGroup[]): RenderRow[] =>
   groups.flatMap(({ section, label, rows }): RenderRow[] => [
@@ -41,15 +49,33 @@ const flattenGroups = (groups: CategoryGroup[]): RenderRow[] =>
   ]);
 
 /** 구축형: 「① 라이선스(영구)」 구분 행 → 품목 행 → 「① 소계 (VAT 별도)」 행. 쪽 나누기는 같은 행 목록을 쓴다. */
-const flattenOnpremGroups = (groups: OnpremGroup[]): RenderRow[] =>
-  groups.flatMap(({ section, label, no, rows, subtotal }): RenderRow[] => [
-    { key: `cat-${section}`, type: 'cat', label: `${no} ${label}` },
-    ...rows.map((row): RenderRow => ({ key: row.id, type: 'item', row })),
-    { key: `sub-${section}`, type: 'sub', label: `${no} 소계 (VAT 별도)`, amount: subtotal },
-  ]);
+const flattenOnpremGroups = (groups: OnpremGroup[], sectionNotes: QuoteMeta['onpremSectionNotes']): RenderRow[] =>
+  groups.flatMap(({ section, label, no, rows, subtotal }): RenderRow[] => {
+    const note = isOnpremSection(section) ? onpremSectionNote(sectionNotes, section) : '';
+    return [
+      { key: `cat-${section}`, type: 'cat', label: `${no} ${label}` },
+      ...(section === 'Labor' ? [{ key: 'labor-head', type: 'laborHead' } as const] : []),
+      ...rows.map((row): RenderRow => ({ key: row.id, type: 'item', row })),
+      { key: `sub-${section}`, type: 'sub', label: `${no} 소계 (VAT 별도)`, amount: subtotal },
+      ...(splitNoteLines(note).length ? [{ key: `note-${section}`, type: 'secNote', text: note } as const] : []),
+    ];
+  });
 
-const buildRenderRows = (model: ReturnType<typeof getPreviewModel>): RenderRow[] =>
-  model.onprem ? flattenOnpremGroups(model.onprem.groups) : flattenGroups(model.groups);
+const buildRenderRows = (model: ReturnType<typeof getPreviewModel>, meta: QuoteMeta): RenderRow[] =>
+  model.onprem ? flattenOnpremGroups(model.onprem.groups, meta.onpremSectionNotes) : flattenGroups(model.groups);
+
+/** 여러 줄 글(비고·구분 참고 문구). 「!」 줄은 강조 span 으로 그린다. */
+const NoteLines: React.FC<{ text: string | undefined; className?: string }> = ({ text, className }) => {
+  const lines = splitNoteLines(text);
+  if (!lines.length) return null;
+  return (
+    <div className={className}>
+      {lines.map((l, i) => (
+        <div key={i} className={l.emphasis ? 'qd-em' : undefined}>{l.text || '\u00a0'}</div>
+      ))}
+    </div>
+  );
+};
 
 /** 「금 이억오천삼백만 원정 (253,000,000) / VAT 포함」. 괄호 숫자는 한 줄로 묶는다. */
 const OnpremAmountText: React.FC<{ amount: number }> = ({ amount }) => (
@@ -105,12 +131,12 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
     contactEmailText,
     hasContactPhone,
   } = model;
-  const renderRows = rowsProp ?? buildRenderRows(model);
+  const renderRows = rowsProp ?? buildRenderRows(model, meta);
   const onpremInfo = onprem ? onpremSettings(meta) : null;
   // 구독형이 Personal 뿐이면 Personal 수치로, Business 와 Personal 이 함께 있으면 두 수치를 나란히 렌더 때 보인다(저장 문구는 그대로)
   const noteTier = referenceNoteTierMode(calculation.rows);
 
-  const colSpan = (onprem ? 6 : 4) + (showRowDiscount ? 1 : 0);
+  const colSpan = (onprem ? 7 : 4) + (showRowDiscount ? 1 : 0);
   const sealSize = meta.sealSize ?? 48;
 
   const renderTitle = () => {
@@ -262,6 +288,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
               <col style={{ width: '58px' }} />
               <col style={{ width: '132px' }} />
               {showRowDiscount && <col style={{ width: '68px' }} />}
+              <col style={{ width: '140px' }} />
               <col style={{ width: '150px' }} />
             </colgroup>
           ) : (
@@ -283,6 +310,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
                 <th>{LABELS.opPrice}</th>
                 {showRowDiscount && <th>{discountLabel}</th>}
                 <th>{LABELS.opAmount}</th>
+                <th className="qd-op-l">{LABELS.opRemark}</th>
               </tr>
             ) : (
               <tr>
@@ -298,8 +326,26 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
             {renderRows.map(r =>
               r.type === 'sub' ? (
                 <tr key={r.key} className="qd-op-sub">
-                  <td colSpan={colSpan - 1}>{r.label}</td>
+                  <td colSpan={colSpan - 2}>{r.label}</td>
                   <td className="qd-r qd-num qd-amt">{r.amount === null ? '협의 필요' : nf.format(r.amount)}</td>
+                  <td />
+                </tr>
+              ) : r.type === 'laborHead' ? (
+                <tr key={r.key} className="qd-op-lhead" data-testid="onprem-labor-head">
+                  <td>{LABELS.opDivision}</td>
+                  <td>{LABELS.itemDesc}</td>
+                  <td className="qd-op-c">{LABELS.opGrade}</td>
+                  <td className="qd-r">{LABELS.opMm}</td>
+                  <td className="qd-r">{LABELS.opLaborPrice}</td>
+                  {showRowDiscount && <td className="qd-r">{discountLabel}</td>}
+                  <td className="qd-r">{LABELS.opLaborAmount}</td>
+                  <td>{LABELS.opRemark}</td>
+                </tr>
+              ) : r.type === 'secNote' ? (
+                <tr key={r.key} className="qd-op-secnote" data-testid="onprem-section-note">
+                  <td colSpan={colSpan}>
+                    <NoteLines text={r.text} />
+                  </td>
                 </tr>
               ) : r.type === 'cat' ? (
                 <tr key={r.key} className="qd-cat">
@@ -319,10 +365,10 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
                         <td className="qd-item">
                           <b>{row.item}</b>
                           {noteHtml && (
-                            <div className="qd-note" dangerouslySetInnerHTML={{ __html: normalizeRichText(noteHtml) }} />
+                            <div className="qd-note" dangerouslySetInnerHTML={{ __html: emphasizeHtmlLines(normalizeRichText(noteHtml)) }} />
                           )}
                         </td>
-                        <td className="qd-op-c">{row.unitLabel}</td>
+                        <td className="qd-op-c">{row.section === 'Labor' ? row.grade ?? '' : row.unitLabel}</td>
                         <td className="qd-r qd-num">{nf.format(row.qty)}</td>
                         <td className="qd-r qd-num qd-amt">
                           {row.negotiable ? '-' : typeof row.unitPrice === 'number' ? nf.format(row.unitPrice) : row.unitPrice || '-'}
@@ -332,6 +378,9 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
                         )}
                         <td className="qd-r qd-num qd-amt">
                           {row.negotiable ? '협의 필요' : isAmountBlank(row) ? '-' : <b>{nf.format(row.offerPrice)}</b>}
+                        </td>
+                        <td className="qd-op-rmk">
+                          <NoteLines text={row.remark} />
                         </td>
                       </tr>
                     );
@@ -533,7 +582,7 @@ const PagedQuotePreview: React.FC<PreviewPanelProps> = props => {
   const { meta, calculation, categoryLabels, forExport } = props;
   const measurerRef = useRef<HTMLDivElement>(null);
   const model = getPreviewModel(meta, calculation, categoryLabels);
-  const rows = useMemo(() => buildRenderRows(model), [model]);
+  const rows = useMemo(() => buildRenderRows(model, meta), [model, meta]);
   const [layout, setLayout] = useState<{ specs: PageSpec[]; rowCount: number } | null>(null);
 
   const measure = useCallback(() => {

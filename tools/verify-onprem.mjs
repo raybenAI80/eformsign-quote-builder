@@ -1,6 +1,7 @@
 // 구축형(On-premise) 견적서 브라우저 시나리오 검증.
 // 옵션 탭 「구축형 견적서」 선택 → 프로젝트명 입력 → 항목 탭 구축형 빠른 추가(운영계·개발계 라이선스, 연동 인건비=협의 필요)
-// → 할인율·수량 입력 → 구축형 참고사항 불러오기 → 미리보기(제목·머리 견적금액·구분 소계·총계·협의 필요·결제 정보 없음·F1 하단·금액 한 줄)
+// → 할인율·수량 입력, 인건비 행 등급·M/M(소수)·단가, 비고(강조 줄 포함), 구분 아래 참고 문구(강조 줄 추가) → 구축형 참고사항 불러오기
+// → 미리보기(제목·머리 견적금액·구분 소계·총계·협의 필요·인건비 열 이름 행·비고 칸·구분 참고 문구·강조 빨강·결제 정보 없음·F1 하단·금액 한 줄)
 // → PDF·PNG 저장 → PDF 글자 대조. 기대와 다르면 exit 1.
 // 실행: PW_CHROME=<chrome-headless-shell.exe> node --env-file=<.env> --env-file=<.env.local> tools/verify-onprem.mjs <출력 폴더>
 //   (QB_BASE_URL 이 있으면 vite 를 새로 띄우지 않는다. verify:export 가 쓴다)
@@ -20,10 +21,16 @@ const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 // 기대값 (구현을 import 하지 않고 따로 적는다)
 const PROJECT = '가상 전자계약 플랫폼 구축';
-// 운영계 2억 × 2 × (1-50%) = 2억, 개발계 2억 × 1 × (1-85%) = 3천만, 연동 인건비 = 협의 필요(합계 제외)
-const SUPPLY = '230,000,000';
-const GRAND = '253,000,000';
-const HEAD_AMOUNT = `금 이억오천삼백만 원정 (${GRAND}) / VAT 포함`;
+// 운영계 2억 × 2 × (1-50%) = 2억, 개발계 2억 × 1 × (1-85%) = 3천만 → 라이선스 소계 2.3억
+// 인건비: 연동 1행 = 협의 필요(합계 제외), 2행 = 특급 2.5 M/M × 12,000,000 = 3천만
+const LICENSE_SUB = '230,000,000';
+const LABOR_SUB = '30,000,000';
+const SUPPLY = '260,000,000';
+const GRAND = '286,000,000';
+const HEAD_AMOUNT = `금 이억팔천육백만 원정 (${GRAND}) / VAT 포함`;
+const REMARK_EM = '이중화 서버 기준'; // 「! 이중화 서버 기준」으로 넣어 강조
+const SECTION_EM = '가상 강조 참고 줄';
+const EM_COLOR = 'rgb(198, 40, 40)';
 const ANNUAL = '약 34,500,000원'; // 라이선스 공급가 2.3억 × 15%
 
 function pdfText(file) {
@@ -58,7 +65,13 @@ const readPaper = (page, root) => page.evaluate(root => {
     headers: [...paper.querySelectorAll('table.qd-op thead th')].map(th => th.textContent.trim()),
     cats: [...paper.querySelectorAll('table.qd-op tr.qd-cat td')].map(td => td.textContent.trim()),
     subs: [...paper.querySelectorAll('table.qd-op tr.qd-op-sub')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim()),
-    negotiableAmount: paper.querySelector('table.qd-op tr[data-negotiable="true"] td:last-child')?.textContent?.trim() ?? null,
+    negotiableAmount: [...paper.querySelectorAll('table.qd-op tr[data-negotiable="true"] td.qd-amt')].pop()?.textContent?.trim() ?? null,
+    laborHead: paper.querySelector('[data-testid="onprem-labor-head"]')?.innerText?.replace(/\s+/g, ' ').trim() ?? null,
+    grades: [...paper.querySelectorAll('table.qd-op tbody tr:not(.qd-cat) td.qd-op-c')].map(td => td.textContent.trim()),
+    qtys: [...paper.querySelectorAll('table.qd-op tbody tr td:nth-child(4)')].map(td => td.textContent.trim()),
+    remarks: [...paper.querySelectorAll('table.qd-op td.qd-op-rmk')].map(td => td.innerText.trim()).filter(Boolean),
+    sectionNotes: [...paper.querySelectorAll('[data-testid="onprem-section-note"]')].map(tr => tr.innerText.trim()),
+    emphasis: [...paper.querySelectorAll('.qd-em')].map(el => ({ text: el.textContent.trim(), color: getComputedStyle(el).color })),
     divisions: [...paper.querySelectorAll('table.qd-op td.qd-op-div')].map(td => td.textContent.trim()),
     multiLineAmounts: amountCells.filter(td => td.textContent.trim() && lines(td) > 1).map(td => td.textContent.trim()),
     sum: paper.querySelector('[data-testid="onprem-sum"]')?.innerText?.replace(/\s+/g, ' ').trim() ?? null,
@@ -110,7 +123,7 @@ try {
     expect('items', await page.getByTestId('onprem-quick-add').count() === 1, '구축형 빠른 추가가 없음');
     expect('items', await page.getByRole('button', { name: '지원사업용' }).count() === 0, '구축형인데 고객 구분 탭이 보임');
     expect('items', await page.getByRole('button', { name: /Enterprise 2,000건/ }).count() === 0, '구축형인데 SaaS 빠른 추가가 보임');
-    for (const key of ['onpremLicenseProd', 'onpremLicenseDev', 'onpremIntegration']) {
+    for (const key of ['onpremLicenseProd', 'onpremLicenseDev', 'onpremIntegration', 'onpremIntegration']) {
       await page.locator(`[data-quick-add="${key}"]`).click();
       await page.waitForTimeout(300);
     }
@@ -122,6 +135,17 @@ try {
     await page.waitForTimeout(300);
     const negotiableChecked = await page.locator('[data-testid="onprem-row-fields"] input[type="checkbox"]').nth(2).isChecked();
     expect('items', negotiableChecked, '연동 인건비 행이 협의 필요로 추가되지 않음');
+    // 두 번째 인건비 행: 협의 필요 해제 → 등급·M/M(소수)·단가
+    await page.locator('[data-testid="onprem-row-fields"] input[type="checkbox"]').nth(3).uncheck();
+    expect('items', await page.getByTestId('onprem-grade').count() === 2, '인건비 행에 등급 입력칸이 없음');
+    await page.getByTestId('onprem-grade').nth(1).fill('특급');
+    await page.getByTestId('onprem-mm').nth(1).fill('2.5');
+    await page.locator('xpath=//span[normalize-space()="단가 (정가)"]/following::input[1]').nth(3).fill('12000000');
+    await page.getByTestId('onprem-remark').nth(0).fill(`! ${REMARK_EM}\n- 운영계 구성`);
+    const licNote = page.locator('textarea[data-section-note="License"]');
+    expect('items', (await licNote.inputValue()).includes('서버(4Core)와 도메인'), '라이선스 구분 참고 문구 기본값이 없음');
+    await licNote.fill((await licNote.inputValue()) + `\n! ${SECTION_EM}`);
+    await page.waitForTimeout(400);
     await page.locator('[data-testid="onprem-quick-add"]').screenshot({ path: join(OUT, 'onprem-quick-add.png') });
 
     // 4. 참고사항: 구축형 문구 불러오기 → 경고 없음
@@ -140,9 +164,19 @@ try {
       expect(key, v.headAmount === HEAD_AMOUNT, `머리 견적금액 ${v.headAmount}`);
       expect(key, v.headAmountLines === 1, `머리 견적금액 숫자가 ${v.headAmountLines}줄`);
       expect(key, norm(v.head).includes(PROJECT), '머리에 프로젝트명이 없음');
-      expect(key, JSON.stringify(v.headers) === JSON.stringify(['구분', '항목', '단위', '수량', '표준단가(원)', '할인율', '제안금액(원)']), `표 머리 ${v.headers}`);
+      expect(key, JSON.stringify(v.headers) === JSON.stringify(['구분', '항목', '단위', '수량', '표준단가(원)', '할인율', '제안금액(원)', '비고']), `표 머리 ${v.headers}`);
+      expect(key, v.laborHead === '구분 항목 등급 M/M 공급단가(원) 할인율 최종 공급가(원) 비고', `인건비 열 이름 행 ${v.laborHead}`);
+      expect(key, v.grades.includes('특급'), `등급 칸 ${v.grades}`);
+      expect(key, v.qtys.includes('2.5'), `M/M 소수 표시 ${v.qtys}`);
+      expect(key, v.remarks.some(r => r.includes(REMARK_EM) && r.includes('- 운영계 구성') && !r.includes('!')), `비고 칸 ${v.remarks}`);
+      expect(key, v.sectionNotes.length === 2, `구분 참고 문구 ${v.sectionNotes.length}개 (기대 2: 라이선스·인건비)`);
+      expect(key, (v.sectionNotes[0] ?? '').includes('서버(4Core)와 도메인') && (v.sectionNotes[1] ?? '').includes('용역비'), `구분 참고 문구 ${v.sectionNotes}`);
+      for (const want of [REMARK_EM, SECTION_EM]) {
+        const em = v.emphasis.find(e => e.text === want);
+        expect(key, em && em.color === EM_COLOR, `강조 ${want}: ${JSON.stringify(em)}`);
+      }
       expect(key, JSON.stringify(v.cats) === JSON.stringify(['① 라이선스(영구)', '② 인건비']), `구분 행 ${v.cats}`);
-      expect(key, JSON.stringify(v.subs) === JSON.stringify([`① 소계 (VAT 별도) ${SUPPLY}`, '② 소계 (VAT 별도) 협의 필요']), `소계 ${v.subs}`);
+      expect(key, JSON.stringify(v.subs) === JSON.stringify([`① 소계 (VAT 별도) ${LICENSE_SUB}`, `② 소계 (VAT 별도) ${LABOR_SUB}`]), `소계 ${v.subs}`);
       expect(key, v.negotiableAmount === '협의 필요', `협의 필요 행 금액 ${v.negotiableAmount}`);
       expect(key, v.divisions.slice(0, 2).join(',') === '운영계,개발계', `구분 칸 ${v.divisions}`);
       expect(key, v.multiLineAmounts.length === 0, `두 줄로 꺾인 금액 칸 ${v.multiLineAmounts}`);
@@ -168,7 +202,7 @@ try {
     const text = norm(pdfText(pdfFile).join('\n'));
     results.steps.pdf = { name: dl.name, pages };
     expect('pdf', dl.name.includes('구축형 견적서'), `PDF 파일 이름 ${dl.name}`);
-    for (const want of ['이폼사인 구축형 견적서', '이억오천삼백만', GRAND, SUPPLY, '협의 필요', PROJECT, '총계 (VAT 포함)', ANNUAL]) {
+    for (const want of ['이폼사인 구축형 견적서', '이억팔천육백만', GRAND, SUPPLY, '협의 필요', PROJECT, '총계 (VAT 포함)', ANNUAL, REMARK_EM, SECTION_EM, '특급', '최종 공급가']) {
       expect('pdf', text.includes(want), `PDF 글자에 ${want} 없음`);
     }
 

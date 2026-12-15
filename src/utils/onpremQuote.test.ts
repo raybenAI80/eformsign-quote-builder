@@ -5,6 +5,10 @@ import { renderReferenceNote } from './referenceNotes';
 import { ONPREM_REFERENCE_NOTES, QUICK_ADD_CATALOG } from '../constants';
 import {
   annualMaintenanceAmount,
+  emphasizeHtmlLines,
+  onpremSectionNote,
+  parseNoteLine,
+  splitNoteLines,
   buildOnpremNoteVars,
   calculateOnpremQuote,
   circledNumber,
@@ -137,5 +141,30 @@ describe('구축형 빠른 추가', () => {
     for (const key of ['onpremAccount', 'onpremThirdParty', 'onpremTenant'] as const) {
       expect(QUICK_ADD_CATALOG[key].factory().unitPrice).toBe('');
     }
+  });
+});
+
+describe('구분별 참고 문구·비고 강조', () => {
+  it('줄 앞 「!」는 강조로 읽고 표시는 뗀다', () => {
+    expect(parseNoteLine('! 가상 강조 문구')).toEqual({ text: '가상 강조 문구', emphasis: true });
+    expect(parseNoteLine('!가상')).toEqual({ text: '가상', emphasis: true });
+    expect(parseNoteLine('* 이중화 서버 기준')).toEqual({ text: '* 이중화 서버 기준', emphasis: false });
+    expect(parseNoteLine('정말 좋다!')).toEqual({ text: '정말 좋다!', emphasis: false });
+  });
+  it('여러 줄은 끝의 빈 줄만 버린다', () => {
+    expect(splitNoteLines('a\r\n\r\n! b\n\n').map(l => l.text)).toEqual(['a', '', 'b']);
+    expect(splitNoteLines(undefined)).toEqual([]);
+  });
+  it('구분 문구는 키가 없으면 기본값, 빈 문자열이면 없음', () => {
+    expect(onpremSectionNote(undefined, 'License')).toContain('서버(4Core)와 도메인');
+    expect(onpremSectionNote(undefined, 'Labor')).toContain('용역비');
+    expect(onpremSectionNote(undefined, 'Tenant')).toBe('');
+    expect(onpremSectionNote({ License: '' }, 'License')).toBe('');
+    expect(onpremSectionNote({ License: '가상 문구' }, 'License')).toBe('가상 문구');
+  });
+  it('항목 설명 HTML 의 「!」 줄만 강조 span 으로 감싼다', () => {
+    expect(emphasizeHtmlLines('- 서버 A<br>! 이중화 구성<br>- 서버 B')).toBe('- 서버 A<br><span class="qd-em">이중화 구성</span><br>- 서버 B');
+    expect(emphasizeHtmlLines('<p>! 첫 줄</p><p>둘째</p>')).toBe('<p><span class="qd-em">첫 줄</span></p><p>둘째</p>');
+    expect(emphasizeHtmlLines('일반 글')).toBe('일반 글');
   });
 });

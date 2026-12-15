@@ -378,6 +378,34 @@
 .qd-items tr.qd-op-sub td:first-child {
   padding-left: 8px;
 }
+/* 구축형 비고 칸·구분 참고 문구. 「!」로 시작한 줄은 직인 빨강(#C62828)으로 강조한다(실제 견적서가 빨간 글자로 강조). */
+.qd-items.qd-op td.qd-op-rmk {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--qd-g);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.qd-items tr.qd-op-lhead td {
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--qd-n);
+  border-bottom: 1px solid var(--qd-l);
+}
+.qd-items tr.qd-op-secnote td {
+  padding: 8px 8px 14px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--qd-ink);
+  border-bottom: 0;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.qd-paper .qd-em {
+  color: #C62828;
+  font-weight: 600;
+}
 .qd-sm .qd-op-neg {
   margin-top: 8px;
   font-size: 12px;

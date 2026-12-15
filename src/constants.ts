@@ -91,6 +91,17 @@ export const ONPREM_LICENSE_SERVERS: readonly string[] = [
 ];
 /** 품목 행 「구분」 칸에서 고를 수 있는 값. 목록에 없는 값은 직접 입력한다. */
 export const ONPREM_DIVISIONS: readonly string[] = ['운영계', '개발계', 'DR'];
+/** 구축형 인건비 등급 선택지. 등급별 기본 단가는 넣지 않는다(견적마다 다르다). */
+export const ONPREM_GRADES: readonly string[] = ['특급', '고급', '중급', '초급'];
+/** 구축형 구분별 참고 문구 기본값. 라이선스·인건비 구분에만 있다. 줄 앞 「!」는 강조 표시다. */
+export const ONPREM_DEFAULT_SECTION_NOTES: Readonly<Partial<Record<'License' | 'ThirdParty' | 'Labor' | 'Tenant', string>>> = {
+  License: [
+    '- 사용자 수와 관계없이 서버(4Core)와 도메인 단위로 공급합니다.',
+    '- 서버(노드)를 늘리거나 도메인을 나누어 구축하면 라이선스를 추가로 구매해야 합니다.',
+    '- 독립된 법인이나 조직을 새 Account 로 추가하려면 Account 추가 라이선스가 필요합니다.',
+  ].join('\n'),
+  Labor: '* 본 용역비는 요구사항 협의 전에 산정한 금액입니다. 기술 검토 중 요구사항이 늘어나면 용역비가 추가될 수 있습니다.',
+};
 /** 유상 유지보수 요율 선택지(%). 20% 는 업데이트 포함. */
 export const ONPREM_MAINTENANCE_RATES: readonly number[] = [15, 20];
 export const ONPREM_DEFAULT_MAINTENANCE_RATE = 15;
@@ -599,9 +610,7 @@ export const SUBSCRIPTION_REFERENCE_NOTES: readonly string[] = [
 // {프로젝트명}·{무상유지보수기간}·{유지보수요율}·{연간유지보수비} 는 저장 문구에 그대로 두고 렌더 때 renderReferenceNote 가 바꾼다.
 export const ONPREM_REFERENCE_NOTES: readonly string[] = [
   '본 견적은 『{프로젝트명}』 프로젝트에만 적용되며, 다른 사업의 비교·참조 자료로 쓸 수 없습니다.',
-  'eformsign On-premise 라이선스는 영구 라이선스입니다. 사용자 수와 관계없이 서버(4Core)와 도메인 단위로 공급하며, 사용권은 End-User 에게 제공합니다.',
-  '서버(노드)를 늘리거나 도메인을 나누어 구축하면 라이선스를 추가로 구매해야 합니다.',
-  '독립된 법인이나 조직을 새 Account 로 추가하려면 Account 추가 라이선스가 필요합니다.',
+  'eformsign On-premise 라이선스는 영구 라이선스이며, 사용권은 End-User 에게 제공합니다.',
   '라이선스 비용에는 설치·구성·교육 등 기술 지원과 UI 공통 테마 변경(CI, Color, Font)이 포함됩니다.',
   '사업자 공동인증서를 쓰려면 End-User 가 공동인증서 툴킷을 구매해 제공해야 합니다.',
   '휴대폰 본인인증, 타임스탬프, 카카오 알림톡/SMS 서비스는 End-User 가 서비스 제공사와 직접 계약해야 합니다.',

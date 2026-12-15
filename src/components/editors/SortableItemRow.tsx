@@ -7,7 +7,7 @@ import { clamp, parseNum } from '../../utils/helpers';
 import { RichTextEditor } from '../RichTextEditor';
 import { ThousandsInput } from '../common/ThousandsInput';
 import { parseThousands } from '../../utils/thousands';
-import { ONPREM_DIVISIONS, ONPREM_SECTIONS, SAAS_SECTIONS } from '../../constants';
+import { ONPREM_DIVISIONS, ONPREM_GRADES, ONPREM_SECTIONS, SAAS_SECTIONS } from '../../constants';
 
 export interface SortableItemRowProps {
     item: QuoteItem;
@@ -21,6 +21,31 @@ export interface SortableItemRowProps {
     /** 구축형 견적서면 구분(운영계·개발계)·단위·협의 필요 칸을 보이고, 구분 선택 목록을 구축형 4종으로 줄인다 */
     isOnprem?: boolean;
 }
+
+/** M/M(인월) 입력칸. 소수 1자리까지 받는다(예: 0.5, 2.5). 천 단위 쉼표가 필요 없는 작은 수라 ThousandsInput 을 쓰지 않는다. */
+const MmInput: React.FC<{ value: number; onChange: (v: number) => void }> = ({ value, onChange }) => {
+    const [text, setText] = useState(value > 0 ? String(value) : '');
+    const shown = parseNum(text) === value || (text === '' && value === 0) ? text : String(value);
+    return (
+        <input
+            className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-right text-sm tabular-nums outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+            type="text"
+            // numeric-input-ok: M/M 은 소수 1자리(0.5 등)를 받아야 하고 천 단위 쉼표가 필요 없다
+            inputMode="decimal"
+            value={shown}
+            onChange={e => {
+                const raw = e.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+                const m = /^(\d*)(\.\d?)?/.exec(raw);
+                const next = m ? m[1] + (m[2] ?? '') : '';
+                setText(next);
+                onChange(Math.round(parseNum(next) * 10) / 10);
+            }}
+            placeholder="0"
+            aria-label="M/M"
+            data-testid="onprem-mm"
+        />
+    );
+};
 
 export const SortableItemRow: React.FC<SortableItemRowProps> = ({
     item,
@@ -81,6 +106,9 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
         cat => (isOnprem ? ONPREM_SECTIONS : SAAS_SECTIONS).some(s => s === cat.section) || cat.section === item.section
     );
     const divisionListId = `onprem-divisions-${item.id}`;
+    const gradeListId = `onprem-grades-${item.id}`;
+    // 구축형 인건비 행: 단위 대신 등급, 수량은 M/M(소수 1자리)
+    const isLabor = isOnprem && item.section === 'Labor';
     const sectionBg = sectionBgColors[item.section] || 'bg-white';
 
     const style = {
@@ -179,18 +207,40 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                                 ))}
                             </datalist>
                         </label>
-                        <label className="block group/field flex-[0.8_1_96px] min-w-[96px]">
-                            <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
-                                단위
-                            </span>
-                            <input
-                                className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
-                                value={item.unitLabel ?? ''}
-                                onChange={e => onUpdate({ unitLabel: e.target.value })}
-                                placeholder="예: 4Core"
-                                aria-label="단위"
-                            />
-                        </label>
+                        {isLabor ? (
+                            <label className="block group/field flex-[0.8_1_96px] min-w-[96px]">
+                                <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                                    등급
+                                </span>
+                                <input
+                                    className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                                    list={gradeListId}
+                                    value={item.grade ?? ''}
+                                    onChange={e => onUpdate({ grade: e.target.value })}
+                                    placeholder="특급·고급·중급·초급"
+                                    aria-label="등급"
+                                    data-testid="onprem-grade"
+                                />
+                                <datalist id={gradeListId}>
+                                    {ONPREM_GRADES.map(g => (
+                                        <option key={g} value={g} />
+                                    ))}
+                                </datalist>
+                            </label>
+                        ) : (
+                            <label className="block group/field flex-[0.8_1_96px] min-w-[96px]">
+                                <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                                    단위
+                                </span>
+                                <input
+                                    className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                                    value={item.unitLabel ?? ''}
+                                    onChange={e => onUpdate({ unitLabel: e.target.value })}
+                                    placeholder="예: 4Core"
+                                    aria-label="단위"
+                                />
+                            </label>
+                        )}
                         <label className="flex h-[34px] cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-600 hover:border-[var(--forcs-blue)]">
                             <input
                                 type="checkbox"
@@ -200,6 +250,21 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                             협의 필요
                             <span className="font-normal text-gray-400">(금액을 합계에서 뺍니다)</span>
                         </label>
+                        <label className="block group/field w-full">
+                            <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                                비고
+                            </span>
+                            <textarea
+                                className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
+                                rows={2}
+                                value={item.remark ?? ''}
+                                onChange={e => onUpdate({ remark: e.target.value })}
+                                placeholder="예: * 이중화 서버 기준"
+                                aria-label="비고"
+                                data-testid="onprem-remark"
+                            />
+                            <span className="mt-1 block text-[11px] text-gray-400">줄 앞에 ! 를 붙이면 견적서에서 빨간 글자로 강조합니다.</span>
+                        </label>
                     </div>
                 )}
 
@@ -207,8 +272,11 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                 <div className="sm:col-span-12 flex flex-wrap gap-3">
                     <label className="block group/field flex-[0.7_1_96px] min-w-[96px]">
                         <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
-                            수량
+                            {isLabor ? 'M/M' : '수량'}
                         </span>
+                        {isLabor ? (
+                            <MmInput value={item.qty} onChange={qty => onUpdate({ qty })} />
+                        ) : (
                         <ThousandsInput
                             className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-right text-sm tabular-nums outline-none transition-all bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
                             value={item.qty > 0 ? item.qty : 0}
@@ -227,6 +295,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                             }}
                             placeholder="0"
                         />
+                        )}
                     </label>
                     <label className="block group/field flex-[1.5_1_156px] min-w-[156px]">
                         <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
