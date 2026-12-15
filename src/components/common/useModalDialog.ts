@@ -57,6 +57,8 @@ export function useModalDialog<T extends HTMLElement>({ isOpen, onClose, initial
     // 검색어를 지우려던 Esc 가 창 전체를 닫았다(2026-12-15 verify-saved-quotes [S] Esc 단계).
     const onEscape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // 한글 입력 조합 중 Esc 는 조합 취소용이다. 창을 닫지 않는다(조합 중 keyCode 는 229)
+      if (e.isComposing || e.keyCode === 229) return;
       if (openStack[openStack.length - 1] !== token) return;
       if (!containerRef.current) return;
       e.preventDefault();

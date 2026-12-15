@@ -12,5 +12,5 @@ export const itemsNotFittingBranding = (items: readonly QuoteItem[], from: Brand
   const fromOnprem = from === 'onprem';
   const toOnprem = to === 'onprem';
   if (fromOnprem === toOnprem) return [];
-  return items.filter(item => (item.category === ONPREM_CATEGORY) !== toOnprem);
+  return items.filter(item => (String(item.category ?? '').trim() === ONPREM_CATEGORY) !== toOnprem);
 };

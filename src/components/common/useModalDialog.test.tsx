@@ -32,6 +32,16 @@ describe('useModalDialog Esc', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('한글 입력 조합 중 Esc(isComposing·keyCode 229)는 창을 닫지 않는다', () => {
+    const onClose = vi.fn();
+    const { getByLabelText } = render(<Dialog onClose={onClose} />);
+    fireEvent.keyDown(getByLabelText('검색'), { key: 'Escape', isComposing: true });
+    fireEvent.keyDown(getByLabelText('검색'), { key: 'Escape', keyCode: 229 });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(getByLabelText('검색'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('창 안 입력칸이 Esc 를 먼저 쓰면(preventDefault·stopPropagation) 창을 닫지 않는다', () => {
     const onClose = vi.fn();
     const { getByLabelText } = render(<Dialog onClose={onClose} inputEscClears />);

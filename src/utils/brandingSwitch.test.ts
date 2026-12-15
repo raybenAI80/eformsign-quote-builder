@@ -22,4 +22,9 @@ describe('itemsNotFittingBranding', () => {
     expect(itemsNotFittingBranding([saas, onprem], 'default', 'ai')).toEqual([]);
     expect(itemsNotFittingBranding([saas, onprem], 'onprem', 'onprem')).toEqual([]);
   });
+  it('category 앞뒤 공백은 무시한다(detectPlanType 과 같은 기준)', () => {
+    const spaced = item('spaced', ` ${ONPREM_CATEGORY} `);
+    expect(itemsNotFittingBranding([saas, spaced], 'default', 'onprem').map(i => i.id)).toEqual(['enterprise']);
+    expect(itemsNotFittingBranding([saas, spaced], 'onprem', 'default').map(i => i.id)).toEqual(['spaced']);
+  });
 });
