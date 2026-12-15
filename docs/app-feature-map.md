@@ -97,7 +97,7 @@
 | 3 | `items` | 항목 (뱃지 `N건`) | `editors/ItemEditor.tsx` + `SortableItemRow.tsx` |
 | 4 | `history` | 기록 (뱃지 `N개`) | `editors/HistoryEditor.tsx` |
 
-탭 칩의 체크 표시: `stepStates`(`App.tsx:142-147`). basic은 `metaErrors` 없을 때, items는 오류 없고 1건 이상일 때, options는 항상 ok(브랜딩 모드는 기본값이 있다), history는 이력 1건 이상일 때.
+단계 표시(`layout/StepBar.tsx`, 2026-12-15 팔레트 A): 현재 단계만 네이비로 채우고 완료 체크·점·펄스·오류색은 그리지 않는다. `stepStates` 는 props 로 받기만 하고 화면에 쓰지 않는다. 상태 계산은 그대로 `stepStates`(`App.tsx:142-147`): basic은 `metaErrors` 없을 때, items는 오류 없고 1건 이상일 때, options는 항상 ok(브랜딩 모드는 기본값이 있다), history는 이력 1건 이상일 때.
 
 스크린샷: `01-tab-options.png`, `02-tab-basic.png`, `03-tab-items.png`, `04-tab-history.png`.
 

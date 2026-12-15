@@ -1,5 +1,6 @@
 import React from 'react';
 import { EformsignLogo } from './EformsignLogo';
+import { Icon } from './common/Icon';
 import { useAuth } from '../contexts/AuthContext';
 import { PdfSaveSplitButton, type PdfLayoutInfo } from './PdfSaveMenu';
 import type { PdfLayout } from '../utils/pdfLayoutPref';
@@ -62,7 +63,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header
       ref={headerRef}
-      className="hidden lg:block sticky top-0 z-50 border-b border-[var(--forcs-border)] bg-white/95 backdrop-blur-md print:hidden shadow-sm transition-all"
+      className="editor-kr hidden lg:block sticky top-0 z-50 border-b border-[var(--forcs-border)] bg-white print:hidden"
     >
       {/* Single Row: Branding + User + Actions */}
       <div className="flex h-14 w-full items-center justify-between px-3 sm:px-4 gap-2 overflow-hidden">
@@ -72,7 +73,7 @@ export const Header: React.FC<HeaderProps> = ({
           {showBrandText && (
             <>
               <div className="mx-1 h-4 w-px bg-gray-300" />
-              <span className="whitespace-nowrap text-base font-bold tracking-tight text-[var(--forcs-text)]">
+              <span className="whitespace-nowrap text-base font-semibold tracking-tight text-[var(--forcs-text)]">
                 견적서 빌더
               </span>
             </>
@@ -81,13 +82,10 @@ export const Header: React.FC<HeaderProps> = ({
           {onStartTour && (
             <button
               onClick={onStartTour}
-              className="ml-2 inline-flex items-center gap-1.5 rounded-full border border-purple-300 bg-purple-50 text-purple-700 px-3 py-1.5 text-xs font-bold shadow-sm hover:bg-purple-100 hover:border-purple-400 transition-colors"
+              className="ml-2 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[color:var(--forcs-text-muted)] hover:bg-gray-100 hover:text-[var(--forcs-text)] transition-colors"
               title="사용 가이드"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-                <path d="M6 12v5c3 3 9 3 12 0v-5" />
-              </svg>
+              <Icon name="help" />
               <span>사용가이드</span>
             </button>
           )}
@@ -96,7 +94,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Right: User & Actions */}
         <div className="flex items-center gap-2 shrink-0">
           {user && (
-            <div className="hidden md:flex items-center gap-2 mr-2 px-2 py-1 bg-gray-50 rounded-full border border-gray-100">
+            <div className="hidden md:flex items-center gap-2 mr-2 px-2 py-1 bg-gray-50 rounded-lg border border-gray-100">
               {user.user_metadata.avatar_url ? (
                 <img
                   src={user.user_metadata.avatar_url}
@@ -104,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
                   className="h-6 w-6 rounded-full"
                 />
               ) : (
-                <div className="h-6 w-6 rounded-full bg-blue-100 flex items-center justify-center text-xs font-bold text-blue-600">
+                <div className="h-6 w-6 rounded-full bg-blue-100 flex items-center justify-center text-xs font-semibold text-blue-600">
                   {user.email?.[0].toUpperCase()}
                 </div>
               )}
@@ -127,22 +125,22 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Preview Toggle */}
             <div className="flex items-center gap-1.5 mr-1">
               {showPreviewText && (
-                <span className={`whitespace-nowrap text-xs font-bold transition-colors ${showPreview ? 'text-[#00a99d]' : 'text-gray-400'}`}>
+                <span className={`whitespace-nowrap text-xs font-semibold transition-colors ${showPreview ? 'text-[var(--forcs-navy)]' : 'text-gray-400'}`}>
                   미리보기
                 </span>
               )}
               <button
                 onClick={onTogglePreview}
-                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none ${showPreview ? 'bg-[#00a99d]' : 'bg-gray-300'}`}
+                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--forcs-focus)] ${showPreview ? 'bg-[var(--forcs-navy)]' : 'bg-gray-300'}`}
                 title="미리보기 토글"
               >
-                <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform ${showPreview ? 'translate-x-4' : 'translate-x-1'}`} />
+                <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${showPreview ? 'translate-x-4' : 'translate-x-1'}`} />
               </button>
             </div>
 
             {/* Reset */}
             <button
-              className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 sm:px-2.5 py-1.5 text-xs font-bold text-gray-700 shadow-sm hover:border-[#f97316] hover:text-[#f97316]"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-gray-300 bg-white px-2 sm:px-3 text-xs font-semibold text-gray-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 transition-colors"
               onClick={onReset}
               title="초기화"
             >
@@ -159,7 +157,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 onClick={onOpenSavedQuotes}
                 data-tour="multi-quote"
-                className="relative inline-flex items-center gap-1 rounded-md border border-indigo-300 bg-indigo-50 px-2 sm:px-2.5 py-1.5 text-xs font-bold text-indigo-700 shadow-sm hover:bg-indigo-100 hover:border-indigo-400 transition-colors"
+                className="relative inline-flex h-8 items-center gap-1 rounded-lg border border-gray-300 bg-white px-2 sm:px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
                 title="멀티 견적 — 여러 견적서 저장 및 병합 PDF"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -171,7 +169,7 @@ export const Header: React.FC<HeaderProps> = ({
                 </svg>
                 {showMultiQuoteText && <span>멀티 견적</span>}
                 {savedQuotesCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-500 text-[9px] font-bold text-white">
+                  <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--forcs-navy)] text-[9px] font-semibold text-white tabular-nums">
                     {savedQuotesCount > 9 ? '9+' : savedQuotesCount}
                   </span>
                 )}
@@ -180,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* Export PNG — PDF 가 주 동작이므로 보조(테두리) 스타일 */}
             <button
-              className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 sm:px-2.5 py-1.5 text-xs font-bold text-gray-700 shadow-sm hover:border-[#00a99d] hover:text-[#00a99d]"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-gray-300 bg-white px-2 sm:px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
               onClick={onExportImage}
               title="PNG 이미지로 저장"
             >

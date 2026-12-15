@@ -132,7 +132,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
 
     return (
         <div
-            className={`rounded-lg border border-gray-200 bg-gray-50/50 overflow-hidden transition-all focus-within:border-[var(--forcs-blue)] focus-within:ring-1 focus-within:ring-[var(--forcs-blue)] focus-within:bg-white ${disabled ? 'opacity-60 pointer-events-none' : ''}`}
+            className={`rounded-lg border border-gray-200 bg-gray-50/50 overflow-hidden transition-colors focus-within:border-[var(--forcs-blue)] focus-within:ring-1 focus-within:ring-[var(--forcs-blue)] focus-within:bg-white ${disabled ? 'opacity-60 pointer-events-none' : ''}`}
             onFocus={(e) => e.stopPropagation()}
         >
             {/* Compact Toolbar */}
@@ -144,7 +144,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                     className={`p-1 rounded transition-colors ${isBold ? 'bg-gray-200 text-gray-900' : 'hover:bg-gray-200 text-gray-600'}`}
                     title="굵게"
                 >
-                    <span className="font-bold text-xs">B</span>
+                    <span className="font-semibold text-xs">B</span>
                 </button>
                 <button
                     type="button"

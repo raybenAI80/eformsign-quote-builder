@@ -136,7 +136,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                     className="flex flex-1 relative overflow-hidden justify-center bg-[var(--forcs-background)]"
                 >
                     {/* Workspace + Preview Container */}
-                    <div className="flex w-full max-w-[1920px] h-full bg-white shadow-2xl overflow-hidden">
+                    <div className="flex w-full max-w-[1920px] h-full bg-white shadow-xl overflow-hidden">
                         {/* Workspace Area */}
                         <main
                             className={`
@@ -149,7 +149,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                                 display: (window.innerWidth < 1024 && showPreview) ? 'none' : 'block'
                             }}
                         >
-                            <div className="mx-auto w-full max-w-[1100px] p-4 pb-24 lg:p-8">
+                            <div className="editor-kr mx-auto w-full max-w-[1100px] p-4 pb-24 lg:p-8">
                                 {workspace}
                             </div>
                         </main>
@@ -158,17 +158,18 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                         {showPreview && (
                             <div
                                 onMouseDown={handleMouseDown}
-                                className={`hidden lg:flex relative w-4 flex-shrink-0 cursor-col-resize bg-gray-50 hover:bg-[var(--forcs-teal)] transition-colors group h-full z-10 items-center justify-center -ml-2 -mr-2 ${isDragging ? 'bg-[var(--forcs-teal)]' : ''}`}
+                                className={`hidden lg:flex relative w-4 flex-shrink-0 cursor-col-resize bg-transparent group h-full z-10 items-center justify-center -ml-2 -mr-2`}
                                 title="드래그하여 영역 크기 조절"
                                 style={{ width: '12px' }}
                             >
-                                <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-16 rounded-full ${isDragging ? 'bg-white' : 'bg-gray-300 group-hover:bg-white'} transition-colors`} />
+                                <div className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 transition-colors ${isDragging ? 'bg-[var(--forcs-navy)]' : 'bg-[var(--forcs-border)] group-hover:bg-[var(--forcs-navy-line)]'}`} />
+                                <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1 h-12 rounded-full transition-colors ${isDragging ? 'bg-[var(--forcs-navy)]' : 'bg-gray-300 group-hover:bg-[var(--forcs-navy-line)]'}`} />
                             </div>
                         )}
 
                         {/* Preview Area */}
                         <aside
-                            className={`flex flex-col overflow-hidden bg-[#f1f5f9] shadow-inner w-full lg:w-auto
+                            className={`flex flex-col overflow-hidden bg-[var(--forcs-background)] w-full lg:w-auto
                                     ${!showPreview ? 'hidden' : 'flex'}
                                 `}
                             style={{

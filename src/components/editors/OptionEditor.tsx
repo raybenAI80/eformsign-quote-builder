@@ -6,6 +6,7 @@ import { ONPREM_MAINTENANCE_RATES, ONPREM_UPDATE_INCLUDED_RATE } from '../../con
 import { onpremSettings } from '../../utils/onpremQuote';
 import { SEAL_DEFAULT_SIZE, checkSealFile, processSealFile } from '../../utils/sealImage';
 import { SealImage } from '../preview/SealImage';
+import { Icon, type IconName } from '../common/Icon';
 
 interface OptionEditorProps {
   meta: QuoteMeta;
@@ -26,12 +27,12 @@ const BRANDING_OPTIONS: Array<{
   id: QuoteMeta['brandingMode'];
   label: string;
   desc: string;
-  icon: string;
+  icon: IconName;
 }> = [
-    { id: 'default', label: '일반 견적서', desc: '이폼사인 SaaS', icon: '📄' },
-    { id: 'public', label: '공공 견적서', desc: '이폼사인 CSAP', icon: '🏛️' },
-    { id: 'ai', label: 'AI 견적서', desc: 'AI 초거대 지원과제', icon: '🤖' },
-    { id: 'onprem', label: '구축형 견적서', desc: '이폼사인 On-premise', icon: '🖥️' },
+    { id: 'default', label: '일반 견적서', desc: '이폼사인 SaaS', icon: 'document' },
+    { id: 'public', label: '공공 견적서', desc: '이폼사인 CSAP', icon: 'landmark' },
+    { id: 'ai', label: 'AI 견적서', desc: 'AI 초거대 지원과제', icon: 'chip' },
+    { id: 'onprem', label: '구축형 견적서', desc: '이폼사인 On-premise', icon: 'server' },
   ];
 
 export const OptionEditor: React.FC<OptionEditorProps> = ({
@@ -73,34 +74,25 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
       {/* Branding Settings */}
       <section className={!isEditing ? 'opacity-60 pointer-events-none' : ''}>
         <h2 className="section-heading mb-4">브랜딩 설정</h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {BRANDING_OPTIONS.map(option => (
             <button
               key={option.id}
               type="button"
               data-branding={option.id}
               onClick={() => setMeta(prev => ({ ...prev, brandingMode: option.id }))}
-              className={`relative flex flex-col items-center justify-center rounded-xl border-2 p-4 text-center transition-all ${meta.brandingMode === option.id
-                ? 'border-[var(--forcs-blue)] bg-[var(--forcs-blue-light)] text-[var(--forcs-blue)] ring-1 ring-[var(--forcs-blue)]'
-                : 'border-transparent bg-white text-gray-500 hover:bg-gray-50 hover:text-gray-900 shadow-sm'
+              aria-pressed={meta.brandingMode === option.id}
+              className={`relative flex flex-col items-start rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--forcs-focus)] ${meta.brandingMode === option.id
+                ? 'border-[var(--forcs-navy)] bg-[var(--forcs-navy-soft)] text-[var(--forcs-navy)]'
+                : 'border-[var(--forcs-border)] bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50'
                 }`}
             >
-              <div className="mb-2 text-2xl h-8 flex items-center justify-center">
-                {option.id === 'ai' ? (
-                  <img src="/ai-icon.png" alt="AI" className="h-8 w-auto" />
-                ) : (
-                  option.icon
-                )}
-              </div>
-              <div className="text-sm font-bold">{option.label}</div>
-              <div className="text-[11px] opacity-80">{option.desc}</div>
+              <Icon name={option.icon} className="mb-3" />
+              <div className="text-sm font-semibold">{option.label}</div>
+              <div className={`mt-0.5 text-xs ${meta.brandingMode === option.id ? 'text-[var(--forcs-navy)]/70' : 'text-gray-500'}`}>{option.desc}</div>
 
               {meta.brandingMode === option.id && (
-                <div className="absolute right-2 top-2 text-[var(--forcs-blue)]">
-                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                </div>
+                <Icon name="check" className="absolute right-3 top-4 text-[var(--forcs-navy)]" />
               )}
             </button>
           ))}
@@ -111,10 +103,10 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
       {/* 표시 설정 */}
       <section className={!isEditing ? 'opacity-60 pointer-events-none' : ''}>
         <h2 className="section-heading mb-4">표시 설정</h2>
-        <div className="rounded-2xl border border-[var(--forcs-border)] bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-[var(--forcs-border)] bg-white p-5">
           <label className="flex items-center justify-between cursor-pointer">
             <div>
-              <span className="text-sm font-bold text-gray-800">할인율 컬럼 표시</span>
+              <span className="text-sm font-semibold text-gray-800">할인율 컬럼 표시</span>
               <p className="text-xs text-gray-500 mt-0.5">
                 견적서에서 할인율 열을 표시합니다. 숨겨도 할인 계산은 그대로 적용됩니다.
               </p>
@@ -134,7 +126,7 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
           {/* 끝전 절사 설정 */}
           <div className="mt-5 pt-5 border-t border-gray-100">
             <div className="mb-2">
-              <span className="text-sm font-bold text-gray-800">끝전 절사</span>
+              <span className="text-sm font-semibold text-gray-800">끝전 절사</span>
               <p className="text-xs text-gray-500 mt-0.5">
                 합계 금액을 선택한 단위로 내림합니다.
               </p>
@@ -150,13 +142,14 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setMeta(prev => ({ ...prev, roundingUnit: opt.id }))}
-                  className={`flex-1 rounded-xl border-2 px-3 py-3 text-center transition-all ${
+                  aria-pressed={(meta.roundingUnit ?? 0) === opt.id}
+                  className={`h-10 flex-1 rounded-lg border px-3 text-center transition-colors ${
                     (meta.roundingUnit ?? 0) === opt.id
-                      ? 'border-[var(--forcs-blue)] bg-blue-50 text-[var(--forcs-blue)] shadow-sm'
-                      : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                      ? 'border-[var(--forcs-navy)] bg-[var(--forcs-navy-soft)] text-[var(--forcs-navy)]'
+                      : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'
                   }`}
                 >
-                  <div className="text-sm font-bold">{opt.label}</div>
+                  <div className="text-sm font-semibold">{opt.label}</div>
                 </button>
               ))}
             </div>
@@ -303,17 +296,18 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
           </span>
         </div>
 
-        <div className="rounded-2xl border border-[var(--forcs-border)] bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-[var(--forcs-border)] bg-white p-5">
           <div className="space-y-3">
             {presets.length === 0 ? (
               <div className="flex h-40 flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-gray-400">
-                <span className="text-2xl mb-2">💾</span>
+                <Icon name="save" className="mb-2" />
                 <p className="text-sm mb-3">저장된 템플릿이 없습니다.</p>
                 <button
                   onClick={() => onTabChange('basic')}
-                  className="rounded-lg bg-white border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 shadow-sm hover:bg-gray-50 hover:text-gray-900 transition-colors"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
                 >
-                  기본 정보 입력하러 가기 →
+                  기본 정보 입력하러 가기
+                  <Icon name="arrowRight" />
                 </button>
               </div>
             ) : (
@@ -321,11 +315,11 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
                 <div
                   key={preset.id}
                   onClick={() => handleLoadClick(preset.id)}
-                  className="group relative flex cursor-pointer items-center justify-between rounded-xl border border-[var(--forcs-border)] bg-white p-4 transition-all hover:border-[var(--forcs-blue)] hover:shadow-md"
+                  className="group relative flex cursor-pointer items-center justify-between rounded-xl border border-[var(--forcs-border)] bg-white p-4 transition-colors hover:border-[var(--forcs-navy)]"
                 >
                   <div className="flex-1 min-w-0 mr-4">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="font-bold text-[var(--forcs-text)] truncate">
+                      <span className="font-semibold text-[var(--forcs-text)] truncate">
                         {preset.name}
                       </span>
                       <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500">
@@ -347,7 +341,7 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
 
                   <div className="flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100">
                     <button
-                      className="rounded-lg bg-[var(--forcs-blue)] px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[var(--forcs-blue-dark)]"
+                      className="inline-flex h-8 items-center rounded-lg bg-[var(--forcs-navy)] px-3 text-xs font-semibold text-white hover:bg-[var(--forcs-navy-dark)] transition-colors"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleLoadClick(preset.id);
@@ -356,7 +350,7 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
                       불러오기
                     </button>
                     <button
-                      className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-red-500 hover:bg-red-50 hover:border-red-200"
+                      className="inline-flex h-8 items-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-red-600 hover:bg-red-50 hover:border-red-200 transition-colors"
                       onClick={(e) => {
                         e.stopPropagation();
                         openConfirm(
@@ -382,9 +376,9 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
 
       {/* Load Option Modal */}
       {loadModal.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
-            <h3 className="text-lg font-bold text-gray-900 mb-2">템플릿 불러오기</h3>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40">
+          <div className="editor-kr w-full max-w-md bg-white rounded-xl shadow-xl p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">템플릿 불러오기</h3>
             <p className="text-sm text-gray-500 mb-6 leading-relaxed">
               선택한 템플릿을 어떻게 불러오시겠습니까?
             </p>
@@ -392,13 +386,13 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
             <div className="grid grid-cols-1 gap-3">
               <button
                 onClick={() => handleLoadConfirm('new')}
-                className="flex items-center gap-3 rounded-xl border border-[var(--forcs-blue)] bg-[var(--forcs-blue-light)] p-4 text-left transition-colors hover:bg-blue-100"
+                className="flex items-center gap-3 rounded-xl border border-[var(--forcs-navy)] bg-[var(--forcs-navy-soft)] p-4 text-left transition-colors hover:bg-navy-200"
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--forcs-blue)] text-white">
-                  ✨
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--forcs-navy)] text-white">
+                  <Icon name="filePlus" />
                 </div>
                 <div>
-                  <div className="font-bold text-[var(--forcs-blue)]">새로 작성하기</div>
+                  <div className="font-semibold text-[var(--forcs-blue)]">새로 작성하기</div>
                   <div className="text-xs text-[var(--forcs-blue)] opacity-80">
                     항목과 정보만 가져오고, 날짜와 번호는 새로 생성합니다.
                   </div>
@@ -409,11 +403,11 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
                 onClick={() => handleLoadConfirm('continue')}
                 className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 text-left transition-colors hover:bg-gray-50"
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500">
-                  📄
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500">
+                  <Icon name="document" />
                 </div>
                 <div>
-                  <div className="font-bold text-gray-900">이어서 작성하기</div>
+                  <div className="font-semibold text-gray-900">이어서 작성하기</div>
                   <div className="text-xs text-gray-500">
                     저장된 시점의 모든 내용(날짜, 번호 포함)을 그대로 불러옵니다.
                   </div>
@@ -424,7 +418,7 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
             <div className="mt-6 flex justify-end">
               <button
                 onClick={() => setLoadModal({ isOpen: false, presetId: null })}
-                className="text-sm font-medium text-gray-500 hover:text-gray-700"
+                className="inline-flex h-8 items-center rounded-lg px-3 text-sm font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors"
               >
                 취소
               </button>
@@ -449,18 +443,18 @@ const OnpremMaintenanceSettings: React.FC<{
   const [customOpen, setCustomOpen] = useState(!isPreset);
   const showCustom = customOpen || !isPreset;
   const chip = (active: boolean) =>
-    `rounded-xl border-2 px-3 py-2 text-sm font-bold transition-all ${
+    `h-9 rounded-lg border px-3 text-sm font-semibold transition-colors ${
       active
-        ? 'border-[var(--forcs-blue)] bg-blue-50 text-[var(--forcs-blue)] shadow-sm'
-        : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+        ? 'border-[var(--forcs-navy)] bg-[var(--forcs-navy-soft)] text-[var(--forcs-navy)]'
+        : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'
     }`;
   const toInt = (raw: string, max: number): number => {
     const n = Number(raw.replace(/[^0-9]/g, '') || '0');
     return Math.max(0, Math.min(max, Number.isFinite(n) ? n : 0));
   };
   return (
-    <div className="notes-kr mt-4 rounded-2xl border border-[var(--forcs-border)] bg-white p-5 shadow-sm" data-testid="onprem-maintenance">
-      <span className="text-sm font-bold text-gray-800">구축형 유지보수</span>
+    <div className="notes-kr mt-4 rounded-xl border border-[var(--forcs-border)] bg-white p-5" data-testid="onprem-maintenance">
+      <span className="text-sm font-semibold text-gray-800">구축형 유지보수</span>
       <p className="text-xs text-gray-500 mt-0.5">
         참고사항의 유지보수 문구에 들어갑니다. 연간 금액은 라이선스 구분 공급가에 요율을 곱한 값이며, 견적 합계에는 넣지 않습니다.
       </p>
@@ -501,7 +495,7 @@ const OnpremMaintenanceSettings: React.FC<{
         )}
       </div>
       <label className="mt-4 flex flex-wrap items-center gap-2 text-sm text-gray-700">
-        <span className="font-bold text-gray-800">무상 유지보수 기간</span>
+        <span className="font-semibold text-gray-800">무상 유지보수 기간</span>
         <span>검수 후</span>
         <input
           type="text"
