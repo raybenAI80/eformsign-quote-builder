@@ -282,6 +282,8 @@ async function sealShots(page, head) {
       const seal = root.querySelector('.qd-seal-img');
       const omit = root.querySelector('.qd-ceo-omit');
       const fake = root.querySelector('.qd-seal');
+      const mark = root.querySelector('[data-testid="seal-omit-mark"]');
+      const box = mark?.querySelector('.qd-hd-omit');
       const overlap = [];
       const lineHits = [];
       if (seal) {
@@ -301,7 +303,7 @@ async function sealShots(page, head) {
         const c = cell?.getBoundingClientRect();
         if (c && (r.top < c.top + 1 || r.bottom > c.bottom - 1 || r.right > c.right - 1)) lineHits.push({ seal: [r.top, r.bottom, r.right], cell: [c.top, c.bottom, c.right] });
       }
-      return { ceo: root.textContent.includes('박미경'), seal: Boolean(seal), fake: Boolean(fake), omit: Boolean(omit), overlap, lineHits };
+      return { ceo: root.textContent.includes('박미경'), seal: Boolean(seal), fake: Boolean(fake), omit: Boolean(omit), mark: Boolean(mark), boxBorder: box ? getComputedStyle(box).borderTopStyle : null, boxText: box ? box.textContent : null, overlap, lineHits };
     }, sel);
     if (head === 'compact') {
       out[key].align = await headAlign(page, sel);
@@ -400,10 +402,13 @@ try {
       const onprem = await measureKind(page, 'onprem', head);
       onprem.seal = await sealShots(page, head);
       const sv = onprem.seal;
-      if (!(sv.hidden.ceo && !sv.hidden.seal && !sv.hidden.omit)) results.failures.push(`${head}: 직인 숨김 ${JSON.stringify(sv.hidden)}`);
-      if (!(sv.omitted.omit && !sv.omitted.seal)) results.failures.push(`${head}: 직인 생략 ${JSON.stringify(sv.omitted)}`);
-      if (!(sv.stampedNoImage.ceo && !sv.stampedNoImage.seal && !sv.stampedNoImage.omit)) results.failures.push(`${head}: 직인 표시·이미지 없음 ${JSON.stringify(sv.stampedNoImage)}`);
-      if (!(sv.stamped.seal && sv.stamped.overlap.length === 0 && sv.stamped.lineHits.length === 0)) results.failures.push(`${head}: 직인 표시 ${JSON.stringify(sv.stamped)}`);
+      // 촘촘한 머리: 숨김·직인 생략이면 「(인)」+점선 네모 「직인 생략」, 직인 표시(이미지 없음)면 이름만. 3칸 머리는 예전 그대로
+      const markHead = head === 'compact';
+      const markOk = v => v.ceo && !v.seal && !v.omit && v.mark && v.boxBorder === 'dashed' && /^직인\s*생략$/.test(v.boxText ?? '');
+      if (!(markHead ? markOk(sv.hidden) : (sv.hidden.ceo && !sv.hidden.seal && !sv.hidden.omit))) results.failures.push(`${head}: 직인 숨김 ${JSON.stringify(sv.hidden)}`);
+      if (!(markHead ? markOk(sv.omitted) : (sv.omitted.omit && !sv.omitted.seal))) results.failures.push(`${head}: 직인 생략 ${JSON.stringify(sv.omitted)}`);
+      if (!(sv.stampedNoImage.ceo && !sv.stampedNoImage.seal && !sv.stampedNoImage.omit && !sv.stampedNoImage.mark)) results.failures.push(`${head}: 직인 표시·이미지 없음 ${JSON.stringify(sv.stampedNoImage)}`);
+      if (!(sv.stamped.seal && !sv.stamped.mark && sv.stamped.overlap.length === 0 && sv.stamped.lineHits.length === 0)) results.failures.push(`${head}: 직인 표시 ${JSON.stringify(sv.stamped)}`);
       if (Object.values(sv).some(v => v.fake)) results.failures.push(`${head}: 가짜 도장 그림(.qd-seal)이 그려짐`);
       if (head === 'compact') {
         onprem.sealVariants = await sealVariants(page, 'compact');

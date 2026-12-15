@@ -15,6 +15,8 @@ interface QuoteHeadCompactProps {
   hasContactPhone: boolean;
   /** 대표이사 이름 옆에 둘 직인 이미지(표시) 또는 「(직인 생략)」(생략). 숨김·이미지 없음이면 null */
   seal: React.ReactNode;
+  /** true 면 이름 뒤에 「(인)」과 그 위에 겹친 점선 네모 「직인 생략」(도장 자리 표시). 숨김·직인 생략 상태에서 켠다. 도장 그림은 그리지 않는다 */
+  omitMark?: boolean;
   /** 구축형만 넘긴다. 빈 값이면 그 줄을 숨긴다 */
   projectName?: string;
   paymentTerms?: string;
@@ -42,6 +44,17 @@ const Row: React.FC<{ label: string; testId?: string; children: React.ReactNode 
     <span className="qd-hd-k">{label}</span>
     <span className="qd-hd-v">{children}</span>
   </div>
+);
+
+/** 도장 자리 표시: 「(인)」 위에 회색 점선 네모와 두 줄 글자. 자리를 차지하지 않아(절대 위치) 줄 높이가 늘지 않는다 */
+const SealOmitMark: React.FC = () => (
+  <span className="qd-hd-in" data-testid="seal-omit-mark">
+    {'(인)'}
+    <span className="qd-hd-omit" aria-label="직인 생략">
+      <span>직인</span>
+      <span>생략</span>
+    </span>
+  </span>
 );
 
 type Cell = React.ReactNode;
@@ -85,6 +98,7 @@ export const QuoteHeadCompact: React.FC<QuoteHeadCompactProps> = ({
   contactEmailText,
   hasContactPhone,
   seal,
+  omitMark = false,
   projectName,
   paymentTerms,
   amount,
@@ -164,6 +178,7 @@ export const QuoteHeadCompact: React.FC<QuoteHeadCompactProps> = ({
               <span className="qd-hd-ceo">
                 <span>{SUPPLIER_PROFILE.ceoName}</span>
                 {seal}
+                {omitMark && <SealOmitMark />}
               </span>
             </Row>,
             <Row label="주소·연락처">

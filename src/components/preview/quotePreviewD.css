@@ -983,3 +983,38 @@
   bottom: 28px;
   height: 108px;
 }
+
+/*
+ * 직인 생략 표시(구축형 compact 머리 대표이사 줄). 「(인)」 위에 회색 점선 네모와 두 줄 글자 「직인 생략」을 겹친다.
+ * 네모는 절대 위치라 줄 높이를 늘리지 않는다. 가짜 도장 그림(빨간 원 등)은 그리지 않는다(2026-12-15 사용자 지시).
+ */
+.qd-paper .qd-hd-in {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+  word-break: keep-all;
+  margin-left: 10px;
+  color: #c4c4c4; /* 「(인)」은 연하게 두어 겹친 「직인 생략」 글자가 읽히게 한다 */
+}
+.qd-paper .qd-hd-omit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 26px;
+  margin-left: -20px;
+  margin-top: -13px;
+  box-sizing: border-box;
+  border: 1px dashed #8c8c8c;
+  background: transparent;
+  color: #6f6f6f;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 11px;
+  text-align: center;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
