@@ -21,6 +21,7 @@ import { generateId } from '../../hooks/useQuote';
 import { ONPREM_LAYOUTS, ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection, type OnpremLayoutId } from '../../constants';
 import { toKRW } from '../../utils/formatters';
 import { SortableItemRow } from './SortableItemRow';
+import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
 
 /** 구분 키를 사람이 읽는 이름으로 (라벨 편집 창의 왼쪽 글자) */
 const SECTION_KEY_LABEL: Partial<Record<string, string>> = {
@@ -364,9 +365,9 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                     {ONPREM_SECTIONS.filter(sec => items.some(it => it.section === sec)).map(sec => (
                       <label key={sec} className="block">
                         <span className="mb-1 block text-[11px] font-semibold text-gray-500">{getLabel(sec)}</span>
-                        <textarea
+                        <AutoGrowTextarea
                           className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-colors bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
-                          rows={3}
+                          minRows={3}
                           value={onpremSectionNote(sectionNotes, sec)}
                           onChange={e => onSectionNotesChange?.(sec, e.target.value)}
                           placeholder="비워 두면 견적서에 나오지 않습니다"

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { QuoteMeta, QuotePreset } from '../../types';
+import { QuoteItem, QuoteMeta, QuotePreset } from '../../types';
+import { withBrandingNotes } from '../../utils/referenceNoteSets';
 import { toast } from 'sonner';
 import { nf } from '../../utils/formatters';
 import { ONPREM_MAINTENANCE_RATES, ONPREM_UPDATE_INCLUDED_RATE } from '../../constants';
@@ -11,6 +12,8 @@ import { Icon, type IconName } from '../common/Icon';
 interface OptionEditorProps {
   meta: QuoteMeta;
   setMeta: React.Dispatch<React.SetStateAction<QuoteMeta>>;
+  /** 종류를 바꿀 때 SaaS 참고사항 세트(충전형·구독형)를 고르는 데 쓴다 */
+  items: QuoteItem[];
   presets: QuotePreset[];
   actions: {
     savePreset: (name: string) => void;
@@ -38,6 +41,7 @@ const BRANDING_OPTIONS: Array<{
 export const OptionEditor: React.FC<OptionEditorProps> = ({
   meta,
   setMeta,
+  items,
   presets,
   actions,
   isEditing,
@@ -80,7 +84,8 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
               key={option.id}
               type="button"
               data-branding={option.id}
-              onClick={() => setMeta(prev => ({ ...prev, brandingMode: option.id }))}
+              // 종류를 바꾸면 고치지 않은 참고사항 세트도 그 종류의 세트로 바꾼다(구축형 ↔ SaaS). 고친 문구는 두고 기본 정보 탭에서 경고한다.
+              onClick={() => setMeta(prev => withBrandingNotes({ ...prev, brandingMode: option.id }, items))}
               aria-pressed={meta.brandingMode === option.id}
               className={`relative flex flex-col items-start rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--forcs-focus)] ${meta.brandingMode === option.id
                 ? 'border-[var(--forcs-navy)] bg-[var(--forcs-navy-soft)] text-[var(--forcs-navy)]'

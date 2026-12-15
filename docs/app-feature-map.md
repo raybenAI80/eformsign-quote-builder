@@ -271,6 +271,7 @@
 - **품목 필드**: `division`(구분 칸: 운영계·개발계·DR 등, 직접 입력 가능), `unit`(단위: 4Core·M/M 등), `negotiable`(협의 필요 — 단가 칸은 「-」, 금액 칸은 「협의 필요」, 합계에서 뺀다).
 - **빠른 추가**: 항목 탭에서 구축형이면 고객 구분 탭과 SaaS 목록을 숨기고 구축형 목록만 보인다. 「On-premise (4Core)」 운영계·개발계는 표준단가 200,000,000원, 설명에 서버 5종. 나머지(Account·3rd Party·이폼사인 연동 인건비·테넌트)는 이름과 단위만 넣는다. 연동 인건비는 처음부터 「협의 필요」다.
 - **참고사항**: 구축형 기본 문구 11문장(`constants.ts` `ONPREM_REFERENCE_NOTES`)과 사용자 기본값 키 `eformsign_custom_reference_notes_onprem`. 요금제 유형 판별은 category `'구축형'` 으로 `onprem` 이 된다. 자리표시자 `{프로젝트명}`·`{무상유지보수기간}`·`{유지보수요율}`·`{연간유지보수비}` 는 저장 문구에 그대로 두고 미리보기·PDF 에서만 바꾼다(`renderReferenceNote`). 연간 유지보수비 = 라이선스 구분 공급가 × 요율이며 합계에는 넣지 않는다.
+- **종류 전환·복원 때 참고사항 세트(2026-12-15)**: 종류 버튼·앱 로드 복원·템플릿·기록·저장 견적 불러오기·병합 PDF·기록 미리보기가 모두 `withBrandingNotes`(`referenceNoteSets.ts`)를 거친다. 고치지 않은 SaaS 문구는 구축형 세트로(구축형→다른 종류는 반대로) 바뀌고, 고친 문구는 그대로 두고 기본 정보 탭에서 「구축형 견적서인데 … 문장이 남아 있습니다」 경고가 뜬다(품목이 없어도, `notePlanType`). 구분 표 아래 참고 문구(`onpremSectionNotes`)는 값이 없으면 기본 문구를 쓰므로 경로와 상관없이 맞다. 여러 줄 입력칸은 내용만큼 늘어난다(`AutoGrowTextarea`). 검증 `tools/scenario-onprem-notes.mjs`.
 - **저장·초기화**: `projectName` 은 고객 값이라 `RESET_CUSTOMER_META_KEYS` 에 있다(새로고침·초기화에서 비움). `paymentTerms`·`maintenanceRate`·`freeMaintenanceMonths` 는 견적 설정이라 유지된다. 예전에 저장한 견적을 불러오면 `onpremMetaDefaults` 가 빈 값을 기본값으로 채운다.
 - **저장 검사**: 구축형인데 프로젝트명이 비면 PDF·PNG 저장 전에 「[견적 정보] 구축형 견적서의 프로젝트명을 입력해 주세요.」로 막는다.
 - **검증**: `tools/verify-onprem.mjs`(`verify:export` 12번째 단계).

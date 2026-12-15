@@ -74,7 +74,7 @@
 
 | 언제 | 도구 | 판정 |
 |---|---|---|
-| **출력물을 바꾼 뒤 전부** | `npm run verify:export [-- <출력 폴더>] [--only pagination,payment,seal,png,footer,menu,overage,styles,print,sumarea,savedquotes,onprem]` | 12종을 순서대로 실행, 하나라도 실패하면 exit 1. 약 9분(쪽 구성 160초 + 인쇄 85초 + 결제 정보 75초가 대부분) |
+| **출력물을 바꾼 뒤 전부** | `npm run verify:export [-- <출력 폴더>] [--only pagination,payment,seal,png,footer,menu,overage,styles,print,sumarea,savedquotes,onprem,onpremnotes]` | 13종을 순서대로 실행, 하나라도 실패하면 exit 1. 약 9분(쪽 구성 160초 + 인쇄 85초 + 결제 정보 75초가 대부분) |
 | 쪽 나눔·PDF 메뉴·병합·PNG 를 바꿨을 때 | `tools/verify-pagination.mjs` | 쪽 수·글자 위치(dy)·잘린 행·메뉴 키보드·기억·병합. 결과 `results.json` |
 | 결제 정보·합계 영역을 바꿨을 때 | `tools/verify-payment-info.mjs` | Enterprise 있음/없음, 여러 쪽, 병합, 기록 스냅샷 |
 | 직인 표시·옵션 탭 카드를 바꿨을 때 | `tools/verify-seal-options.mjs` | 카드 순서·기본값·이미지 없으면 직인 없음과 업로드 안내·업로드하면 표시·가짜 도장 없음·PDF 직인 글자 |
@@ -87,6 +87,7 @@
 | `html2canvas` 복제 처리·글꼴·합계 영역 CSS 를 바꿨을 때 | `tools/verify-sum-area.mjs` | 링크 CSS 상태의 PDF 한 장·PNG 합계 영역이 화면 DOM 크롭과 같음(diff<0.06). 「원」 겹침을 잡는다. `verify:export` 10번째 단계 |
 | 저장된 견적서(`useSavedQuotes`·`savedQuotesStorage`·`SavedQuotesPanel`)·병합 PDF 의 견적별 구분 이름·PDF 글자 층(`textExtractor`)을 바꿨을 때 | `tools/verify-saved-quotes.mjs` | 깨진 저장소·저장 실패·탭 두 개·구분 이름 왕복·50개 한도·긴 이름 행·글자 층 공백 검색(단일·병합, pymupdf `search_for`)에 더해, 저장 목록 검색 상자(시나리오 S: 이름·고객사로 거르기·NFD 입력·공백 무시·`(` `+` 특수문자·지우기(×)·Esc·가려진 선택의 병합 PDF·패널 다시 열면 비움·필터 중 저장·삭제·0개일 때 입력 숨김) 모두 95개 항목. 옛 코드에서 FAIL, 고친 코드에서 PASS. `verify:export` 11번째 단계(함정 15) |
 | 구축형 견적서(`brandingMode: 'onprem'`) 표·머리 정보·합계, `utils/onpremQuote.ts`, 구축형 빠른 추가를 바꿨을 때 | `tools/verify-onprem.mjs` | 종류 카드 4개·빠른 추가·협의 필요 행·구분 소계·합계·총계와 머리 견적금액 일치·견적금액 한 곳만·촘촘한 머리·머리 높이 40% 이상 감소·프로젝트명 첫 줄·금액 칸 한 줄·결제 정보 없음·F1 하단·PDF/PNG 파일 이름·PDF 글자·새로고침 뒤 프로젝트명 비움 (`verify:export` 12단계) |
+| 견적서 종류 전환·참고사항 세트·복원/불러오기 경로(`referenceNoteSets.ts` `withBrandingNotes`, `planType.ts` `notePlanType`), 여러 줄 입력칸(`AutoGrowTextarea`)을 바꿨을 때 | `tools/scenario-onprem-notes.mjs` | 구축형이 되는 경로 전부(종류 버튼·품목 없음·새로고침·멀티 견적·템플릿·기록 불러오기·기록 미리보기·버그 때 저장본)에서 하단 참고사항에 SaaS 문장 없음, 구축형→일반용은 구축형 문장 없음, 고친 문구는 두고 경고, 사용자 구축형 기본값, 입력칸 scrollHeight<=clientHeight(1440·1100) (`verify:export` 13단계) |
 | 인쇄 CSS(`@media print`)·`#pdf-export-container` 구조·헤더/포털 요소를 바꿨을 때 | `node tools/verify-print.mjs [출력 폴더] [--targets dev,build] [--quick]` | print 미디어 `page.pdf` 가 PDF 버튼과 같은 쪽 수, 빈 쪽 없음, A4 세로, 첫 쪽에 제목·견적번호·합계, 편집 화면 문구 없음. `verify:export` 9번째 단계(실행기가 띄운 빌드 번들 하나만 대상). 단독 실행하면 dev 서버와 빌드 번들 둘 다(빌드 약 15초 포함) |
 | 숫자 입력칸·숫자/날짜 글자 변환 코드를 바꿨을 때, 모든 변경 | `npx vitest run src/__guards__` | 날 숫자 입력칸(`ThousandsInput` 밖)·인자 없는 `toLocale*String()`·진입점에서 도달 불가한 `src` 모듈을 실패시킨다. 각 검사에 일부러 위반을 넣어 실패하는지 확인하는 테스트가 들어 있다 |
 | 컴포넌트·모듈을 추가·삭제했을 때 | `node tools/check-unused-modules.mjs [루트]` | `index.html` 진입 스크립트에서 import 그래프를 따라 도달하지 않는 `src` 의 `.ts`/`.tsx`(테스트·`.d.ts` 제외)를 나열, 있으면 exit 1. 의도적 보존은 이 파일의 `ALLOW` 에 이유와 함께 적는다 |
@@ -115,7 +116,7 @@ PR 과 main push 마다 job 두 개가 돈다. 비밀값은 쓰지 않는다.
 | job | 내용 | 시간 |
 |---|---|---|
 | `check` | `npm ci` → `npx tsc --noEmit` → `npx vitest run`(정적 회귀 검사 포함) → `npm run build` | 약 2분 |
-| `export` | `npm run verify:export` 12종(ubuntu-24.04 고정 — ubuntu-latest 는 26.04 로 바뀌어 Playwright 1.58 의 브라우저 설치가 거부된다, run 42542043966). 실패하면 출력 폴더(PDF·PNG·results.json·summary.json)를 artifact `verify-export-output` 로 7일 보관 | 약 15~20분(설치 + 빌드 + 검증 8분) |
+| `export` | `npm run verify:export` 13종(ubuntu-24.04 고정 — ubuntu-latest 는 26.04 로 바뀌어 Playwright 1.58 의 브라우저 설치가 거부된다, run 42542043966). 실패하면 출력 폴더(PDF·PNG·results.json·summary.json)를 artifact `verify-export-output` 로 7일 보관 | 약 15~20분(설치 + 빌드 + 검증 8분) |
 
 `export` job 순서: `npm ci` → `pip install pymupdf numpy pillow`(setup-python 3.12) → `apt-get install fonts-noto-cjk` → `npx playwright-core install --with-deps chromium-headless-shell` → `npm run verify:export -- "$RUNNER_TEMP/verify-export"`. 환경변수는 `VITE_SUPABASE_URL=http://127.0.0.1:9`, `VITE_SUPABASE_ANON_KEY=dummy-key`(앱이 값이 없으면 throw 하므로 가짜 값. 서버에는 접속하지 않는다).
 

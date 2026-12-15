@@ -1,5 +1,8 @@
 // Per-plan-type reference-note sets (충전형·구독형·구축형): built-in text and the user's saved custom set (browser localStorage).
 import { ONPREM_OPTIONAL_NOTES, ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
+import type { QuoteItem, QuoteMeta } from '../types';
+import { presentPlanTypes } from './planType';
+import { restoreCustomerPlaceholders, toEditableReferenceNote } from './referenceNotes';
 
 export type NoteSetType = 'prepaid' | 'subscription' | 'onprem';
 
@@ -73,3 +76,53 @@ export const optionalNotes = (type: NoteSetType): readonly OptionalNote[] => (ty
 /** 문구를 참고사항 끝에 덧붙인다. 같은 문장이 이미 있으면(앞뒤 공백 무시) 그대로 돌려준다. */
 export const appendNoteOnce = (notes: ReadonlyArray<string>, text: string): string[] =>
   notes.some(n => n.trim() === text.trim()) ? [...notes] : [...notes, text];
+
+// ---- 견적서 종류(brandingMode)와 참고사항 세트 맞추기 (2026-12-15 사용자 보고: 품목 없는 구축형 견적 하단에 SaaS 문구 8줄) ----
+
+type ItemsForNotes = ReadonlyArray<Pick<QuoteItem, 'category'>> | undefined;
+
+/**
+ * 견적서에 맞는 참고사항 세트. 구축형인지는 견적서 종류(brandingMode)가 정한다(출력이 그것으로 정해진다).
+ * SaaS 견적서 안에서는 품목이 구독형뿐이면 구독형, 그 밖(충전형·혼합·품목 없음)은 충전형(새 견적 기본값과 같다).
+ */
+export const noteSetTypeFor = (brandingMode: QuoteMeta['brandingMode'] | undefined, items?: ItemsForNotes): NoteSetType => {
+  if (brandingMode === 'onprem') return 'onprem';
+  const saas = presentPlanTypes(items).filter(t => t !== 'onprem');
+  return saas.length === 1 && saas[0] === 'subscription' ? 'subscription' : 'prepaid';
+};
+
+/** 사용자가 고치지 않은 그 유형의 문구 그대로인가(내장 세트 또는 그 유형의 사용자 기본값). 자리표시자 표기 차이는 무시한다. */
+export const isPristineNoteSet = (notes: ReadonlyArray<string>, type: NoteSetType): boolean => {
+  const editable = notes.map(n => toEditableReferenceNote(String(n ?? '')));
+  return [readCustomNotes(type), builtInNotes(type)].some(set => set !== null && sameNotes(editable, set.map(toEditableReferenceNote)));
+};
+
+/**
+ * 견적서 종류와 참고사항이 어긋날 때 바꿀 문구. 바꿀 것이 없으면 null.
+ * - 구축형인데 고치지 않은 충전형·구독형 문구 그대로면 → 구축형 세트(사용자 구축형 기본값이 있으면 그것)
+ * - 구축형이 아닌데 고치지 않은 구축형 문구 그대로면 → 그 견적의 SaaS 세트
+ * - 사용자가 고친 문구는 바꾸지 않는다. 기존 요금제 규칙(findMismatchedNotes)처럼 편집기 경고로만 알린다.
+ * 충전형↔구독형은 자동으로 바꾸지 않는다(기존 규칙 그대로 경고만).
+ */
+export const alignNotesWithBranding = (
+  meta: Pick<QuoteMeta, 'brandingMode' | 'referenceNotes' | 'customerName'>,
+  items?: ItemsForNotes
+): string[] | null => {
+  const notes = meta.referenceNotes ?? [];
+  if (notes.length === 0) return null;
+  const target = noteSetTypeFor(meta.brandingMode, items);
+  const restored = restoreCustomerPlaceholders([...notes], meta.customerName) ?? [...notes];
+  const others: readonly NoteSetType[] = target === 'onprem' ? ['prepaid', 'subscription'] : ['onprem'];
+  if (!others.some(t => isPristineNoteSet(restored, t))) return null;
+  const next = notesForType(target);
+  return sameNotes(next, notes) ? null : next;
+};
+
+/** alignNotesWithBranding 를 meta 에 적용한다. 바꿀 것이 없으면 같은 객체를 돌려준다. */
+export const withBrandingNotes = <M extends Pick<QuoteMeta, 'brandingMode' | 'referenceNotes' | 'customerName'>>(
+  meta: M,
+  items?: ItemsForNotes
+): M => {
+  const next = alignNotesWithBranding(meta, items);
+  return next ? { ...meta, referenceNotes: next } : meta;
+};

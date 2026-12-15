@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
 import { toast } from 'sonner';
 import { Icon } from '../common/Icon';
 import {
@@ -24,7 +25,8 @@ import { buildOnpremNoteVars, calculateOnpremQuote } from '../../utils/onpremQuo
 import { parseNum } from '../../utils/helpers';
 import {
     PLAN_TYPE_LABEL,
-    detectPlanType,
+    notePlanType,
+    saasPlanItems,
     findMismatchedNotes,
     isPlanCategory,
     mismatchBelongsLabel,
@@ -141,8 +143,13 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
     }, [meta.issueSequence, applyMetaPatch]);
 
     // ---- 참고사항: 요금제(충전형·구독형) 안내 ----
-    const planType: PlanType = useMemo(() => detectPlanType(items), [items]);
-    const badgeLabel = useMemo(() => planBadgeLabel(items), [items]);
+    // 구축형인지는 견적서 종류가 정하고, SaaS 견적서의 충전형·구독형은 품목(구축형 품목 제외)으로 정한다.
+    const planType: PlanType = useMemo(() => notePlanType(items, meta.brandingMode), [items, meta.brandingMode]);
+    const saasItems = useMemo(() => saasPlanItems(items), [items]);
+    const badgeLabel = useMemo(
+        () => (planType === 'onprem' ? PLAN_TYPE_LABEL.onprem : planBadgeLabel(saasItems)),
+        [planType, saasItems]
+    );
     const notes = useMemo(() => meta.referenceNotes ?? [], [meta.referenceNotes]);
     const mismatches = useMemo(() => findMismatchedNotes(notes, planType), [notes, planType]);
     const mismatchBelongs = useMemo(() => new Map(mismatches.map(m => [m.index, m.belongs])), [mismatches]);
@@ -557,7 +564,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                     planType === 'subscription' ? 'bg-blue-500' : planType === 'prepaid' ? 'bg-teal-500' : 'bg-gray-500'
                                 }`}
                             />
-                            품목 기준 요금제: {badgeLabel}
+                            {planType === 'onprem' ? '견적서 종류' : '품목 기준 요금제'}: {badgeLabel}
                         </span>
                     </div>
                 )}
@@ -580,7 +587,8 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                 참고사항이 요금제와 맞지 않습니다
                             </h3>
                             <p className="mt-0.5 text-[13px] text-gray-600">
-                                {PLAN_TYPE_LABEL[planType]} 품목이 있는데 {mismatchBelongsLabel(mismatches)} 문장이 남아 있습니다.
+                                {planType === 'onprem' ? '구축형 견적서인데' : `${PLAN_TYPE_LABEL[planType]} 품목이 있는데`}{' '}
+                                {mismatchBelongsLabel(mismatches)} 문장이 남아 있습니다.
                             </p>
                             <ul className="mt-2.5 flex list-none flex-col gap-1.5 p-0">
                                 {mismatches.map(m => (
@@ -628,7 +636,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         </div>
                         <div className="min-w-0 flex-1">
                             <p className="text-[13px] leading-relaxed text-gray-700">
-                                {mixedPlanLabel(items)} 품목이 함께 있습니다. 자동 판단을 하지 않으니 참고사항을 직접 확인해 주세요.
+                                {mixedPlanLabel(saasItems)} 품목이 함께 있습니다. 자동 판단을 하지 않으니 참고사항을 직접 확인해 주세요.
                             </p>
                             <div className="mt-2.5 flex flex-wrap gap-2">
                                 <button type="button" disabled={!isEditing} onClick={() => loadNotesOfType('prepaid')} className="inline-flex h-9 items-center rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50">
@@ -882,9 +890,9 @@ const SortableNoteItem: React.FC<SortableNoteItemProps> = ({
             <div className="flex items-center gap-2 flex-1 p-2">
                 <span className={`text-sm font-semibold min-w-[24px] ${flag ? 'text-amber-700' : 'text-blue-500'}`}>{index + 1}.</span>
                 <div className="flex-1 min-w-0 space-y-1">
-                    <textarea
+                    <AutoGrowTextarea
                         className={`input-field w-full text-sm resize-none ${flag ? 'bg-white border-amber-200' : 'bg-gray-50/50'}`}
-                        rows={2}
+                        minRows={2}
                         value={editableValue}
                         onChange={e => onUpdate(e.target.value)}
                         placeholder="참조 사항 입력..."

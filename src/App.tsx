@@ -25,12 +25,13 @@ import { OptionEditor } from './components/editors/OptionEditor';
 import { HistoryEditor } from './components/editors/HistoryEditor';
 import { ConfirmModal } from './components/ConfirmModal';
 import { NotesMismatchModal } from './components/NotesMismatchModal';
-import { detectPlanType, findMismatchedNotes } from './utils/planType';
+import { findMismatchedNotes, notePlanType } from './utils/planType';
 import { OnboardingTour, hasCompletedOnboarding, resetOnboarding } from './components/OnboardingTour';
 
 // Auth
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { restoreCustomerPlaceholders } from './utils/referenceNotes';
+import { withBrandingNotes } from './utils/referenceNoteSets';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 
 function QuoteBuilder() {
@@ -40,6 +41,11 @@ function QuoteBuilder() {
   const [activeTab, setActiveTab] = useState<TabId>('options');
   const [showPreview, setShowPreview] = useState(true);
   const [previewSnapshot, setPreviewSnapshot] = useState<QuoteSnapshot | null>(null);
+  // 미리보기에 보일 meta. 기록 미리보기는 저장 당시 meta 를 쓰되, 견적서 종류와 어긋난 고치지 않은 참고사항 세트는 맞춰서 보인다.
+  const shownMeta = useMemo(
+    () => (previewSnapshot ? withBrandingNotes(previewSnapshot.meta, previewSnapshot.items) : meta),
+    [previewSnapshot, meta]
+  );
   const [showSavedPanel, setShowSavedPanel] = useState(false);
   const [mergeRenderData, setMergeRenderData] = useState<{ meta: QuoteMeta; items: QuoteItem[]; categoryLabels?: CategoryLabel[] } | null>(null);
   const [isMerging, setIsMerging] = useState(false);
@@ -166,7 +172,7 @@ function QuoteBuilder() {
   }, [validation]);
 
   // PDF·PNG 저장 직전 확인: 참고사항에 요금제와 맞지 않는 문장이 있으면 한 번 묻는다 (저장을 막지 않는다).
-  const planType = useMemo(() => detectPlanType(items), [items]);
+  const planType = useMemo(() => notePlanType(items, meta.brandingMode), [items, meta.brandingMode]);
   const notesMismatches = useMemo(() => findMismatchedNotes(meta.referenceNotes, planType), [meta.referenceNotes, planType]);
   const [pendingExport, setPendingExport] = useState<(() => void | Promise<void>) | null>(null);
 
@@ -313,12 +319,18 @@ function QuoteBuilder() {
   const handleLoadSavedQuote = useCallback(
     (quote: SavedQuote) => {
       // Notes saved by the old editor may have the customer name baked in; restore the placeholder.
-      actions.setMeta(() => ({
-        ...quote.meta,
-        ...onpremMetaDefaults(quote.meta),
-        referenceNotes:
-          restoreCustomerPlaceholders(quote.meta.referenceNotes, quote.meta.customerName) ?? quote.meta.referenceNotes,
-      }));
+      // 견적서 종류와 어긋난, 고치지 않은 참고사항 세트(예: 구축형인데 충전형 문구)는 그 종류의 세트로 바꾼다.
+      actions.setMeta(() =>
+        withBrandingNotes(
+          {
+            ...quote.meta,
+            ...onpremMetaDefaults(quote.meta),
+            referenceNotes:
+              restoreCustomerPlaceholders(quote.meta.referenceNotes, quote.meta.customerName) ?? quote.meta.referenceNotes,
+          },
+          quote.items
+        )
+      );
       actions.setItems(normalizeItems(quote.items));
       // 저장 당시의 구분 이름을 되돌린다(새 구분은 기본 이름으로 채운다). 이 필드가 없는 옛 저장본은 현재 화면의 구분 이름을 그대로 둔다.
       if (quote.categoryLabels) actions.setCategoryLabels(mergeCategoryLabels(quote.categoryLabels));
@@ -335,7 +347,7 @@ function QuoteBuilder() {
         const dateStr = getLocalToday();
         const filename = `이폼사인_병합견적서_${selected.length}건_${dateStr}`;
         const ok = await exportMergedPdf(
-          selected.map(q => ({ name: q.name, meta: q.meta, items: q.items, categoryLabels: q.categoryLabels })),
+          selected.map(q => ({ name: q.name, meta: withBrandingNotes(q.meta, q.items), items: q.items, categoryLabels: q.categoryLabels })),
           filename,
           setMergeRenderData,
           'pdf-merge-panel',
@@ -392,6 +404,7 @@ function QuoteBuilder() {
           <OptionEditor
             meta={meta}
             setMeta={actions.setMeta}
+            items={items}
             presets={presets}
             actions={actions}
             isEditing={true}
@@ -456,7 +469,7 @@ function QuoteBuilder() {
         preview={
           <div data-tour="preview-panel">
             <PreviewPanel
-              meta={previewSnapshot ? previewSnapshot.meta : meta}
+              meta={shownMeta}
               calculation={
                 previewSnapshot
                   ? calculateQuote(previewSnapshot.items, previewSnapshot.meta.vatRate, quoteCalcOptions(previewSnapshot.meta))
@@ -492,7 +505,7 @@ function QuoteBuilder() {
       >
         <div id="pdf-preview-panel" style={{ width: '297mm' }}>
           <PreviewPanel
-            meta={previewSnapshot ? previewSnapshot.meta : meta}
+            meta={shownMeta}
             calculation={
               previewSnapshot
                 ? calculateQuote(previewSnapshot.items, previewSnapshot.meta.vatRate, quoteCalcOptions(previewSnapshot.meta))
@@ -506,7 +519,7 @@ function QuoteBuilder() {
         {pdfLayout === 'paged' && (
           <div id="pdf-pages-panel" style={{ width: '297mm' }}>
             <PreviewPanel
-              meta={previewSnapshot ? previewSnapshot.meta : meta}
+              meta={shownMeta}
               calculation={
                 previewSnapshot
                   ? calculateQuote(previewSnapshot.items, previewSnapshot.meta.vatRate, quoteCalcOptions(previewSnapshot.meta))

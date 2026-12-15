@@ -4,6 +4,7 @@ import { QuoteItem } from '../types';
 import {
     DEFAULT_REFERENCE_NOTES,
     DEFAULT_CATEGORY_LABELS,
+    ONPREM_REFERENCE_NOTES,
     ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
     ONPREM_DEFAULT_MAINTENANCE_RATE,
     ONPREM_DEFAULT_PAYMENT_TERMS,
@@ -767,5 +768,28 @@ describe('구축형 구분별 참고 문구(onpremSectionNotes) 분류', () => {
         expect(r.offerSum).toBe(25000000);
         expect(r.rows[0].grade).toBe('특급');
         expect(r.rows[0].remark).toBe('* 비상주');
+    });
+});
+
+// 2026-12-15 사용자 보고: 구축형 견적 하단에 SaaS 문구 8줄. 앱 로드 복원(템플릿·기록도 같은 ensureMetaDefaults)에서 구축형 세트로 맞춘다.
+describe('normalizeRestoredMeta 구축형 참고사항', () => {
+    const SAAS_ONLY = /문서 사용기한|문서 소진|클라우드 서비스 업데이트|Trial|이용약관|계약기간|전자계약 서비스 eformsign 도입/;
+    it('구축형 + 고치지 않은 충전형 문구(버그 때 저장된 모양)는 구축형 세트로 바뀐다', () => {
+        const restored = normalizeRestoredMeta({ ...createDefaultMeta(), brandingMode: 'onprem', referenceNotes: [...DEFAULT_REFERENCE_NOTES] }, []);
+        expect(restored.referenceNotes).toEqual([...ONPREM_REFERENCE_NOTES]);
+        expect(restored.referenceNotes.filter(n => SAAS_ONLY.test(n))).toEqual([]);
+    });
+    it('구축형 + 빈 참고사항은 충전형이 아니라 구축형 세트로 채운다', () => {
+        const restored = normalizeRestoredMeta({ ...createDefaultMeta(), brandingMode: 'onprem', referenceNotes: [] });
+        expect(restored.referenceNotes).toEqual([...ONPREM_REFERENCE_NOTES]);
+    });
+    it('손으로 고친 참고사항은 그대로 둔다', () => {
+        const edited = [...DEFAULT_REFERENCE_NOTES, '가상 추가 문장'];
+        const restored = normalizeRestoredMeta({ ...createDefaultMeta(), brandingMode: 'onprem', referenceNotes: edited });
+        expect(restored.referenceNotes).toEqual(edited);
+    });
+    it('일반용 + 고치지 않은 구축형 문구는 SaaS 세트로 바뀐다', () => {
+        const restored = normalizeRestoredMeta({ ...createDefaultMeta(), brandingMode: 'default', referenceNotes: [...ONPREM_REFERENCE_NOTES] }, []);
+        expect(restored.referenceNotes).toEqual([...DEFAULT_REFERENCE_NOTES]);
     });
 });

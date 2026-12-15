@@ -8,6 +8,7 @@ import { RichTextEditor } from '../RichTextEditor';
 import { ThousandsInput } from '../common/ThousandsInput';
 import { parseThousands } from '../../utils/thousands';
 import { ONPREM_DIVISIONS, ONPREM_GRADES, ONPREM_SECTIONS, SAAS_SECTIONS } from '../../constants';
+import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
 
 export interface SortableItemRowProps {
     item: QuoteItem;
@@ -254,9 +255,9 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                             <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
                                 비고
                             </span>
-                            <textarea
+                            <AutoGrowTextarea
                                 className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-colors bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
-                                rows={2}
+                                minRows={2}
                                 value={item.remark ?? ''}
                                 onChange={e => onUpdate({ remark: e.target.value })}
                                 placeholder="예: * 이중화 서버 기준"
