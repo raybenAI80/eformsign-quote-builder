@@ -7,6 +7,7 @@ import {
     ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
     ONPREM_DEFAULT_MAINTENANCE_RATE,
     ONPREM_DEFAULT_PAYMENT_TERMS,
+    ONPREM_REFERENCE_NOTES,
     mergeCategoryLabels,
 } from '../constants';
 
@@ -503,8 +504,48 @@ describe('buildResetMeta (새 견적서 초기화)', () => {
         salesContact: '02-000-0000',
     };
 
-    it('직인 표시는 직전 선택과 무관하게 기본값(숨김)으로 돌아간다', () => {
-        expect(buildResetMeta({ ...prev, sealMode: 'stamped' }).sealMode).toBe('hidden');
+    it('직인 설정(표시 방식·이미지·크기·위치)은 회사 설정이라 유지된다', () => {
+        const next = buildResetMeta({ ...prev, sealMode: 'stamped', sealImage: 'data:image/png;base64,AAAA', sealSize: 64, sealOffsetX: -6, sealOffsetY: 4 });
+        expect(next.sealMode).toBe('stamped');
+        expect(next.sealImage).toBe('data:image/png;base64,AAAA');
+        expect(next.sealSize).toBe(64);
+        expect(next.sealOffsetX).toBe(-6);
+        expect(next.sealOffsetY).toBe(4);
+    });
+
+    it('견적서 종류·할인율 열·끝전 절사·첨부 링크·구축형 유지보수 설정은 유지된다', () => {
+        const next = buildResetMeta({
+            ...prev,
+            brandingMode: 'onprem',
+            showDiscount: false,
+            roundingUnit: 100000,
+            bizNoLink: 'https://example.com/biz',
+            bankAccountLink: 'https://example.com/bank',
+            maintenanceRate: 20,
+            freeMaintenanceMonths: 24,
+        });
+        expect(next.brandingMode).toBe('onprem');
+        expect(next.showDiscount).toBe(false);
+        expect(next.roundingUnit).toBe(100000);
+        expect(next.bizNoLink).toBe('https://example.com/biz');
+        expect(next.bankAccountLink).toBe('https://example.com/bank');
+        expect(next.maintenanceRate).toBe(20);
+        expect(next.freeMaintenanceMonths).toBe(24);
+    });
+
+    it('견적 내용 설정(고객 구분·지원율·대금지불조건)은 기본값으로 돌아간다', () => {
+        const next = buildResetMeta({ ...prev, sector: 'subsidy', subsidyRate: 70, paymentTerms: '현금 결제' });
+        expect(next.sector).toBe('general');
+        expect(next.subsidyRate).toBe(0);
+        expect(next.paymentTerms).toBe(ONPREM_DEFAULT_PAYMENT_TERMS);
+    });
+
+    it('참고사항은 유지한 견적서 종류의 기본 문구로 돌아간다', () => {
+        expect(buildResetMeta({ ...prev, brandingMode: 'onprem', referenceNotes: ['고친 문구'] }).referenceNotes).toEqual([...ONPREM_REFERENCE_NOTES]);
+        expect(buildResetMeta({ ...prev, brandingMode: 'public', referenceNotes: ['고친 문구'] }).referenceNotes).toEqual([...DEFAULT_REFERENCE_NOTES]);
+        // 훅은 사용자가 저장한 기본값을 쓰도록 notesFor 를 넘긴다
+        const custom = buildResetMeta({ ...prev, brandingMode: 'onprem' }, type => [`${type} 기본값`]);
+        expect(custom.referenceNotes).toEqual(['onprem 기본값']);
     });
 
     it('견적일자는 오늘(로컬)로 바뀐다', () => {
@@ -675,11 +716,13 @@ describe('구축형(onprem) 계산·meta', () => {
         expect(m.freeMaintenanceMonths).toBe(ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS);
     });
 
-    it('프로젝트명은 고객 값이라 초기화·앱 로드 복원 때 비우고, 대금지불조건·유지보수는 견적 설정이라 복원 때 유지한다', () => {
+    it('프로젝트명은 고객 값이라 초기화·앱 로드 복원 때 비우고, 유지보수 설정은 초기화·복원 모두 유지, 대금지불조건은 복원 때만 유지한다', () => {
         const prev = { ...createDefaultMeta(), projectName: '가상 전자계약 구축', paymentTerms: '현금 결제', maintenanceRate: 20, freeMaintenanceMonths: 24 };
         const reset = buildResetMeta(prev);
         expect(reset.projectName).toBe('');
-        expect(reset.maintenanceRate).toBe(ONPREM_DEFAULT_MAINTENANCE_RATE);
+        expect(reset.maintenanceRate).toBe(20);
+        expect(reset.freeMaintenanceMonths).toBe(24);
+        expect(reset.paymentTerms).toBe(ONPREM_DEFAULT_PAYMENT_TERMS);
         const restored = normalizeRestoredMeta(prev);
         expect(restored.projectName).toBe('');
         expect(restored.paymentTerms).toBe('현금 결제');
@@ -768,4 +811,14 @@ describe('구축형 구분별 참고 문구(onpremSectionNotes) 분류', () => {
         expect(r.rows[0].grade).toBe('특급');
         expect(r.rows[0].remark).toBe('* 비상주');
     });
+});
+
+describe('hadCustomerInfo', () => {
+  it('비워질 고객사 칸에 값이 있었을 때만 true', async () => {
+    const { hadCustomerInfo } = await import('./useQuote');
+    expect(hadCustomerInfo({ customerName: '(주)가나' })).toBe(true);
+    expect(hadCustomerInfo({ projectName: '구축 사업' })).toBe(true);
+    expect(hadCustomerInfo({ customerName: '  ', contactName: '홍길동' })).toBe(false);
+    expect(hadCustomerInfo({})).toBe(false);
+  });
 });

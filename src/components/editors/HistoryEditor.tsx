@@ -3,6 +3,7 @@ import { Icon } from '../common/Icon';
 import { QuoteSnapshot, QuotePreset } from '../../types';
 import { toast } from 'sonner';
 import { nf } from '../../utils/formatters';
+import { ConfirmModal } from '../ConfirmModal';
 
 interface HistoryEditorProps {
     history: QuoteSnapshot[];
@@ -12,7 +13,7 @@ interface HistoryEditorProps {
         restoreSnapshot: (id: string) => void;
         deleteSnapshot: (id: string) => void;
         clearHistory?: () => void;
-        savePreset: (name: string) => void;
+        savePreset: (name: string, options?: { replaceId?: string }) => void;
         loadPreset: (id: string) => void;
         deletePreset: (id: string) => void;
     };
@@ -29,6 +30,23 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
     onPreview,
     previewId
 }) => {
+    // 같은 이름 템플릿이 있으면 저장 전에 덮어쓸지 묻는다(예전에는 같은 이름이 두 개 생겨 구분할 수 없었다)
+    const [duplicateName, setDuplicateName] = useState<{ name: string; matchId: string } | null>(null);
+    const requestSavePreset = (raw: string) => {
+        const name = raw.trim();
+        if (!name) {
+            toast.error('템플릿 이름을 입력해 주세요.');
+            return;
+        }
+        const same = presets.find(p => p.name.trim() === name);
+        if (same) {
+            setDuplicateName({ name, matchId: same.id });
+            return;
+        }
+        actions.savePreset(name);
+        setTemplateName('');
+        toast.success('템플릿을 저장했습니다.');
+    };
     const [snapshotLabel, setSnapshotLabel] = useState('');
     const [templateName, setTemplateName] = useState('');
 
@@ -113,7 +131,7 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
 
                     <div className='space-y-3 max-h-[400px] overflow-y-auto custom-scrollbar pr-1'>
                         {history.length === 0 ? (
-                            <div className="flex h-32 flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-gray-400">
+                            <div className="flex h-32 flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-gray-500">
                                 <Icon name="history" className="mb-2" />
                                 <p className="text-sm">저장된 버전이 없습니다.</p>
                             </div>
@@ -144,7 +162,7 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                                             {/* 메모 표시 (있을 경우) */}
                                             {snap.label && (
                                                 <div className='mb-2 flex items-center gap-1.5'>
-                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-400 shrink-0">
+                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-500 shrink-0">
                                                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                                                         <polyline points="14 2 14 8 20 8" />
                                                         <line x1="16" y1="13" x2="8" y2="13" />
@@ -159,14 +177,14 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                                             {/* 요약 정보 */}
                                             <div className='flex items-center gap-3 text-xs text-[color:var(--forcs-text-muted)]'>
                                                 <span className='flex items-center gap-1'>
-                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-400">
+                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-500">
                                                         <circle cx="12" cy="12" r="10" />
                                                         <polyline points="12 6 12 12 16 14" />
                                                     </svg>
                                                     {new Date(snap.createdAt).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })} {new Date(snap.createdAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
                                                 </span>
                                                 <span className="w-px h-3 bg-gray-300"></span>
-                                                <span>항목 {snap.items.length}개</span>
+                                                <span>항목 {snap.items.length}건</span>
                                                 <span className="w-px h-3 bg-gray-300"></span>
                                                 <span className="font-semibold text-[var(--forcs-blue)]">
                                                     {nf.format(snap.summary.grand)}원
@@ -251,24 +269,13 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                             value={templateName}
                             onChange={e => setTemplateName(e.target.value)}
                             onKeyDown={e => {
-                                if (e.key === 'Enter' && templateName.trim()) {
-                                    actions.savePreset(templateName);
-                                    setTemplateName('');
-                                    toast.success('템플릿이 저장되었습니다.');
-                                }
+                                if (e.key === 'Enter' && templateName.trim()) requestSavePreset(templateName);
                             }}
                         />
                         <button
                             className='px-4 py-2 bg-purple-600 text-white text-sm font-semibold rounded-lg hover:bg-purple-700 transition-colors whitespace-nowrap flex items-center gap-1.5'
-                            onClick={() => {
-                                if (!templateName.trim()) {
-                                    toast.error('템플릿 이름을 입력해 주세요.');
-                                    return;
-                                }
-                                actions.savePreset(templateName);
-                                setTemplateName('');
-                                toast.success('템플릿이 저장되었습니다.');
-                            }}
+                            type="button"
+                            onClick={() => requestSavePreset(templateName)}
                         >
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -294,10 +301,10 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                                                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                                                     <polyline points="14 2 14 8 20 8" />
                                                 </svg>
-                                                <span className="font-medium text-sm text-gray-800 truncate">{preset.name}</span>
+                                                <span className="font-medium text-sm text-gray-800 truncate" title={preset.name}>{preset.name}</span>
                                             </div>
-                                            <div className="flex items-center gap-2 mt-1 text-[10px] text-gray-400">
-                                                <span>항목 {preset.items.length}개</span>
+                                            <div className="flex items-center gap-2 mt-1 text-[10px] text-gray-500">
+                                                <span>항목 {preset.items.length}건</span>
                                                 <span>•</span>
                                                 <span>{new Date(preset.createdAt).toLocaleDateString('ko-KR')}</span>
                                             </div>
@@ -356,6 +363,29 @@ export const HistoryEditor: React.FC<HistoryEditorProps> = ({
                     )}
                 </div>
             </section>
+            <ConfirmModal
+                isOpen={duplicateName !== null}
+                title="같은 이름의 템플릿이 있습니다"
+                message={duplicateName ? `「${duplicateName.name}」 템플릿이 이미 있습니다. 지금 내용으로 덮어쓸까요, 같은 이름으로 하나 더 저장할까요?` : ''}
+                confirmLabel="덮어쓰기"
+                isDestructive
+                secondaryLabel="새로 저장"
+                onSecondary={() => {
+                    if (!duplicateName) return;
+                    actions.savePreset(duplicateName.name);
+                    setDuplicateName(null);
+                    setTemplateName('');
+                    toast.success('같은 이름으로 템플릿을 하나 더 저장했습니다.');
+                }}
+                onConfirm={() => {
+                    if (!duplicateName) return;
+                    actions.savePreset(duplicateName.name, { replaceId: duplicateName.matchId });
+                    setDuplicateName(null);
+                    setTemplateName('');
+                    toast.success('템플릿을 덮어썼습니다.');
+                }}
+                onCancel={() => setDuplicateName(null)}
+            />
         </div>
     );
 };

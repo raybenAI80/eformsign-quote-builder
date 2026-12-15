@@ -1,5 +1,7 @@
+import { toast } from 'sonner';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { restoreCustomerPlaceholders } from '../utils/referenceNotes';
+import { builtInNotes, notesForType, type NoteSetType } from '../utils/referenceNoteSets';
 import {
   QuoteItem,
   QuoteMeta,
@@ -207,7 +209,7 @@ export const createEmptyMeta = (): QuoteMeta => {
   };
 };
 
-// Sales-side (our company) fields kept across "새 견적서" reset; customer info and everything else is cleared
+// Sales-side (our company) fields kept across "새 견적서" reset (settings: RESET_SETTINGS_META_KEYS); customer info and quote content are cleared
 export const RESET_PRESERVED_META_KEYS = [
   'contactInitials',
   'contactName',
@@ -229,12 +231,45 @@ export const RESET_CUSTOMER_META_KEYS = [
   'projectName',
 ] as const satisfies readonly (keyof QuoteMeta)[];
 
-// Meta for a new quote: empty meta (quoteDate = local today) keeping sales-contact fields from prev
-export const buildResetMeta = (prev: QuoteMeta): QuoteMeta => {
+// Company/option settings kept across the reset button: seal (image·size·position·mode), quote type,
+// on-prem maintenance settings, discount-column toggle, rounding unit, attachment links.
+// They are not customer data, and a reset that silently dropped them sent out PDFs without the seal
+// or with the wrong quote type (2026-12-15 UX audit #1). Restore on app load keeps them too.
+export const RESET_SETTINGS_META_KEYS = [
+  'brandingMode',
+  'sealMode',
+  'sealImage',
+  'sealSize',
+  'sealOffsetX',
+  'sealOffsetY',
+  'maintenanceRate',
+  'freeMaintenanceMonths',
+  'showDiscount',
+  'roundingUnit',
+  'bizNoLink',
+  'bankAccountLink',
+] as const satisfies readonly (keyof QuoteMeta)[];
+
+/** Reference-note set that matches a quote type: on-prem quotes get the on-prem set, SaaS types the prepaid set. */
+export const resetNoteSetType = (brandingMode: QuoteMeta['brandingMode']): NoteSetType =>
+  brandingMode === 'onprem' ? 'onprem' : 'prepaid';
+
+// Meta for a new quote: empty meta (quoteDate = local today) keeping sales-contact fields and
+// company/option settings from prev. Reference notes go back to the default set of the kept quote type
+// (notesFor lets the hook use the user's saved default; tests use the built-in sets).
+export const buildResetMeta = (
+  prev: QuoteMeta,
+  notesFor: (type: NoteSetType) => string[] = builtInNotes
+): QuoteMeta => {
   const next = createEmptyMeta();
   for (const key of RESET_PRESERVED_META_KEYS) {
     next[key] = prev[key] ?? '';
   }
+  const keep = <K extends (typeof RESET_SETTINGS_META_KEYS)[number]>(key: K) => {
+    if (prev[key] !== undefined) next[key] = prev[key];
+  };
+  RESET_SETTINGS_META_KEYS.forEach(keep);
+  next.referenceNotes = notesFor(resetNoteSetType(next.brandingMode));
   return next;
 };
 
@@ -248,6 +283,10 @@ export const normalizeRestoredMeta = (meta: QuoteMeta & { aiBranding?: boolean }
   }
   return next;
 };
+
+/** 다시 열 때 비워질 고객사 칸(고객사명·담당자·이메일·연락처·프로젝트명)에 값이 하나라도 있었는지 */
+export const hadCustomerInfo = (meta: Partial<QuoteMeta>): boolean =>
+  RESET_CUSTOMER_META_KEYS.some(key => String(meta[key] ?? '').trim() !== '');
 
 const cloneMeta = (meta: QuoteMeta): QuoteMeta => ({ ...meta });
 /** 이전 버전이 저장한 깨진 단가 문자열("2,00000")을 숫자로 정리한다. 글자 단가("별도 협의")는 그대로 둔다. */
@@ -456,6 +495,10 @@ export const useQuote = () => {
     const parsed = safeParse<StoredQuoteData | null>(raw, null);
     if (parsed?.meta && parsed?.items) {
       setMeta(normalizeRestoredMeta(parsed.meta));
+      // 고객사 칸을 실제로 비웠을 때만 한 번 알린다(첫 방문·빈 견적은 조용히). id 로 중복 표시를 막는다
+      if (hadCustomerInfo(parsed.meta)) {
+        toast('새 견적으로 시작했습니다. 고객사 정보를 입력하세요.', { id: 'fresh-quote-on-reopen', duration: 6000 });
+      }
       setItems(normalizeItems(parsed.items));
       if (parsed.presets) setPresets(parsed.presets);
       if (parsed.history) setHistory(parsed.history);
@@ -500,12 +543,14 @@ export const useQuote = () => {
     return calculateQuote(items, meta.vatRate, quoteCalcOptions(meta));
   }, [items, meta]);
 
+  /** 템플릿 저장. replaceId 를 주면 그 템플릿을 같은 자리에서 덮어쓴다(같은 이름 저장 확인창의 「덮어쓰기」) */
   const savePreset = useCallback(
-    (name: string) => {
+    (name: string, options?: { replaceId?: string }) => {
       const trimmed = name.trim();
       if (!trimmed) return;
+      const replaceId = options?.replaceId;
       const preset: QuotePreset = {
-        id: generateId(),
+        id: replaceId ?? generateId(),
         name: trimmed,
         createdAt: new Date().toISOString(),
         meta: cloneMeta(meta),
@@ -516,7 +561,11 @@ export const useQuote = () => {
           grand: calculation.grand,
         },
       };
-      setPresets(prev => [preset, ...prev].slice(0, PRESET_LIMIT));
+      setPresets(prev =>
+        replaceId && prev.some(p => p.id === replaceId)
+          ? prev.map(p => (p.id === replaceId ? preset : p))
+          : [preset, ...prev].slice(0, PRESET_LIMIT)
+      );
     },
     [meta, items, calculation]
   );
@@ -551,7 +600,7 @@ export const useQuote = () => {
   }, []);
 
   const resetQuote = useCallback(() => {
-    setMeta(prev => buildResetMeta(prev));
+    setMeta(prev => buildResetMeta(prev, notesForType));
     setItems([]);
     setHistory([]);
     localStorage.removeItem(DATA_KEY);
