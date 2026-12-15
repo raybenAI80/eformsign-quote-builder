@@ -15,7 +15,7 @@ description: 견적서 빌더의 견적 상태 흐름(새 견적·초기화·앱
 
 | 경로 | 진입점 | 견적일자 | 유지 | 비움 | items |
 |---|---|---|---|---|---|
-| 초기화 버튼 (「견적 초기화」 확인 모달) | `App.tsx handleReset` → `actions.resetQuote()` → `buildResetMeta(prev, notesForType)` | 오늘(로컬) | `RESET_PRESERVED_META_KEYS` 9개 + `RESET_SETTINGS_META_KEYS` 12개(견적서 종류·직인·할인율 열·끝전 절사·구축형 유지보수·링크). 참고사항은 남긴 견적서 종류의 기본 문구(사용자가 저장한 기본 문구가 있으면 그것) | 나머지 meta 전부(`createEmptyMeta()` 기준) — 고객사 4필드·프로젝트명·대금지불조건·고객 구분·지원율 포함 | 비움. history 도 비우고 `DATA_KEY` 를 삭제 |
+| 초기화 버튼 (「견적 초기화」 확인 모달) | `App.tsx handleReset` → `actions.resetQuote()` → `buildResetMeta(prev, notesForType)` | 오늘(로컬) | `RESET_PRESERVED_META_KEYS` 9개 + `RESET_SETTINGS_META_KEYS` 11개(견적서 종류·직인·할인율 열·구축형 유지보수·링크. 끝전 절사는 고객 구분에 따라 달라지는 값이라 넣지 않는다 — 2026-12-15). 참고사항은 남긴 견적서 종류의 기본 문구(사용자가 저장한 기본 문구가 있으면 그것) | 나머지 meta 전부(`createEmptyMeta()` 기준) — 고객사 4필드·프로젝트명·대금지불조건·고객 구분·지원율·끝전 절사 포함 | 비움. history 도 비우고 `DATA_KEY` 를 삭제 |
 | 앱 로드 / 새로고침 (localStorage 복원) | `useQuote` 마운트 effect → `normalizeRestoredMeta(parsed.meta)` | 오늘(로컬) | 고객사 외 meta 전부(담당자·옵션·표시 설정 등) | `RESET_CUSTOMER_META_KEYS` 5개. 비운 칸에 값이 있었으면(`hadCustomerInfo`) 「새 견적으로 시작했습니다」 알림을 한 번 띄운다 | 복원. presets·history·categoryLabels 도 복원 |
 | 템플릿 「이어서 작성하기」 | `applyPreset(id)` | 저장 당시 값 | 저장 당시 meta 전부 | 없음 | 템플릿 items |
 | 템플릿 「새로 작성하기」 | `applyPresetAsNew(id)` | `createDefaultMeta()` 의 오늘 | 템플릿 meta(고객사 포함) | quoteNo·quoteDate·validityDays·issueSequence 를 기본값으로 | 템플릿 items |
@@ -36,7 +36,7 @@ description: 견적서 빌더의 견적 상태 흐름(새 견적·초기화·앱
 
 1. **고객사마다 달라지는 값**(고객 담당자·고객 주소·고객 사업자번호 등)이면 `RESET_CUSTOMER_META_KEYS` 에 넣는다. 그러면 두 경로 모두에서 비워진다.
 2. **작성자·우리 회사 담당자 값**이면 `RESET_PRESERVED_META_KEYS` 에 넣는다. 넣지 않으면 초기화 때 사라진다.
-3. **사용자가 한 번 고르면 견적마다 다시 고르지 않는 옵션**(견적서 종류·직인·표시 옵션·절사 단위 등)이면 `RESET_SETTINGS_META_KEYS` 에 넣는다.
+3. **사용자가 한 번 고르면 견적마다 다시 고르지 않는 옵션**(견적서 종류·직인·표시 옵션 등)이면 `RESET_SETTINGS_META_KEYS` 에 넣는다. 고객 구분(sector)에 따라 뜻이 달라지는 값(끝전 절사 등)은 넣지 않는다 — sector 는 초기화에서 general 로 돌아가므로, 지원사업용에서 무시되던 절사가 초기화 뒤 갑자기 적용된다(2026-12-15 적대적 검토).
 4. **이번 견적에만 해당하는 값**(고객 구분·지원율·대금지불조건 등)은 어느 상수에도 넣지 않는다. 그러면 초기화 때는 기본값으로 돌아가고 복원 때는 유지된다. 이 동작이 맞는지 요구와 대조한다.
 5. 분류를 정했으면 `useQuote.test.ts` 의 `buildResetMeta`·`normalizeRestoredMeta` describe 에 케이스를 추가하고, 아래 3절 브라우저 시나리오를 다시 수행한다.
 

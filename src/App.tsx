@@ -28,6 +28,7 @@ import { NotesMismatchModal } from './components/NotesMismatchModal';
 import { detectPlanType, findMismatchedNotes } from './utils/planType';
 import { basicFieldId, missingRequiredFields, type RequiredField } from './utils/requiredFields';
 import { itemsNotFittingBranding } from './utils/brandingSwitch';
+import { invalidateItemUndo } from './utils/itemUndo';
 import { OnboardingTour, hasCompletedOnboarding, resetOnboarding } from './components/OnboardingTour';
 
 // Auth
@@ -358,6 +359,7 @@ function QuoteBuilder() {
 
   const handleLoadSavedQuote = useCallback(
     (quote: SavedQuote) => {
+      invalidateItemUndo();
       // Notes saved by the old editor may have the customer name baked in; restore the placeholder.
       actions.setMeta(() => ({
         ...quote.meta,
@@ -399,7 +401,7 @@ function QuoteBuilder() {
   const handleReset = () => {
     openConfirm(
       '견적 초기화',
-      '고객사 정보, 견적 항목, 기록 탭의 버전이 지워지고 견적일자는 오늘로 바뀝니다. 참고사항은 지금 견적서 종류의 기본 문구로 돌아갑니다. 영업 담당자 정보와 옵션 설정(견적서 종류, 직인, 할인율 열, 끝전 절사, 구축형 유지보수)은 그대로 둡니다. 계속할까요?',
+      '고객사 정보, 견적 항목, 기록 탭의 버전이 지워지고 견적일자는 오늘로 바뀝니다. 참고사항은 지금 견적서 종류의 기본 문구로 돌아갑니다. 끝전 절사는 고객 구분과 함께 「사용 안 함」으로 돌아갑니다. 영업 담당자 정보와 옵션 설정(견적서 종류, 직인, 할인율 열, 구축형 유지보수)은 그대로 둡니다. 계속할까요?',
       () => {
         actions.resetQuote();
         setShowRequiredErrors(false);
@@ -412,7 +414,11 @@ function QuoteBuilder() {
   // 견적서 종류를 바꿀 때 새 종류에 맞지 않는 품목(SaaS↔구축형)이 있으면 먼저 묻는다
   const handleBrandingChange = useCallback(
     (next: QuoteMeta['brandingMode']) => {
-      const apply = () => actions.setMeta(prev => ({ ...prev, brandingMode: next }));
+      // 종류를 바꾸면 떠 있는 품목 삭제 되돌리기는 무효(지운 품목이 새 종류 견적에 끼어들지 않게)
+      const apply = () => {
+        if (next !== meta.brandingMode) invalidateItemUndo();
+        actions.setMeta(prev => ({ ...prev, brandingMode: next }));
+      };
       const misfits = itemsNotFittingBranding(items, meta.brandingMode, next);
       if (misfits.length === 0) {
         apply();

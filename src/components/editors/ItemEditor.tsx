@@ -21,7 +21,7 @@ import { generateId } from '../../hooks/useQuote';
 import { ONPREM_LAYOUTS, ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection, type OnpremLayoutId } from '../../constants';
 import { toKRW } from '../../utils/formatters';
 import { SortableItemRow } from './SortableItemRow';
-import { removeItemById, restoreRemovedItem } from '../../utils/itemUndo';
+import { removeItemById, restoreRemovedItem, isItemUndoValid, onItemUndoInvalidated } from '../../utils/itemUndo';
 import { withObjectParticle } from '../../utils/josa';
 import { useModalDialog } from '../common/useModalDialog';
 
@@ -109,21 +109,41 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
   // 품목 삭제: 확인창 없이 바로 지우고, 5초 동안 「되돌리기」로 같은 자리에 그대로 되돌릴 수 있다.
   // 휴지통 버튼과 Delete 키가 같은 동작을 쓴다(예전에는 Delete 키만 확인창이 떴다).
   // 최신 목록은 ref 로 읽는다(같은 프레임에 두 번 지워도 각자 자기 자리를 기억한다).
+  // 여러 개를 지우면 앞서 지운 품목의 자리까지 담은 순서(lastUndoOrderRef)를 이어 받아, 어떤 순서로 되돌려도 원래 순서가 된다.
+  // 초기화·견적서 종류 변경·불러오기(invalidateItemUndo)가 오면 떠 있는 되돌리기 알림을 닫고, 눌러도 아무것도 하지 않는다.
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const lastUndoOrderRef = useRef<readonly string[] | undefined>(undefined);
+  const undoToastIdsRef = useRef(new Set<string>());
+  useEffect(
+    () =>
+      onItemUndoInvalidated(() => {
+        undoToastIdsRef.current.forEach(id => toast.dismiss(id));
+        undoToastIdsRef.current.clear();
+        lastUndoOrderRef.current = undefined;
+      }),
+    []
+  );
   const deleteRowWithUndo = useCallback(
     (rowId: string) => {
-      const { items: next, removed } = removeItemById(itemsRef.current, rowId);
+      const { items: next, removed } = removeItemById(itemsRef.current, rowId, lastUndoOrderRef.current);
       if (!removed) return;
+      lastUndoOrderRef.current = removed.order;
       actions.setItems(next);
       const name = removed.item.item.trim();
       const shown = name.length > 20 ? `${name.slice(0, 20)}…` : name;
+      const toastId = `item-deleted-${removed.item.id}`;
+      undoToastIdsRef.current.add(toastId);
       toast(name ? `${withObjectParticle(`품목 「${shown}」`)} 삭제했습니다.` : '품목을 삭제했습니다.', {
-        id: `item-deleted-${removed.item.id}`,
+        id: toastId,
         duration: 5000,
+        onDismiss: () => undoToastIdsRef.current.delete(toastId),
+        onAutoClose: () => undoToastIdsRef.current.delete(toastId),
         action: {
           label: '되돌리기',
           onClick: () => {
+            undoToastIdsRef.current.delete(toastId);
+            if (!isItemUndoValid(removed)) return;
             actions.setItems(prev => restoreRemovedItem(prev, removed));
             toast.success('삭제한 품목을 되돌렸습니다.');
           },
@@ -185,6 +205,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
       `${label} 구성으로 바꾸기`,
       `지금 있는 On-premise (4Core) 라이선스 ${existing}행을 ${label} 구성으로 바꿉니다. 그 행에 입력한 수량·할인율·비고는 사라집니다. 계속할까요?`,
       run,
+      true,
     );
   };
 

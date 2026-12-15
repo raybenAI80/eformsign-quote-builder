@@ -513,7 +513,7 @@ describe('buildResetMeta (새 견적서 초기화)', () => {
         expect(next.sealOffsetY).toBe(4);
     });
 
-    it('견적서 종류·할인율 열·끝전 절사·첨부 링크·구축형 유지보수 설정은 유지된다', () => {
+    it('견적서 종류·할인율 열·첨부 링크·구축형 유지보수 설정은 유지된다', () => {
         const next = buildResetMeta({
             ...prev,
             brandingMode: 'onprem',
@@ -526,11 +526,19 @@ describe('buildResetMeta (새 견적서 초기화)', () => {
         });
         expect(next.brandingMode).toBe('onprem');
         expect(next.showDiscount).toBe(false);
-        expect(next.roundingUnit).toBe(100000);
         expect(next.bizNoLink).toBe('https://example.com/biz');
         expect(next.bankAccountLink).toBe('https://example.com/bank');
         expect(next.maintenanceRate).toBe(20);
         expect(next.freeMaintenanceMonths).toBe(24);
+    });
+
+    it('끝전 절사 단위는 고객 구분과 함께 기본값으로 돌아간다(지원사업용에서 무시되던 절사가 초기화 뒤 적용되지 않게)', () => {
+        const before = { ...prev, sector: 'subsidy' as const, subsidyRate: 50, roundingUnit: 10000 };
+        const items: QuoteItem[] = [{ id: 'a', section: 'SaaS', category: '구독형', item: 'a', unitLabel: '', qty: 1, unitPrice: 1234567, discountPct: 0, notes: '' }];
+        const next = buildResetMeta(before);
+        expect(next.roundingUnit).toBe(createDefaultMeta().roundingUnit ?? 0);
+        expect(calculateQuote(items, 10, quoteCalcOptions(before)).roundingCut).toBe(0);
+        expect(calculateQuote(items, 10, quoteCalcOptions(next)).roundingCut).toBe(0);
     });
 
     it('견적 내용 설정(고객 구분·지원율·대금지불조건)은 기본값으로 돌아간다', () => {

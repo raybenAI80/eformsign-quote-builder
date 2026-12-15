@@ -884,6 +884,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                 title={notesConfirm ? `${PLAN_TYPE_LABEL[notesConfirm.type]} 문구 불러오기` : ''}
                 message={notesConfirm ? `지금 참고사항 ${notes.length}줄이 모두 ${PLAN_TYPE_LABEL[notesConfirm.type]} 문구로 바뀝니다. 고친 문장은 남지 않습니다. 계속할까요?` : ''}
                 confirmLabel="바꾸기"
+                isDestructive
                 onConfirm={() => {
                     const pending = notesConfirm;
                     setNotesConfirm(null);

@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { invalidateItemUndo } from '../utils/itemUndo';
 import { restoreCustomerPlaceholders } from '../utils/referenceNotes';
 import { builtInNotes, notesForType, type NoteSetType } from '../utils/referenceNoteSets';
 import {
@@ -232,7 +233,9 @@ export const RESET_CUSTOMER_META_KEYS = [
 ] as const satisfies readonly (keyof QuoteMeta)[];
 
 // Company/option settings kept across the reset button: seal (image·size·position·mode), quote type,
-// on-prem maintenance settings, discount-column toggle, rounding unit, attachment links.
+// on-prem maintenance settings, discount-column toggle, attachment links.
+// The rounding unit is NOT kept: rounding depends on the customer sector (subsidy quotes ignore it), and the
+// sector goes back to general on reset, so a kept unit silently started cutting the next quote (2026-12-15 review).
 // They are not customer data, and a reset that silently dropped them sent out PDFs without the seal
 // or with the wrong quote type (2026-12-15 UX audit #1). Restore on app load keeps them too.
 export const RESET_SETTINGS_META_KEYS = [
@@ -245,7 +248,6 @@ export const RESET_SETTINGS_META_KEYS = [
   'maintenanceRate',
   'freeMaintenanceMonths',
   'showDiscount',
-  'roundingUnit',
   'bizNoLink',
   'bankAccountLink',
 ] as const satisfies readonly (keyof QuoteMeta)[];
@@ -599,7 +601,9 @@ export const useQuote = () => {
     });
   }, []);
 
+  // 견적 내용이 통째로 바뀌는 동작(초기화·템플릿/버전 불러오기)은 떠 있는 품목 삭제 되돌리기를 무효로 만든다
   const resetQuote = useCallback(() => {
+    invalidateItemUndo();
     setMeta(prev => buildResetMeta(prev, notesForType));
     setItems([]);
     setHistory([]);
@@ -610,6 +614,7 @@ export const useQuote = () => {
     (id: string) => {
       const preset = presets.find(p => p.id === id);
       if (!preset) return;
+      invalidateItemUndo();
       setMeta(ensureMetaDefaults(cloneMeta(preset.meta)));
       setItems(cloneItems(preset.items));
     },
@@ -620,6 +625,7 @@ export const useQuote = () => {
     (id: string) => {
       const preset = presets.find(p => p.id === id);
       if (!preset) return;
+      invalidateItemUndo();
 
       // Load meta but reset key fields for a "new" quote
       const newMeta = ensureMetaDefaults(cloneMeta(preset.meta));
@@ -667,6 +673,7 @@ export const useQuote = () => {
     (id: string) => {
       const snapshot = history.find(h => h.id === id);
       if (!snapshot) return;
+      invalidateItemUndo();
       setMeta(ensureMetaDefaults(cloneMeta(snapshot.meta)));
       setItems(cloneItems(snapshot.items));
     },
