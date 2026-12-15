@@ -515,7 +515,7 @@
 | 투어 | `react-joyride` 8스텝: 환영 → 작업 단계(탭 4개 설명) → 기본 정보 → 항목(고객 구분·충전형 단가·할인단가/할인율·단가 글자·비고 서식·지원사업) → 실시간 미리보기 → 저장과 내보내기 → 멀티 견적(`data-tour="multi-quote"`, 헤더 멀티 견적 버튼) → 완료. 첫 방문 1초 뒤 자동 시작, 헤더 `사용가이드`로 재시작(완료 키를 지움). 2번째 스텝에서 다음을 누르면 basic, 3번째 스텝에서 다음을 누르면 items 탭으로 자동 이동(되돌리면 basic). 검사 `node tools/verify-onboarding-tour.mjs --base http://localhost:3001`(1366x768에서 단계 순서·대상·말풍선 화면 안·탭 전환·완료 키, 단계별 화면 저장. 로컬에 playwright-core 가 없으면 `PLAYWRIGHT_CORE` 로 위치를 준다) | `OnboardingTour.tsx`, `App.tsx:52-70`, `Header.tsx`(`data-tour`) |
 | 투어 문구 | 2026-12-15 현재 기능에 맞춰 다시 씀. 저장과 내보내기 스텝은 PDF(▾ 저장 방식 기억)·PNG·필수 항목 확인·초기화·미리보기를 설명한다(`임시저장` 버튼은 2026-12-15 삭제). 멀티 견적 스텝은 50개 한도·가득 참/저장 공간 부족 안내·검색·페이지 순서·병합 PDF, 미리보기 스텝은 요약 할인율의 크레딧 제외와 결제 정보 Enterprise 조건, 완료 스텝은 사용 기록 안내(`UsageNotice` 와 같은 문구). 기능이 바뀌면 이 문구와 검사의 기대 제목(`EXPECTED`)도 함께 고친다 | `OnboardingTour.tsx` |
 | 토스트 | `sonner`, 상단 중앙, `richColors`. 저장·삭제·추가·오류 알림 전부 | `App.tsx:322` |
-| 확인 모달 | `ConfirmModal`(Esc로 닫기, 파괴적 동작은 빨강, 가운데 보조 버튼 선택). 사용처: 초기화, 견적서 종류 변경(맞지 않는 품목), 같은 이름 템플릿 저장(덮어쓰기/새로 저장), 참고사항 문구 불러오기, 템플릿·이력 삭제·불러오기. 모든 창(확인창·항목 라벨 편집·템플릿 불러오기·멀티 견적)은 `useModalDialog` 로 Esc 닫기·Tab 가두기·닫으면 초점 복귀·`role=dialog`/`aria-modal`/제목 연결을 공유한다 | `components/ConfirmModal.tsx`, `App.tsx:82-113` |
+| 확인 모달 | `ConfirmModal`(Esc로 닫기, 파괴적 동작은 빨강, 가운데 보조 버튼 선택). 사용처: 초기화, 견적서 종류 변경(맞지 않는 품목), 같은 이름 템플릿 저장(덮어쓰기/새로 저장), 참고사항 문구 불러오기, 템플릿·이력 삭제·불러오기. 모든 창(확인창·항목 라벨 편집·템플릿 불러오기·멀티 견적)은 `useModalDialog` 로 Esc 닫기·Tab 가두기·닫으면 초점 복귀·`role=dialog`/`aria-modal`/제목 연결을 공유한다. Esc 는 버블 단계에서 받아 창 안 요소가 먼저 쓴 Esc(preventDefault)는 건너뛴다(멀티 견적 검색칸: 첫 Esc 는 검색어만 지운다). 테스트 `useModalDialog.test.tsx` | `components/ConfirmModal.tsx`, `App.tsx:82-113` |
 | 항목 라벨 편집 모달 | 3-3절 | |
 | 템플릿 불러오기 모달 | 3-1절 | |
 | 멀티 견적 패널 | 9-3절 | |
