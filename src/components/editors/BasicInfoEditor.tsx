@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { toast } from 'sonner';
 import { Icon } from '../common/Icon';
 import { ConfirmModal } from '../ConfirmModal';
-import { useAutoGrowTextarea } from '../common/useAutoGrowTextarea';
+import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
 import { basicFieldId, isRequiredField, type RequiredField } from '../../utils/requiredFields';
 import {
     DndContext,
@@ -941,8 +941,6 @@ const SortableNoteItem: React.FC<SortableNoteItemProps> = ({
     // shown only as a hint. Editing the substituted text used to bake the customer
     // name into the note and break the link with the customer-name field.
     const editableValue = toEditableReferenceNote(note);
-    // 칸 높이를 내용에 맞춘다(입력·불러오기·초기화·창 폭 변경). 예전에는 2줄 고정이라 3줄부터 가려졌다
-    const textareaRef = useAutoGrowTextarea(editableValue, 2);
     const showOnprem = noteVars !== undefined && hasOnpremPlaceholder(note);
     const renderedValue =
         hasCustomerPlaceholder(note) || showOnprem ? renderReferenceNote(note, customerName, noteVars) : null;
@@ -975,11 +973,11 @@ const SortableNoteItem: React.FC<SortableNoteItemProps> = ({
             <div className="flex items-center gap-2 flex-1 p-2">
                 <span className={`text-sm font-semibold min-w-[24px] ${flag ? 'text-amber-700' : 'text-blue-500'}`}>{index + 1}.</span>
                 <div className="flex-1 min-w-0 space-y-1">
-                    <textarea
-                        ref={textareaRef}
+                    {/* 칸 높이를 내용에 맞춘다(입력·불러오기·초기화·창 폭·글꼴 늦은 적용). 예전에는 2줄 고정이라 3줄부터 가려졌다 */}
+                    <AutoGrowTextarea
                         aria-label={`참조 사항 ${index + 1}`}
-                        className={`input-field w-full text-sm resize-none overflow-hidden ${flag ? 'bg-white border-amber-200' : 'bg-gray-50/50'}`}
-                        rows={2}
+                        className={`input-field w-full text-sm resize-none ${flag ? 'bg-white border-amber-200' : 'bg-gray-50/50'}`}
+                        minRows={2}
                         value={editableValue}
                         onChange={e => onUpdate(e.target.value)}
                         placeholder="참조 사항 입력..."
