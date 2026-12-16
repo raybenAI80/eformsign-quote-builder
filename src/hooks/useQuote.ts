@@ -501,6 +501,9 @@ export const useQuote = () => {
   const [categoryLabels, setCategoryLabels] = useState<CategoryLabel[]>(() => [...DEFAULT_CATEGORY_LABELS]);
 
   const saveTimeoutRef = useRef<number | null>(null);
+  // 앱 로드 때 저장본을 이미 품목 기준으로 맞춰 복원했는지. 그렇다면 아래 기본값 채우기를 건너뛴다
+  // (품목 없이 다시 맞추면 구독형·구축형 참고사항 판정이 「품목 없음=충전형」으로 뒤집힌다)
+  const restoredOnMountRef = useRef(false);
 
   useEffect(() => {
     // Free space held by keys old versions wrote and nothing reads (e.g. the removed 「임시저장」 copy).
@@ -512,6 +515,7 @@ export const useQuote = () => {
 
     const parsed = safeParse<StoredQuoteData | null>(raw, null);
     if (parsed?.meta && parsed?.items) {
+      restoredOnMountRef.current = true;
       setMeta(normalizeRestoredMeta(parsed.meta, parsed.items));
       // 고객사 칸을 실제로 비웠을 때만 한 번 알린다(첫 방문·빈 견적은 조용히). id 로 중복 표시를 막는다
       if (hadCustomerInfo(parsed.meta)) {
@@ -555,6 +559,7 @@ export const useQuote = () => {
   }, [meta.contactInitials, meta.quoteDate, meta.issueSequence]);
 
   useEffect(() => {
+    if (restoredOnMountRef.current) return;
     setMeta(prev => ensureMetaDefaults(prev));
   }, []);
 

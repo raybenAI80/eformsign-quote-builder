@@ -1,11 +1,15 @@
-import { describe, it, expect } from 'vitest';
-import { calculateQuote, buildQuoteNo, formatSequence, createDefaultMeta, buildResetMeta, getLocalToday, normalizeRestoredMeta, parseLocalDate, addDaysLocal, addMonthsLocal, addValidityEndLocal, normalizeItems, quoteCalcOptions, onpremMetaDefaults } from './useQuote';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { writeCustomNotes } from '../utils/referenceNoteSets';
+import { calculateQuote, buildQuoteNo, formatSequence, createDefaultMeta, buildResetMeta, getLocalToday, normalizeRestoredMeta, useQuote, parseLocalDate, addDaysLocal, addMonthsLocal, addValidityEndLocal, normalizeItems, quoteCalcOptions, onpremMetaDefaults } from './useQuote';
 import { QuoteItem } from '../types';
 import { isOnpremLayoutRow } from '../utils/onpremQuote';
 import {
     DEFAULT_REFERENCE_NOTES,
     DEFAULT_CATEGORY_LABELS,
     ONPREM_REFERENCE_NOTES,
+    SUBSCRIPTION_REFERENCE_NOTES,
+    DATA_KEY,
     ONPREM_LEGACY_MAINTENANCE_NOTE,
     ONPREM_MAINTENANCE_NOTE,
     ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
@@ -886,5 +890,34 @@ describe('normalizeRestoredMeta 구축형 참고사항', () => {
     it('일반용 + 고치지 않은 구축형 문구는 SaaS 세트로 바뀐다', () => {
         const restored = normalizeRestoredMeta({ ...createDefaultMeta(), brandingMode: 'default', referenceNotes: [...ONPREM_REFERENCE_NOTES] }, []);
         expect(restored.referenceNotes).toEqual([...DEFAULT_REFERENCE_NOTES]);
+    });
+});
+
+describe('앱 로드 복원은 품목 기준 참고사항을 마운트 뒤에도 유지한다', () => {
+    beforeEach(() => localStorage.clear());
+    const subItem = { id: 's1', section: 'SaaS', category: '구독형', item: '구독형 Business', unitLabel: '월', qty: 1, unitPrice: 1000, discountPct: 0, notes: '' };
+
+    it('대조군: 사용자 기본값이 없으면 훅 결과가 normalizeRestoredMeta(meta, items)와 같다', () => {
+        const meta = { ...createDefaultMeta(), brandingMode: 'default' as const, referenceNotes: [...ONPREM_REFERENCE_NOTES] };
+        localStorage.setItem(DATA_KEY, JSON.stringify({ meta, items: [subItem] }));
+        const expected = normalizeRestoredMeta(meta, [subItem as unknown as QuoteItem]).referenceNotes;
+        const { result } = renderHook(() => useQuote());
+        expect(expected).toEqual([...SUBSCRIPTION_REFERENCE_NOTES]);
+        expect(result.current.meta.referenceNotes).toEqual(expected);
+    });
+
+    it('구독형 사용자 기본값 + 구독형 품목뿐인 일반용 견적을 다시 열어도 구독형 기본값이 유지된다', () => {
+        writeCustomNotes('subscription', [...ONPREM_REFERENCE_NOTES]);
+        const meta = { ...createDefaultMeta(), brandingMode: 'default' as const, referenceNotes: [...ONPREM_REFERENCE_NOTES] };
+        localStorage.setItem(DATA_KEY, JSON.stringify({ meta, items: [subItem] }));
+        const expected = normalizeRestoredMeta(meta, [subItem as unknown as QuoteItem]).referenceNotes;
+        const { result } = renderHook(() => useQuote());
+        expect(result.current.meta.referenceNotes).toEqual(expected);
+    });
+
+    it('저장본이 없는 첫 사용은 기본 참고사항으로 시작한다', () => {
+        const { result } = renderHook(() => useQuote());
+        expect(result.current.meta.referenceNotes.length).toBeGreaterThan(0);
+        expect(result.current.meta.brandingMode).toBeDefined();
     });
 });

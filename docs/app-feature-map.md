@@ -193,7 +193,7 @@
 | 할인단가 | `offerUnitPrice` | 입력하면 `discountPct`를 역산(소수 4자리)하고 `offerUnitPrice`도 저장. 단가가 숫자·양수일 때만 활성. 지원사업용에서는 열 전체가 숨김 | `:43-62`, `:200-217` |
 | 할인율 | `discountPct` | 0~100 정수. 칩 30·60·100%. 입력하면 `offerUnitPrice`를 지움 | `:219-256` |
 | 비고 | `notes` | `RichTextEditor`: 굵게, 기울임, 서식 초기화, 색상 6색(검정·빨강·파랑·초록·주황·보라). HTML 문자열로 저장 | `components/RichTextEditor.tsx` |
-| 삭제 | 휴지통 버튼과 Delete 키(행을 누른 뒤, 입력칸 밖에서) 모두 확인창 없이 바로 지우고 「품목 「이름」을 삭제했습니다」 알림에 5초 「되돌리기」를 단다. 되돌리면 같은 자리로 돌아온다(`src/utils/itemUndo.ts`). 초기화·견적서 종류 변경·불러오기·구축형 「구성으로 바꾸기/넣기」·기록 탭 템플릿 적용·저장 견적 불러오기가 실행되면 떠 있던 되돌리기는 무효가 되어 알림이 닫힌다(`invalidateItemUndo`가 알림 id 를 모듈에서 기억해 항목 탭이 화면에 없어도 닫는다). 여러 개를 지울 때 이어 받는 순서도 같은 모듈(`removeItemChained`)에 두므로, 다른 탭에 갔다 와서 ItemEditor 가 다시 생겨도 어떤 순서로 되돌려도 원래 순서가 된다. 2026-12-15 전에는 휴지통은 말없이 지우고 Delete 키만 확인창을 띄웠다 | | `ItemEditor.tsx deleteRowWithUndo` |
+| 삭제 | 휴지통 버튼과 Delete 키(행을 누른 뒤, 입력칸 밖에서) 모두 확인창 없이 바로 지우고 「품목 「이름」을 삭제했습니다」 알림에 5초 「되돌리기」를 단다. 되돌리면 같은 자리로 돌아온다(`src/utils/itemUndo.ts`). 초기화·견적서 종류 변경·불러오기·구축형 「구성으로 바꾸기/넣기」·기록 탭 템플릿 적용·저장 견적 불러오기가 실행되면 떠 있던 되돌리기는 무효가 되어 알림이 닫힌다(`invalidateItemUndo`가 알림 id 를 모듈에서 기억해 항목 탭이 화면에 없어도 닫는다). 여러 개를 지울 때 이어 받는 순서도 같은 모듈(`removeItemChained`)에 두므로, 다른 탭에 갔다 와서 ItemEditor 가 다시 생겨도 어떤 순서로 되돌려도 원래 순서가 된다. 알림 id 는 삭제마다 `nextUndoToastId`(품목 id + 증가 번호)로 새로 만든다. 품목 id 만 쓰면 지우기→되돌리기→바로 다시 지우기에서 sonner 가 닫히는 중인 옛 알림과 새 알림을 함께 지워 두 번째 「되돌리기」가 곧 사라졌다. 2026-12-15 전에는 휴지통은 말없이 지우고 Delete 키만 확인창을 띄웠다 | | `ItemEditor.tsx deleteRowWithUndo` |
 
 코드로만 정해지는 필드: `category`(예 `문서 생성`, `문서 충전`, `구독형`, `Professional Services`, `추가 옵션`), `unitLabel`(건·개월·식·회·`-`), `id`(UUID). 항목 행에서 편집할 수 없다. 출력물에는 나오지 않는다. `category`는 `문서 충전` 규칙과 `docsPaidQty` 계산에, `unitLabel`은 `docsPaidQty` 계산에만 쓰인다.
 
@@ -414,7 +414,7 @@
 
 | 경로 | 진입점 | meta 담당자(9필드)¹ | meta 고객사(4필드)² | 견적일자·견적번호 | meta 설정(섹터·브랜딩·할인·절사·직인·링크·참조사항) | items | presets | history | categoryLabels | savedQuotes |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 앱 로드·새로고침 | `useQuote.ts:386-399` → `normalizeRestoredMeta` | 복원 | 비움 | 일자 = 오늘, 번호 = 이니셜·순번으로 재계산 | 복원(없는 필드는 `ensureMetaDefaults`) | 복원 | 복원 | 복원 | 복원 | 별도 키라 영향 없음 |
+| 앱 로드·새로고침 | `useQuote.ts:386-399` → `normalizeRestoredMeta`(저장본을 복원했으면 이어 도는 품목 없는 `ensureMetaDefaults` 는 건너뛴다. `restoredOnMountRef`. 건너뛰지 않으면 참고사항 세트 판정이 「품목 없음=충전형」으로 뒤집힌다) | 복원 | 비움 | 일자 = 오늘, 번호 = 이니셜·순번으로 재계산 | 복원(없는 필드는 `ensureMetaDefaults`) | 복원 | 복원 | 복원 | 복원 | 별도 키라 영향 없음 |
 | 초기화 버튼(확인 모달) | `App.tsx:260-270` → `resetQuote` → `buildResetMeta` | 유지 | 비움 | 일자 = 오늘, 번호·순번 비움 | `RESET_SETTINGS_META_KEYS`(견적서 종류·직인 모드·이미지·크기·위치·할인율 열·구축형 유지보수·링크)는 유지, 참조사항은 그 종류의 기본 문구, 나머지(섹터·지원율·끝전 절사·대금지불조건·제목)는 `createEmptyMeta` 기본값 (2026-12-15 변경) | 비움 | 유지 | 비움 | 유지 | 유지 |
 | 템플릿 이어서 작성(옵션 탭 모달·기록 탭 `적용`) | `applyPreset` | 템플릿 값 | 템플릿 값 | 템플릿 값 | 템플릿 값 | 템플릿 값 | 유지 | 유지 | 유지 | 유지 |
 | 템플릿 새로 작성 | `applyPresetAsNew` | 템플릿 값 | 템플릿 값(비우지 않음) | 일자 = 오늘, 번호 = 비움, 순번 비움, `validityDays` = 30 | 템플릿 값(`validityMonths`는 템플릿 값 유지) | 템플릿 값 | 유지 | 유지 | 유지 | 유지 |
