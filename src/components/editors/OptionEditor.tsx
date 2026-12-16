@@ -1,5 +1,6 @@
 import React, { useId, useRef, useState } from 'react';
-import { QuoteMeta, QuotePreset } from '../../types';
+import { QuoteItem, QuoteMeta, QuotePreset } from '../../types';
+import { withBrandingNotes } from '../../utils/referenceNoteSets';
 import { toast } from 'sonner';
 import { nf } from '../../utils/formatters';
 import { ONPREM_MAINTENANCE_RATES, ONPREM_UPDATE_INCLUDED_RATE } from '../../constants';
@@ -12,6 +13,8 @@ import { useModalDialog } from '../common/useModalDialog';
 interface OptionEditorProps {
   meta: QuoteMeta;
   setMeta: React.Dispatch<React.SetStateAction<QuoteMeta>>;
+  /** 종류를 바꿀 때 SaaS 참고사항 세트(충전형·구독형)를 고르는 데 쓴다 */
+  items: QuoteItem[];
   presets: QuotePreset[];
   actions: {
     savePreset: (name: string) => void;
@@ -41,6 +44,7 @@ const BRANDING_OPTIONS: Array<{
 export const OptionEditor: React.FC<OptionEditorProps> = ({
   meta,
   setMeta,
+  items,
   presets,
   actions,
   isEditing,
@@ -90,10 +94,12 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
               key={option.id}
               type="button"
               data-branding={option.id}
+              // 종류를 바꾸면 고치지 않은 참고사항 세트도 그 종류의 세트로 바꾼다(구축형 ↔ SaaS). 고친 문구는 두고 기본 정보 탭에서 경고한다.
+              // onBrandingChange(App)가 있으면 맞지 않는 품목 확인창·삭제 되돌리기 무효 처리까지 그쪽이 한다.
               onClick={() => {
                 if (meta.brandingMode === option.id) return;
                 if (onBrandingChange) onBrandingChange(option.id);
-                else setMeta(prev => ({ ...prev, brandingMode: option.id }));
+                else setMeta(prev => withBrandingNotes({ ...prev, brandingMode: option.id }, items));
               }}
               aria-pressed={meta.brandingMode === option.id}
               className={`relative flex flex-col items-start rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--forcs-focus)] ${meta.brandingMode === option.id
@@ -494,8 +500,9 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
 };
 
 /**
- * 구축형 견적서의 유지보수 설정(견적 단위). 요율·무상 기간은 참고사항의 {유지보수요율}·{무상유지보수기간} 자리에,
- * 연간 금액(라이선스 구분 공급가 × 요율)은 {연간유지보수비} 자리에 들어간다. 견적 합계에는 넣지 않는다.
+ * 구축형 견적서의 유지보수 설정(견적 단위). 요율·무상 기간은 참고사항의 {유지보수요율}·{무상유지보수기간} 자리에 들어간다.
+ * 요율이 20%(업데이트 포함)면 유지보수 기본 문구가 「업데이트·기능 추가 희망 시 … 연 20% 적용」 문장으로 보인다(buildOnpremNoteVars).
+ * 옛 문구·사용자 문구의 {연간유지보수비}(라이선스 구분 공급가 × 요율)는 계속 바뀐다. 견적 합계에는 넣지 않는다.
  */
 const OnpremMaintenanceSettings: React.FC<{
   meta: QuoteMeta;
@@ -519,7 +526,7 @@ const OnpremMaintenanceSettings: React.FC<{
     <div className="notes-kr mt-4 rounded-xl border border-[var(--forcs-border)] bg-white p-5" data-testid="onprem-maintenance">
       <span className="text-sm font-semibold text-gray-800">구축형 유지보수</span>
       <p className="text-xs text-gray-500 mt-0.5">
-        참고사항의 유지보수 문구에 들어갑니다. 연간 금액은 라이선스 구분 공급가에 요율을 곱한 값이며, 견적 합계에는 넣지 않습니다.
+        참고사항의 유지보수 문구에 들어갑니다. 20%를 고르면 업데이트·기능 추가를 포함한 문장으로 바뀝니다.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="유상 유지보수 요율">
         {ONPREM_MAINTENANCE_RATES.map(rate => (

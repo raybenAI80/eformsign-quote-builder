@@ -24,7 +24,13 @@ export const ONPREM_NOTE_PLACEHOLDERS = {
 type OnpremNoteKey = keyof typeof ONPREM_NOTE_PLACEHOLDERS;
 const ONPREM_NOTE_KEYS = ['projectName', 'freeMaintenance', 'maintenanceRate', 'annualMaintenance'] as const satisfies readonly OnpremNoteKey[];
 
-export type ReferenceNoteVars = Partial<Record<OnpremNoteKey, string>>;
+export type ReferenceNoteVars = Partial<Record<OnpremNoteKey, string>> & {
+  /**
+   * 줄 전체 바꾸기. 저장 문구가 from 과 글자 그대로 같을 때만 to 로 바꾼 뒤 자리표시자를 바꾼다.
+   * 구축형 요율 20% 에서 유지보수 기본 문구를 앞뒤가 맞는 문장으로 보일 때 쓴다(buildOnpremNoteVars). 사용자가 고친 문구는 같지 않으므로 그대로다.
+   */
+  readonly wholeNote?: { readonly from: string; readonly to: string };
+};
 
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -35,7 +41,8 @@ const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\
  */
 export const renderReferenceNote = (note: string, customerName?: string | null, vars?: ReferenceNoteVars): string => {
   const name = customerName?.trim() ? customerName : CUSTOMER_NAME_FALLBACK;
-  let out = note.replace(PLACEHOLDER_RE, () => name);
+  const source = vars?.wholeNote && note === vars.wholeNote.from ? vars.wholeNote.to : note;
+  let out = source.replace(PLACEHOLDER_RE, () => name);
   if (vars) {
     for (const key of ONPREM_NOTE_KEYS) {
       const value = vars[key];
