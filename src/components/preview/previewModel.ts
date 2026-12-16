@@ -104,6 +104,11 @@ export interface PreviewModel {
   /** 구축형 견적서(brandingMode 'onprem')의 구분별 묶음·소계·총계. 다른 종류면 null */
   onprem: OnpremQuote | null;
   isStamped: boolean;
+  /**
+   * 대표이사명 뒤에 「(인)」과 점선 네모 「직인 생략」 표시를 그리는가. 직인 표시(stamped)가 아니면(숨김·직인 생략) 그린다.
+   * 견적서 종류와 상관없이 같다(구축형 2026-12-15, 일반·공공·AI 견적서 2026-12-16 사용자 지시 「기존 견적서도 날인생략은 온프레미스처럼」)
+   */
+  showSealOmitMark: boolean;
   isSubsidy: boolean;
   discountLabel: string;
   discountAmountLabel: string;
@@ -161,6 +166,7 @@ export const getPreviewModel = (
   return {
     onprem,
     isStamped: meta.sealMode === 'stamped',
+    showSealOmitMark: meta.sealMode !== 'stamped',
     isSubsidy,
     discountLabel: isSubsidy ? '지원율' : '할인율',
     discountAmountLabel: isSubsidy ? '지원 금액' : '할인 금액',

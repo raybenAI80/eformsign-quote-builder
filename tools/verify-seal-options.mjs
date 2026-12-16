@@ -38,7 +38,10 @@ try {
     const sealInPreview = () => page.evaluate(() => ({
       stamp: document.querySelectorAll('aside .qd-seal-img').length,
       fakeStamp: document.querySelectorAll('aside .qd-seal').length, // 예전 가짜 도장 그림. 0 이어야 한다
-      omitText: document.querySelectorAll('aside .qd-ceo-omit').length,
+      omitText: document.querySelectorAll('aside .qd-ceo-omit').length, // 예전 글자 「(직인 생략)」. 2026-12-16 부터 0 이어야 한다
+      // 「(인)」+점선 네모 「직인 생략」(구축형과 같은 표시, 2026-12-16 일반 견적서에도 적용)
+      mark: document.querySelectorAll('aside [data-testid="seal-omit-mark"]').length,
+      guide: document.querySelectorAll('[data-testid="seal-omit-guide"]').length,
       uploadHint: document.querySelectorAll('[data-testid="seal-upload-hint"]').length,
     }));
     // 테스트 전용 가상 직인: 16×16 빨간 PNG(실제 직인 아님)
@@ -77,13 +80,13 @@ try {
     await section.locator('button', { hasText: '숨김' }).click();
     await page.waitForTimeout(300);
 
-    // 기본 상태 PDF: 직인 글자 없음
+    // 기본 상태(숨김) PDF: 「(인)」+점선 「직인 생략」 표시가 글자 층에도 있다(2026-12-16 부터. 그 전에는 없어야 했다)
     await page.getByRole('button', { name: /항목/ }).first().click();
     await page.getByRole('button', { name: '+ 추가 문서' }).click();
     await fillBasic(page); await fillSales(page);
     const pdf = join(OUT, 'seal-default.pdf');
     await downloadTo(page, () => page.locator('button[title="PDF / 인쇄"]').click(), pdf, 240000);
-    const r = runPython([join(HERE, 'inspect-pdf.py'), pdf, '--find', '직인 생략', '포시에스\n인', '대표이사']);
+    const r = runPython([join(HERE, 'inspect-pdf.py'), pdf, '--find', '직인', '포시에스\n인', '대표이사']);
     out.pdf = r.stdout.split(/\r?\n/).filter(l => /pages=|search|chars/.test(l));
     // 구축형(compact 머리): 숨김·직인 생략이면 「(인)」과 점선 네모 「직인 생략」, 직인 표시(이미지 없음)면 없음. 편집기에 짧은 안내
     await page.getByRole('button', { name: /옵션 설정/ }).first().click();

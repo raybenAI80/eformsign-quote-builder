@@ -136,18 +136,22 @@ function checkSeal(dir) {
   const order = c => c.cards.map(x => x.label.split('\n').pop());
   if (JSON.stringify(order(r.initial)) !== JSON.stringify(['숨김', '직인 생략', '직인 표시'])) f.push(`카드 순서 ${order(r.initial)} (기대 숨김·직인 생략·직인 표시)`);
   if (!r.initial.cards[0].selected) f.push('새 견적 기본값이 숨김이 아님');
-  if (r.initial.preview.stamp !== 0 || r.initial.preview.omitText !== 0) f.push('기본값인데 미리보기에 직인 영역이 그려짐');
-  if (r.pdf?.[2] && !/: 0 hit/.test(r.pdf[2])) f.push('기본값 PDF 에 「직인 생략」 글자가 있음');
-  if (r['select-직인 생략']?.preview?.omitText !== 1) f.push('직인 생략을 골랐는데 「(직인 생략)」이 안 보임');
+  // 숨김(기본값)·직인 생략은 견적서 종류와 상관없이 「(인)」+점선 「직인 생략」(2026-12-16 일반 견적서도 구축형과 같게). 예전 글자 「(직인 생략)」은 없다
+  const markOn = p => p && p.stamp === 0 && p.omitText === 0 && p.mark >= 1 && p.guide === 1;
+  if (!markOn(r.initial.preview)) f.push(`기본값(숨김)인데 「직인 생략」 표시·안내가 없음 ${JSON.stringify(r.initial.preview)}`);
+  if (!(r.pdf?.[2] && /: [1-9]\d* hit/.test(r.pdf[2]))) f.push(`기본값 PDF 에 「직인 생략」 표시 글자가 없음 ${r.pdf?.[2]}`);
+  if (!markOn(r['select-직인 생략']?.preview)) f.push(`직인 생략을 골랐는데 「(인)」+점선 「직인 생략」이 안 보임 ${JSON.stringify(r['select-직인 생략']?.preview)}`);
   const st = r['select-직인 표시']?.preview;
   if (st?.stamp !== 0) f.push('직인 표시를 골랐지만 이미지가 없는데 직인이 그려짐');
+  if (st?.mark || st?.guide) f.push('직인 표시(이미지 없음)인데 직인 생략 표시·안내가 남음');
+  if (r.uploaded?.preview?.mark) f.push('직인 이미지를 올렸는데 직인 생략 표시가 함께 그려짐');
   if (st?.uploadHint !== 1) f.push('직인 표시 + 이미지 없음인데 편집기에 업로드 안내가 없음');
   if (!(r.uploaded?.preview?.stamp >= 1)) f.push('직인 이미지를 올렸는데 견적서에 직인이 안 보임');
   for (const k of ['initial', 'select-직인 생략', 'select-직인 표시', 'uploaded', 'select-숨김', 'afterReset']) {
     if (r[k]?.preview?.fakeStamp) f.push(`${k}: 가짜 도장 그림(.qd-seal)이 그려짐`);
   }
   const hid = r['select-숨김']?.preview;
-  if (hid?.stamp !== 0 || hid?.omitText !== 0) f.push('숨김을 골랐는데 직인 영역이 남음');
+  if (!markOn(hid)) f.push(`숨김을 골랐는데 「직인 생략」 표시가 없거나 직인 이미지가 남음 ${JSON.stringify(hid)}`);
   for (const k of ['hidden', 'omitted']) {
     const o = r.onprem?.[k];
     if (!(o?.mark && o.text === '(인)직인생략' && o.border === 'dashed' && o.guide === 1 && o.size?.[0] === 52 && o.size?.[1] === 26 && Number(o.z) >= 1)) f.push(`구축형 ${k}: 「(인)」+점선 「직인 생략」 레이어(52×26, 위에 얹힘) 또는 안내가 없음 ${JSON.stringify(o)}`);

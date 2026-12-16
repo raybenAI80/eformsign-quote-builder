@@ -239,9 +239,9 @@ export const OptionEditor: React.FC<OptionEditorProps> = ({
               ))}
             </div>
 
-            {meta.brandingMode === 'onprem' && meta.sealMode !== 'stamped' && (
+            {meta.sealMode !== 'stamped' && (
               <p className="mt-2 text-[11px] leading-relaxed text-gray-500" data-testid="seal-omit-guide">
-                구축형 견적서는 숨김이나 직인 생략을 고르면 대표이사명 뒤에 「(인)」과 점선 네모의 「직인 생략」 표시가 나옵니다.
+                숨김이나 직인 생략을 고르면 대표이사명 뒤에 「(인)」과 점선 네모의 「직인 생략」 표시가 나옵니다.
               </p>
             )}
 

@@ -4,6 +4,7 @@ import { toKRW, nf } from '../../utils/formatters';
 import type { CalculatedRow, QuoteMeta } from '../../types';
 import { SUPPLIER_PROFILE } from '../../constants';
 import { SealImage } from './SealImage';
+import { SealOmitMark } from './SealOmitMark';
 import { SEAL_DEFAULT_SIZE } from '../../utils/sealImage';
 import { renderReferenceNote } from '../../utils/referenceNotes';
 import {
@@ -117,6 +118,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
   const {
     onprem,
     isStamped,
+    showSealOmitMark,
     isSubsidy,
     discountLabel,
     discountAmountLabel,
@@ -173,7 +175,9 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
   );
 
   // 직인은 업로드한 이미지로만 보인다(2026-12-15 사용자 지시: 가짜 도장 그림 금지). 「직인 표시」인데 이미지가 없으면 대표이사명만.
+  // 숨김·직인 생략이면 견적서 종류와 상관없이 「(인)」+점선 네모 「직인 생략」(SealOmitMark)을 그린다(2026-12-16, 구축형과 같게).
   const renderSeal = () => {
+    if (showSealOmitMark) return <SealOmitMark />;
     if (isStamped) {
       return meta.sealImage ? (
         <SealImage
@@ -184,7 +188,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
         />
       ) : null;
     }
-    return meta.sealMode === 'omitted' ? <span className="qd-ceo-omit">(직인 생략)</span> : null;
+    return null;
   };
 
   return (
@@ -218,7 +222,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
             contactEmailText={contactEmailText}
             hasContactPhone={hasContactPhone}
             seal={isStamped ? renderSeal() : null}
-            omitMark={!isStamped}
+            omitMark={showSealOmitMark}
             projectName={onpremInfo?.projectName.trim() || undefined}
             paymentTerms={onpremInfo?.paymentTerms.trim() || undefined}
             amount={headAmount}
