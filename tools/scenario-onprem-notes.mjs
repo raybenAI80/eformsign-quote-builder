@@ -4,7 +4,7 @@
 // 구축형이 아니면 구축형 전용 문장(On-premise·{프로젝트명}·유지보수 등)이 없는지 본다.
 // 경로: A 종류 버튼(품목 없음) · B 새로고침 복원 · C 멀티 견적 저장→초기화→불러오기 · D 템플릿 저장→초기화→불러오기
 //       · E 기록(스냅샷) 저장→초기화→복원 · F 구축형→일반용 · G 손으로 고친 참고사항(바꾸지 않고 경고) · H 사용자 구축형 기본값
-//       · I 버그 때 저장된 데이터(구축형+SaaS 문구) 새로고침 · J 같은 데이터의 멀티 견적 불러오기 · K 초기화 뒤 구축형 · L 기록 미리보기
+//       · I 버그 때 저장된 데이터(구축형+SaaS 문구) 새로고침 · J 같은 데이터의 멀티 견적 불러오기 · K 초기화 뒤에도 구축형 유지 · L 기록 미리보기
 // 입력칸 높이: 「구분 표 아래 참고 문구」·비고·참고사항 입력칸에 긴 문구를 넣고 scrollHeight <= clientHeight 인지 본다(1440·1100).
 // 실행: PW_CHROME=<chrome-headless-shell.exe> node tools/scenario-onprem-notes.mjs --base http://localhost:3321 --out .work/onprem-notes
 //   (verify:export 13단계 onpremnotes 는 `<도구> <출력 폴더>` + 환경변수 QB_BASE_URL 로 부른다)
@@ -24,7 +24,8 @@ const ONPREM_CUSTOM_KEY = 'eformsign_custom_reference_notes_onprem';
 // planType.ts 의 SaaS 전용·구축형 전용 규칙과 같은 뜻(사용자 보고 8줄을 모두 잡는다)
 const SAAS_RE = /문서 사용기한|문서 소진|클라우드 서비스 업데이트|Trial|이용약관|계약기간|전자계약 서비스 eformsign 도입|청구일|이월되지 않/;
 const ONPREM_RE = /On-premise|End-User|유지보수|\{프로젝트명\}|프로젝트에만 적용/;
-const PREPAID_FIRST = '본 견적은 『고객사의 전자계약 서비스 eformsign 도입』에 한하여 적용되는 견적입니다.';
+// 미리보기는 {프로젝트명} 을 바꿔 보여 주므로 앞부분만 본다
+const ONPREM_FIRST_RE = /^본 견적은 『.*』 프로젝트에만 적용되며/;
 
 const { chromium } = loadPlaywright();
 const results = { base: BASE, paths: {}, textarea: {}, failures: [] };
@@ -92,6 +93,9 @@ async function newPage(browser, { width = 1440, seed } = {}) {
 const chooseBranding = async (page, id) => {
   await tab(page, /옵션/);
   await page.locator(`[data-branding="${id}"]`).click();
+  // 새 종류에 맞지 않는 품목이 있으면 「지우고 바꾸기 / 그대로 두고 바꾸기 / 취소」를 묻는다(brandingSwitch.ts). 품목은 그대로 둔다
+  const keep = page.getByRole('button', { name: '그대로 두고 바꾸기', exact: true });
+  if (await keep.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)) await keep.click();
   await page.waitForTimeout(400);
 };
 const confirmDialog = async page => {
@@ -174,10 +178,10 @@ try {
       await page.getByPlaceholder(/템플릿 이름/).fill('구축 가상 템플릿');
       await page.getByPlaceholder(/템플릿 이름/).press('Enter');
       await page.waitForTimeout(300);
-      // K 초기화 → 일반용 기본 문구
+      // K 초기화 → 견적서 종류(구축형)는 설정이라 그대로 두고, 참고사항은 구축형 기본 문구로(RESET_SETTINGS_META_KEYS·resetNoteSetType)
       await resetQuote(page);
-      const k = await record(page, 'K-reset', 'saas');
-      expect('K', k.notes[0] === PREPAID_FIRST, `초기화 뒤 첫 문구 ${k.notes[0]}`);
+      const k = await record(page, 'K-reset', 'onprem');
+      expect('K', ONPREM_FIRST_RE.test(k.notes[0] ?? ''), `초기화 뒤 첫 문구 ${k.notes[0]}`);
       await page.getByRole('button', { name: /멀티 견적/ }).first().click();
       await page.locator('ul > li', { hasText: '구축 가상 견적' }).getByRole('button', { name: '불러오기' }).click();
       await confirmDialog(page);

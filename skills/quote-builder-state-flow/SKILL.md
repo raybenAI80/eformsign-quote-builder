@@ -15,8 +15,8 @@ description: 견적서 빌더의 견적 상태 흐름(새 견적·초기화·앱
 
 | 경로 | 진입점 | 견적일자 | 유지 | 비움 | items |
 |---|---|---|---|---|---|
-| 초기화 버튼 (「견적 초기화」 확인 모달) | `App.tsx handleReset` → `actions.resetQuote()` → `buildResetMeta(prev)` | 오늘(로컬) | `RESET_PRESERVED_META_KEYS` 9개만 | 나머지 meta 전부(`createEmptyMeta()` 기준) — 고객사 4필드 포함 | 비움. history 도 비우고 `DATA_KEY` 를 삭제 |
-| 앱 로드 / 새로고침 (localStorage 복원) | `useQuote` 마운트 effect → `normalizeRestoredMeta(parsed.meta)` | 오늘(로컬) | 고객사 외 meta 전부(담당자·옵션·표시 설정 등) | `RESET_CUSTOMER_META_KEYS` 4개 | 복원. presets·history·categoryLabels 도 복원 |
+| 초기화 버튼 (「견적 초기화」 확인 모달) | `App.tsx handleReset` → `actions.resetQuote()` → `buildResetMeta(prev, notesForType)` | 오늘(로컬) | `RESET_PRESERVED_META_KEYS` 9개 + `RESET_SETTINGS_META_KEYS` 11개(견적서 종류·직인·할인율 열·구축형 유지보수·링크. 끝전 절사는 고객 구분에 따라 달라지는 값이라 넣지 않는다 — 2026-12-15). 참고사항은 남긴 견적서 종류의 기본 문구(사용자가 저장한 기본 문구가 있으면 그것) | 나머지 meta 전부(`createEmptyMeta()` 기준) — 고객사 4필드·프로젝트명·대금지불조건·고객 구분·지원율·끝전 절사 포함 | 비움. history 도 비우고 `DATA_KEY` 를 삭제 |
+| 앱 로드 / 새로고침 (localStorage 복원) | `useQuote` 마운트 effect → `normalizeRestoredMeta(parsed.meta)` | 오늘(로컬) | 고객사 외 meta 전부(담당자·옵션·표시 설정 등) | `RESET_CUSTOMER_META_KEYS` 5개. 비운 칸에 값이 있었으면(`hadCustomerInfo`) 「새 견적으로 시작했습니다」 알림을 한 번 띄운다 | 복원. presets·history·categoryLabels 도 복원 |
 | 템플릿 「이어서 작성하기」 | `applyPreset(id)` | 저장 당시 값 | 저장 당시 meta 전부 | 없음 | 템플릿 items |
 | 템플릿 「새로 작성하기」 | `applyPresetAsNew(id)` | `createDefaultMeta()` 의 오늘 | 템플릿 meta(고객사 포함) | quoteNo·quoteDate·validityDays·issueSequence 를 기본값으로 | 템플릿 items |
 
@@ -26,17 +26,19 @@ description: 견적서 빌더의 견적 상태 흐름(새 견적·초기화·앱
 
 ## 2. 필드 분류 상수와 새 필드 규칙
 
-`src/hooks/useQuote.ts` 의 두 상수가 단일 진실이다.
+`src/hooks/useQuote.ts` 의 세 상수가 단일 진실이다.
 
 - `RESET_PRESERVED_META_KEYS`: 우리 회사(영업) 쪽 정보다. 초기화해도 유지한다. `contactInitials`·`contactName`·`contactTitle`·`contactDirect`·`contactMobile`·`contactEmail`·`salesManager`·`salesEmail`·`salesContact` 이 여기에 속한다.
-- `RESET_CUSTOMER_META_KEYS`: 고객사 쪽 정보다. 초기화와 앱 로드 복원 두 경로 모두에서 비운다. `customerName`·`customerManager`·`customerEmail`·`customerContact` 이 여기에 속한다.
+- `RESET_CUSTOMER_META_KEYS`: 고객사 쪽 정보다. 초기화와 앱 로드 복원 두 경로 모두에서 비운다. `customerName`·`customerManager`·`customerEmail`·`customerContact`·`projectName` 이 여기에 속한다.
+- `RESET_SETTINGS_META_KEYS`(2026-12-15 편집기 점검 1번): 사용자가 고른 옵션 설정이다. 초기화해도 유지한다. `brandingMode`·`sealMode`·`sealImage`·`sealSize`·`sealOffsetX`·`sealOffsetY`·`maintenanceRate`·`freeMaintenanceMonths`·`showDiscount`·`roundingUnit`·`bizNoLink`·`bankAccountLink` 이 여기에 속한다. 예전에는 초기화가 직인 이미지까지 지워 매번 다시 올려야 했다.
 
 `QuoteMeta` 에 새 필드를 추가하면 아래 순서로 판단한다.
 
 1. **고객사마다 달라지는 값**(고객 담당자·고객 주소·고객 사업자번호 등)이면 `RESET_CUSTOMER_META_KEYS` 에 넣는다. 그러면 두 경로 모두에서 비워진다.
 2. **작성자·우리 회사 담당자 값**이면 `RESET_PRESERVED_META_KEYS` 에 넣는다. 넣지 않으면 초기화 때 사라진다.
-3. **견적 단위 설정**(할인·표시 옵션·절사 단위 등)은 어느 상수에도 넣지 않는다. 그러면 초기화 때는 기본값으로 돌아가고 복원 때는 유지된다. 이 동작이 맞는지 요구와 대조한다.
-4. 분류를 정했으면 `useQuote.test.ts` 의 `buildResetMeta`·`normalizeRestoredMeta` describe 에 케이스를 추가하고, 아래 3절 브라우저 시나리오를 다시 수행한다.
+3. **사용자가 한 번 고르면 견적마다 다시 고르지 않는 옵션**(견적서 종류·직인·표시 옵션 등)이면 `RESET_SETTINGS_META_KEYS` 에 넣는다. 고객 구분(sector)에 따라 뜻이 달라지는 값(끝전 절사 등)은 넣지 않는다 — sector 는 초기화에서 general 로 돌아가므로, 지원사업용에서 무시되던 절사가 초기화 뒤 갑자기 적용된다(2026-12-15 적대적 검토).
+4. **이번 견적에만 해당하는 값**(고객 구분·지원율·대금지불조건 등)은 어느 상수에도 넣지 않는다. 그러면 초기화 때는 기본값으로 돌아가고 복원 때는 유지된다. 이 동작이 맞는지 요구와 대조한다.
+5. 분류를 정했으면 `useQuote.test.ts` 의 `buildResetMeta`·`normalizeRestoredMeta` describe 에 케이스를 추가하고, 아래 3절 브라우저 시나리오를 다시 수행한다.
 
 ## 3. 브라우저 검증 시나리오 (완료 전 필수)
 
@@ -48,7 +50,7 @@ vitest 통과와 배포 번들 grep 은 완료 근거가 아니다. 아래를 �
 - [ ] 뷰포트를 **1440×1000** 으로 맞춘다. 폭이 1024 미만이면 편집기가 숨겨진다.
 - [ ] 고객사명·담당자 이니셜·영업 담당자·**과거 견적일자**·항목 1개 이상을 입력한다.
 - [ ] **새로고침**한다. 고객사 4필드만 빈칸이고 견적일자는 오늘이며, 이니셜·영업 담당자·항목은 그대로인지 확인한다.
-- [ ] **초기화 버튼**을 누르고 확인한다. 항목까지 비워지고, 담당자 9필드는 유지되며, 견적일자는 오늘인지 확인한다.
+- [ ] **초기화 버튼**을 누르고 확인한다. 항목까지 비워지고, 담당자 9필드와 옵션 설정(견적서 종류·직인 등)은 유지되며, 참고사항은 그 종류의 기본 문구이고, 견적일자는 오늘인지 확인한다.
 - [ ] 변경한 경로가 더 있으면(템플릿 불러오기 등) 같은 방식으로 각 경로를 밟는다.
 - [ ] 참조사항을 건드렸으면 **자리표시자 연동**을 확인한다. 고객사명 입력 → 참조사항 첫 문구를 한 글자 편집 → 고객사명 변경 → 미리보기 문구가 새 고객사명을 따라가는지 본다. 이어서 견적 저장 → 초기화 → 저장 견적 불러오기 → 편집칸에 `{고객사명}` 이 남아 있고 미리보기가 그 견적의 고객사명인지 확인한다.
 - [ ] 구 데이터 구제도 확인한다. localStorage 또는 저장 견적의 첫 문구를 `본 견적은 『고객사의 전자계약 서비스 eformsign 도입』…` 처럼 자리표시자 없이 바꾼 뒤 새로고침·불러오기를 해서 `{고객사명}` 으로 복원되는지 본다. 다른 회사명이 박힌 문구는 그대로 남아야 한다.

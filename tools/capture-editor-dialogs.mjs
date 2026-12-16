@@ -2,7 +2,7 @@
 // 사용: node tools/capture-editor-dialogs.mjs --base http://localhost:3011 --out <폴더> [--tag before|after]
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { loadPlaywright, launchBrowser, openAndFill } from './lib/quote-driver.mjs';
+import { loadPlaywright, launchBrowser, openAndFill, acceptConfirmModal } from './lib/quote-driver.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > -1 ? process.argv[i + 1] : d; };
 const base = arg('base', 'http://localhost:3011');
@@ -57,7 +57,7 @@ try {
   });
   await step('category-editor', async () => {
     await tab(page, '항목');
-    await page.locator('button[title="카테고리 라벨 편집"]').click(); await wait(page, 500);
+    await page.locator('button[title="항목 라벨 편집"]').click(); await wait(page, 500);
     await save(page, M, 'm06-category-labels');
     await page.keyboard.press('Escape');
     await page.mouse.click(10, 990); await wait(page, 300);
@@ -75,6 +75,7 @@ try {
   await step('notes-mismatch-inline', async () => {
     await tab(page, '기본 정보');
     await page.locator('main button', { hasText: '충전형 문구 불러오기' }).first().click(); await wait(page, 800);
+    await acceptConfirmModal(page, '바꾸기');
     const warn = page.locator('[data-testid="notes-mismatch-warning"], [data-testid="notes-mixed-info"]').first();
     await warn.scrollIntoViewIfNeeded(); await wait(page, 300);
     await warn.screenshot({ path: join(N, `n04-notes-warning-${tag}.png`) }); console.log('saved n04');

@@ -111,7 +111,7 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
               <button
                 onClick={signOut}
-                className="ml-1 text-xs text-gray-400 hover:text-gray-600 hover:underline"
+                className="ml-1 text-xs text-gray-500 hover:text-gray-600 hover:underline"
               >
                 로그아웃
               </button>
@@ -125,7 +125,7 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Preview Toggle */}
             <div className="flex items-center gap-1.5 mr-1">
               {showPreviewText && (
-                <span className={`whitespace-nowrap text-xs font-semibold transition-colors ${showPreview ? 'text-[var(--forcs-navy)]' : 'text-gray-400'}`}>
+                <span className={`whitespace-nowrap text-xs font-semibold transition-colors ${showPreview ? 'text-[var(--forcs-navy)]' : 'text-gray-500'}`}>
                   미리보기
                 </span>
               )}

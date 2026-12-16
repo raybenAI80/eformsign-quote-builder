@@ -1,6 +1,8 @@
+import { toast } from 'sonner';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { invalidateItemUndo } from '../utils/itemUndo';
 import { restoreCustomerPlaceholders } from '../utils/referenceNotes';
-import { alignNotesWithBranding, notesForType } from '../utils/referenceNoteSets';
+import { alignNotesWithBranding, builtInNotes, notesForType, type NoteSetType } from '../utils/referenceNoteSets';
 import {
   QuoteItem,
   QuoteMeta,
@@ -208,7 +210,7 @@ export const createEmptyMeta = (): QuoteMeta => {
   };
 };
 
-// Sales-side (our company) fields kept across "새 견적서" reset; customer info and everything else is cleared
+// Sales-side (our company) fields kept across "새 견적서" reset (settings: RESET_SETTINGS_META_KEYS); customer info and quote content are cleared
 export const RESET_PRESERVED_META_KEYS = [
   'contactInitials',
   'contactName',
@@ -230,12 +232,46 @@ export const RESET_CUSTOMER_META_KEYS = [
   'projectName',
 ] as const satisfies readonly (keyof QuoteMeta)[];
 
-// Meta for a new quote: empty meta (quoteDate = local today) keeping sales-contact fields from prev
-export const buildResetMeta = (prev: QuoteMeta): QuoteMeta => {
+// Company/option settings kept across the reset button: seal (image·size·position·mode), quote type,
+// on-prem maintenance settings, discount-column toggle, attachment links.
+// The rounding unit is NOT kept: rounding depends on the customer sector (subsidy quotes ignore it), and the
+// sector goes back to general on reset, so a kept unit silently started cutting the next quote (2026-12-15 review).
+// They are not customer data, and a reset that silently dropped them sent out PDFs without the seal
+// or with the wrong quote type (2026-12-15 UX audit #1). Restore on app load keeps them too.
+export const RESET_SETTINGS_META_KEYS = [
+  'brandingMode',
+  'sealMode',
+  'sealImage',
+  'sealSize',
+  'sealOffsetX',
+  'sealOffsetY',
+  'maintenanceRate',
+  'freeMaintenanceMonths',
+  'showDiscount',
+  'bizNoLink',
+  'bankAccountLink',
+] as const satisfies readonly (keyof QuoteMeta)[];
+
+/** Reference-note set that matches a quote type: on-prem quotes get the on-prem set, SaaS types the prepaid set. */
+export const resetNoteSetType = (brandingMode: QuoteMeta['brandingMode']): NoteSetType =>
+  brandingMode === 'onprem' ? 'onprem' : 'prepaid';
+
+// Meta for a new quote: empty meta (quoteDate = local today) keeping sales-contact fields and
+// company/option settings from prev. Reference notes go back to the default set of the kept quote type
+// (notesFor lets the hook use the user's saved default; tests use the built-in sets).
+export const buildResetMeta = (
+  prev: QuoteMeta,
+  notesFor: (type: NoteSetType) => string[] = builtInNotes
+): QuoteMeta => {
   const next = createEmptyMeta();
   for (const key of RESET_PRESERVED_META_KEYS) {
     next[key] = prev[key] ?? '';
   }
+  const keep = <K extends (typeof RESET_SETTINGS_META_KEYS)[number]>(key: K) => {
+    if (prev[key] !== undefined) next[key] = prev[key];
+  };
+  RESET_SETTINGS_META_KEYS.forEach(keep);
+  next.referenceNotes = notesFor(resetNoteSetType(next.brandingMode));
   return next;
 };
 
@@ -250,10 +286,22 @@ export const normalizeRestoredMeta = (meta: QuoteMeta & { aiBranding?: boolean }
   return next;
 };
 
+/** 다시 열 때 비워질 고객사 칸(고객사명·담당자·이메일·연락처·프로젝트명)에 값이 하나라도 있었는지 */
+export const hadCustomerInfo = (meta: Partial<QuoteMeta>): boolean =>
+  RESET_CUSTOMER_META_KEYS.some(key => String(meta[key] ?? '').trim() !== '');
+
 const cloneMeta = (meta: QuoteMeta): QuoteMeta => ({ ...meta });
-/** 이전 버전이 저장한 깨진 단가 문자열("2,00000")을 숫자로 정리한다. 글자 단가("별도 협의")는 그대로 둔다. */
+/** 이전 버전이 구분 칸에 저장한 약어 「DR」은 「재해복구」로 바꾼다(2026-12-15 이름 변경). 직접 입력한 다른 값은 그대로 둔다. */
+const migrateDivision = (division: string | undefined): string | undefined =>
+  division !== undefined && division.trim() === 'DR' ? '재해복구' : division;
+
+/** 이전 버전이 저장한 깨진 단가 문자열("2,00000")을 숫자로 정리하고, 구분 「DR」을 「재해복구」로 바꾼다. 글자 단가("별도 협의")는 그대로 둔다. */
 export const normalizeItems = (items: QuoteItem[]): QuoteItem[] =>
-  items.map(item => ({ ...item, unitPrice: normalizeUnitPrice(item.unitPrice) }));
+  items.map(item => {
+    const next: QuoteItem = { ...item, unitPrice: normalizeUnitPrice(item.unitPrice) };
+    if (item.division !== undefined) next.division = migrateDivision(item.division);
+    return next;
+  });
 
 const cloneItems = (items: QuoteItem[]): QuoteItem[] => normalizeItems(items);
 
@@ -453,6 +501,9 @@ export const useQuote = () => {
   const [categoryLabels, setCategoryLabels] = useState<CategoryLabel[]>(() => [...DEFAULT_CATEGORY_LABELS]);
 
   const saveTimeoutRef = useRef<number | null>(null);
+  // 앱 로드 때 저장본을 이미 품목 기준으로 맞춰 복원했는지. 그렇다면 아래 기본값 채우기를 건너뛴다
+  // (품목 없이 다시 맞추면 구독형·구축형 참고사항 판정이 「품목 없음=충전형」으로 뒤집힌다)
+  const restoredOnMountRef = useRef(false);
 
   useEffect(() => {
     // Free space held by keys old versions wrote and nothing reads (e.g. the removed 「임시저장」 copy).
@@ -464,10 +515,16 @@ export const useQuote = () => {
 
     const parsed = safeParse<StoredQuoteData | null>(raw, null);
     if (parsed?.meta && parsed?.items) {
+      restoredOnMountRef.current = true;
       setMeta(normalizeRestoredMeta(parsed.meta, parsed.items));
+      // 고객사 칸을 실제로 비웠을 때만 한 번 알린다(첫 방문·빈 견적은 조용히). id 로 중복 표시를 막는다
+      if (hadCustomerInfo(parsed.meta)) {
+        toast('새 견적으로 시작했습니다. 고객사 정보를 입력하세요.', { id: 'fresh-quote-on-reopen', duration: 6000 });
+      }
       setItems(normalizeItems(parsed.items));
       if (parsed.presets) setPresets(parsed.presets);
-      if (parsed.history) setHistory(parsed.history);
+      // 기록 탭 미리보기(App 의 previewSnapshot)는 스냅샷 품목을 그대로 그리므로 불러올 때 한 번 정리한다(옛 구분 「DR」 등)
+      if (parsed.history) setHistory(parsed.history.map(snap => ({ ...snap, items: normalizeItems(snap.items ?? []) })));
       if (parsed.categoryLabels) setCategoryLabels(mergeCategoryLabels(parsed.categoryLabels));
     }
   }, []);
@@ -502,6 +559,7 @@ export const useQuote = () => {
   }, [meta.contactInitials, meta.quoteDate, meta.issueSequence]);
 
   useEffect(() => {
+    if (restoredOnMountRef.current) return;
     setMeta(prev => ensureMetaDefaults(prev));
   }, []);
 
@@ -509,12 +567,14 @@ export const useQuote = () => {
     return calculateQuote(items, meta.vatRate, quoteCalcOptions(meta));
   }, [items, meta]);
 
+  /** 템플릿 저장. replaceId 를 주면 그 템플릿을 같은 자리에서 덮어쓴다(같은 이름 저장 확인창의 「덮어쓰기」) */
   const savePreset = useCallback(
-    (name: string) => {
+    (name: string, options?: { replaceId?: string }) => {
       const trimmed = name.trim();
       if (!trimmed) return;
+      const replaceId = options?.replaceId;
       const preset: QuotePreset = {
-        id: generateId(),
+        id: replaceId ?? generateId(),
         name: trimmed,
         createdAt: new Date().toISOString(),
         meta: cloneMeta(meta),
@@ -525,7 +585,11 @@ export const useQuote = () => {
           grand: calculation.grand,
         },
       };
-      setPresets(prev => [preset, ...prev].slice(0, PRESET_LIMIT));
+      setPresets(prev =>
+        replaceId && prev.some(p => p.id === replaceId)
+          ? prev.map(p => (p.id === replaceId ? preset : p))
+          : [preset, ...prev].slice(0, PRESET_LIMIT)
+      );
     },
     [meta, items, calculation]
   );
@@ -559,8 +623,10 @@ export const useQuote = () => {
     });
   }, []);
 
+  // 견적 내용이 통째로 바뀌는 동작(초기화·템플릿/버전 불러오기)은 떠 있는 품목 삭제 되돌리기를 무효로 만든다
   const resetQuote = useCallback(() => {
-    setMeta(prev => buildResetMeta(prev));
+    invalidateItemUndo();
+    setMeta(prev => buildResetMeta(prev, notesForType));
     setItems([]);
     setHistory([]);
     localStorage.removeItem(DATA_KEY);
@@ -570,6 +636,7 @@ export const useQuote = () => {
     (id: string) => {
       const preset = presets.find(p => p.id === id);
       if (!preset) return;
+      invalidateItemUndo();
       setMeta(ensureMetaDefaults(cloneMeta(preset.meta), preset.items));
       setItems(cloneItems(preset.items));
     },
@@ -580,6 +647,7 @@ export const useQuote = () => {
     (id: string) => {
       const preset = presets.find(p => p.id === id);
       if (!preset) return;
+      invalidateItemUndo();
 
       // Load meta but reset key fields for a "new" quote
       const newMeta = ensureMetaDefaults(cloneMeta(preset.meta), preset.items);
@@ -627,6 +695,7 @@ export const useQuote = () => {
     (id: string) => {
       const snapshot = history.find(h => h.id === id);
       if (!snapshot) return;
+      invalidateItemUndo();
       setMeta(ensureMetaDefaults(cloneMeta(snapshot.meta), snapshot.items));
       setItems(cloneItems(snapshot.items));
     },

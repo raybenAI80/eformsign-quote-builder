@@ -113,3 +113,53 @@ describe('미사용 모듈 규칙', () => {
     }
   });
 });
+
+// ---- 4. 파괴적 확인창은 「취소」에 첫 초점 ----------------------------------------------------------
+// 바꾸기·삭제·초기화·불러오기(덮어쓰기)처럼 되돌릴 수 없는 확인창은 isDestructive 로 열어 Enter 한 번에 실행되지 않게 한다
+// (2026-12-15 적대적 검토: 「구독형 문구 불러오기」 확인창이 「바꾸기」에 초점을 두어 Enter 로 바로 바뀌었다).
+const DESTRUCTIVE_WORDS = /바꾸기|삭제|지우|초기화|불러오기|덮어/;
+
+/** text 의 openIdx 위치 여는 괄호와 짝이 맞는 닫는 괄호까지의 부분 문자열 */
+const balancedFrom = (text: string, openIdx: number): string => {
+  let depth = 0;
+  for (let i = openIdx; i < text.length; i++) {
+    if (text[i] === '(') depth++;
+    else if (text[i] === ')' && --depth === 0) return text.slice(openIdx, i + 1);
+  }
+  return text.slice(openIdx);
+};
+
+export function findNonDestructiveConfirms(file: string, text: string): string[] {
+  const out: string[] = [];
+  const lineOf = (idx: number) => text.slice(0, idx).split('\n').length;
+  for (const m of text.matchAll(/<ConfirmModal\b/g)) {
+    const idx = m.index ?? 0;
+    const end = text.indexOf('/>', idx);
+    const block = text.slice(idx, end === -1 ? undefined : end);
+    if (DESTRUCTIVE_WORDS.test(block) && !/\bisDestructive\b/.test(block)) out.push(`${file}:${lineOf(idx)}`);
+  }
+  for (const m of text.matchAll(/\bopenConfirm\(/g)) {
+    const idx = m.index ?? 0;
+    const call = balancedFrom(text, idx + 'openConfirm'.length);
+    // 정의부(const openConfirm = useCallback(( ... ) 는 건너뛴다
+    if (/^\(\s*\n?\s*title\s*:/.test(call)) continue;
+    const firstArg = /^\(\s*([`'"])([\s\S]*?)\1/.exec(call)?.[2] ?? '';
+    if (!DESTRUCTIVE_WORDS.test(firstArg)) continue;
+    if (!/,\s*true\s*[,)]/.test(call)) out.push(`${file}:${lineOf(idx)}`);
+  }
+  return out;
+}
+
+describe('파괴적 확인창 첫 초점', () => {
+  it('바꾸기·삭제·초기화·불러오기 확인창은 isDestructive(취소에 첫 초점)로 연다', () => {
+    const v = sources(/\.tsx$/).flatMap(p => findNonDestructiveConfirms(rel(p), readFileSync(p, 'utf8')));
+    expect(v).toEqual([]);
+  });
+  it('음성 확인: isDestructive 없는 바꾸기 확인창·true 없는 삭제 openConfirm 을 잡는다', () => {
+    expect(findNonDestructiveConfirms('x.tsx', '<ConfirmModal isOpen confirmLabel="바꾸기" onConfirm={f} />')).toEqual(['x.tsx:1']);
+    expect(findNonDestructiveConfirms('x.tsx', '<ConfirmModal isOpen confirmLabel="바꾸기" isDestructive />')).toEqual([]);
+    expect(findNonDestructiveConfirms('x.tsx', "openConfirm('버전 삭제', '삭제할까요?', () => go(1))")).toEqual(['x.tsx:1']);
+    expect(findNonDestructiveConfirms('x.tsx', "openConfirm('버전 삭제', '삭제할까요?', () => go(1), true)")).toEqual([]);
+    expect(findNonDestructiveConfirms('x.tsx', "openConfirm('안내', '확인', run)")).toEqual([]);
+  });
+});

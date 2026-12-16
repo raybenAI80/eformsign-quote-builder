@@ -161,7 +161,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                                 <option key={cat.section} value={cat.section}>{cat.label}</option>
                             ))}
                         </select>
-                        <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-400">
+                        <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <path d="M6 9l6 6 6-6" />
                             </svg>
@@ -171,6 +171,9 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                         className="flex-1 rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium outline-none focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] transition-colors placeholder:text-gray-300"
                         value={item.item}
                         onChange={e => onUpdate({ item: e.target.value })}
+                        // 칸보다 긴 이름은 마우스를 올리면 전체가 보인다(행 높이·끌기 정렬은 그대로)
+                        title={item.item || undefined}
+                        aria-label={`${index + 1}번 항목명`}
                         placeholder="항목명을 입력"
                     />
                     <button
@@ -178,8 +181,9 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                             e.stopPropagation();
                             onRemove();
                         }}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-300 transition-colors hover:bg-red-50 hover:text-red-500"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600"
                         title="삭제"
+                        aria-label={`${index + 1}번 항목 삭제${item.item ? `: ${item.item}` : ''}`}
                     >
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="M18 6L6 18M6 6l12 12" />
@@ -191,7 +195,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                 {isOnprem && (
                     <div className="sm:col-span-12 flex flex-wrap items-end gap-3" data-testid="onprem-row-fields">
                         <label className="block group/field flex-[1_1_120px] min-w-[120px]">
-                            <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                            <span className="mb-1 block text-[10px] font-medium text-gray-500 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
                                 구분
                             </span>
                             <input
@@ -210,7 +214,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                         </label>
                         {isLabor ? (
                             <label className="block group/field flex-[0.8_1_96px] min-w-[96px]">
-                                <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                                <span className="mb-1 block text-[10px] font-medium text-gray-500 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
                                     등급
                                 </span>
                                 <input
@@ -230,7 +234,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                             </label>
                         ) : (
                             <label className="block group/field flex-[0.8_1_96px] min-w-[96px]">
-                                <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                                <span className="mb-1 block text-[10px] font-medium text-gray-500 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
                                     단위
                                 </span>
                                 <input
@@ -249,11 +253,11 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                                 onChange={e => onUpdate({ negotiable: e.target.checked })}
                             />
                             협의 필요
-                            <span className="font-normal text-gray-400">(금액을 합계에서 뺍니다)</span>
+                            <span className="font-normal text-gray-500">(금액을 합계에서 뺍니다)</span>
                         </label>
                         <label className="block group/field w-full">
-                            <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
-                                비고
+                            <span className="mb-1 block text-[10px] font-medium text-gray-500 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                                비고 칸 (표 오른쪽 끝 열)
                             </span>
                             <AutoGrowTextarea
                                 className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none transition-colors bg-gray-50/50 focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] focus:bg-white"
@@ -261,10 +265,9 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                                 value={item.remark ?? ''}
                                 onChange={e => onUpdate({ remark: e.target.value })}
                                 placeholder="예: * 이중화 서버 기준"
-                                aria-label="비고"
+                                aria-label="비고 칸 (표 오른쪽 끝 열)"
                                 data-testid="onprem-remark"
                             />
-                            <span className="mt-1 block text-[11px] text-gray-400">줄 앞에 ! 를 붙이면 견적서에서 빨간 글자로 강조합니다.</span>
                         </label>
                     </div>
                 )}
@@ -272,7 +275,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                 {/* Row 2: Qty, Price, Discount in one row */}
                 <div className="sm:col-span-12 flex flex-wrap gap-3">
                     <label className="block group/field flex-[0.7_1_96px] min-w-[96px]">
-                        <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                        <span className="mb-1 block text-[10px] font-medium text-gray-500 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
                             {isLabor ? 'M/M' : '수량'}
                         </span>
                         {isLabor ? (
@@ -299,7 +302,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                         )}
                     </label>
                     <label className="block group/field flex-[1.5_1_156px] min-w-[156px]">
-                        <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                        <span className="mb-1 block text-[10px] font-medium text-gray-500 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
                             단가 (정가)
                         </span>
                         <ThousandsInput
@@ -314,7 +317,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                     <>
                     {/* 할인단가 입력 → 할인율 자동 역산 */}
                     <label className="block group/field flex-[1.5_1_156px] min-w-[156px]">
-                        <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                        <span className="mb-1 block text-[10px] font-medium text-gray-500 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
                             할인단가
                         </span>
                         <ThousandsInput
@@ -329,7 +332,7 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                     </label>
                     {/* 할인율 입력 → 할인단가 자동 계산 */}
                     <label className="block group/field flex-[1.2_1_176px] min-w-[64px]">
-                        <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                        <span className="mb-1 block text-[10px] font-medium text-gray-500 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
                             할인율
                         </span>
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -374,8 +377,9 @@ export const SortableItemRow: React.FC<SortableItemRowProps> = ({
                 {/* Row 3: Notes - Full Width */}
                 <div className="sm:col-span-12">
                     <label className="block group/field">
-                        <span className="mb-1 block text-[10px] font-medium text-gray-400 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
-                            비고
+                        <span className="mb-1 block text-[10px] font-medium text-gray-500 transition-colors group-focus-within/field:text-[var(--forcs-blue)]">
+                            {/* 구축형은 한 행에 칸이 둘이라 견적서에 찍히는 자리로 이름을 나눈다 */}
+                            {isOnprem ? '항목 설명 (항목명 아래)' : '비고'}
                         </span>
                         <RichTextEditor
                             value={item.note || item.notes || ''}

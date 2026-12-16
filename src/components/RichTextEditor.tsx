@@ -209,7 +209,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             <div
                 ref={editorRef}
                 contentEditable={!disabled}
-                className="px-2 py-1.5 text-sm outline-none overflow-y-auto cursor-text"
+                className="px-2 py-1.5 text-sm outline-none overflow-y-auto cursor-text whitespace-pre-wrap break-keep"
                 style={{ minHeight }}
                 onInput={handleInput}
                 onMouseDown={(e) => {

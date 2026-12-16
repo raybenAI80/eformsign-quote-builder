@@ -5,7 +5,7 @@
 //   (QB_BASE_URL 이 있으면 vite 를 새로 띄우지 않는다.) 스크린샷은 <출력 폴더>/impl-*.png, 다운로드는 같은 폴더.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadPlaywright, startVite, fillBasic, fillSales } from './lib/quote-driver.mjs';
+import { loadPlaywright, startVite, fillBasic, fillSales, acceptConfirmModal } from './lib/quote-driver.mjs';
 
 const OUT = resolve(process.argv[2] ?? '.work/verify-reference-notes');
 mkdirSync(OUT, { recursive: true });
@@ -134,6 +134,7 @@ try {
 
   // c) 경고 상자의 「구독형 문구로 바꾸기」 — 사용자가 고친 문구가 있으므로 확인창이 뜬다
   await page.getByRole('button', { name: '구독형 문구로 바꾸기' }).click();
+  await acceptConfirmModal(page, '바꾸기', dialogs);
   await page.waitForTimeout(400);
   const c = {};
   c.confirm = dialogs.at(-1);
@@ -162,6 +163,7 @@ try {
 
   // d) 충전형 문구로 되돌림 → 경고 → 저장 직전 확인창
   await page.getByRole('button', { name: '충전형 문구 불러오기' }).click();
+  await acceptConfirmModal(page, '바꾸기', dialogs);
   await page.waitForTimeout(400);
   const d = {};
   d.warningBack = await warning().count();
@@ -247,6 +249,7 @@ try {
   // 고치지 않은 충전형 문구 그대로이면 경고 상자의 「구독형 문구로 바꾸기」는 확인창 없이 바꾼다
   const dialogsBefore = dialogs.length;
   await page.getByRole('button', { name: '구독형 문구로 바꾸기' }).click();
+  await acceptConfirmModal(page, '바꾸기', dialogs);
   await page.waitForTimeout(400);
   f.replacedNoConfirm = dialogs.length === dialogsBefore;
   f.afterReplace = await editorNotes();
@@ -276,22 +279,27 @@ try {
   await open();
   await tab(/기본 정보/);
   await page.getByRole('button', { name: '충전형 문구 불러오기' }).click();
+  await acceptConfirmModal(page, '바꾸기', dialogs);
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: '구독형 문구 불러오기' }).click();
+  await acceptConfirmModal(page, '바꾸기', dialogs);
   await page.waitForTimeout(400);
   g.loaded = await editorNotes();
   expect('g', g.loaded.length === 9 && g.loaded[0].endsWith('(커스텀)'), `저장한 구독형 기본값이 불러와지지 않음: ${JSON.stringify(g.loaded)}`);
   // 옛 키는 충전형 기본값으로 읽는다
   await page.evaluate(() => localStorage.setItem('eformsign_custom_reference_notes', JSON.stringify(['옛 키 문구'])));
   await page.getByRole('button', { name: '충전형 문구 불러오기' }).click();
+  await acceptConfirmModal(page, '바꾸기', dialogs);
   await page.waitForTimeout(400);
   g.legacy = await editorNotes();
   expect('g', same(g.legacy, ['옛 키 문구']), `옛 키가 충전형 기본값으로 읽히지 않음: ${JSON.stringify(g.legacy)}`);
   // 깨진 값은 오류 없이 내장 문구로
   await page.evaluate(() => { localStorage.removeItem('eformsign_custom_reference_notes'); localStorage.setItem('eformsign_custom_reference_notes_prepaid', '{깨짐'); });
   await page.getByRole('button', { name: '구독형 문구 불러오기' }).click();
+  await acceptConfirmModal(page, '바꾸기', dialogs);
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: '충전형 문구 불러오기' }).click();
+  await acceptConfirmModal(page, '바꾸기', dialogs);
   await page.waitForTimeout(400);
   g.broken = await editorNotes();
   expect('g', same(g.broken, PREPAID), `깨진 값일 때 내장 충전형 문구가 아님: ${JSON.stringify(g.broken)}`);
@@ -325,6 +333,7 @@ try {
   expect('h', h.badge === '품목 기준 요금제: 구독형 Personal', `Personal 배지: ${h.badge}`);
   const dlg0 = dialogs.length;
   await page2.getByRole('button', { name: '구독형 문구로 바꾸기' }).click();
+  await acceptConfirmModal(page2, '바꾸기', dialogs);
   await page2.waitForTimeout(400);
   expect('h', dialogs.length === dlg0, '고치지 않은 충전형 문구인데 확인창이 뜸');
   await date2('2026-10-30');

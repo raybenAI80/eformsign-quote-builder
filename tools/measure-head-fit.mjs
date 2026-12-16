@@ -9,7 +9,7 @@
 // 견적 값은 모두 가상 값이다.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadPlaywright, startVite, fillBasic, fillSales, downloadTo, launchBrowser, runPython, dismissOnboarding, parseArgs } from './lib/quote-driver.mjs';
+import { loadPlaywright, startVite, fillBasic, fillSales, downloadTo, launchBrowser, runPython, dismissOnboarding, parseArgs, acceptConfirmModal } from './lib/quote-driver.mjs';
 
 const { positional, flags } = parseArgs(process.argv.slice(2), ['heads', 'footer']);
 const OUT = resolve(positional[0] ?? '.work/header-ab');
@@ -201,6 +201,7 @@ async function fillScenario(page) {
   await fillSales(page);
   await tab(page, /옵션/);
   await page.locator('[data-branding="onprem"]').click();
+  await acceptConfirmModal(page, '그대로 두고 바꾸기');
   await page.waitForTimeout(400);
   await tab(page, /기본 정보/);
   await page.locator('#onprem-project-name').fill(PROJECT);
@@ -227,6 +228,7 @@ async function fillScenario(page) {
   await licNote.fill((await licNote.inputValue()) + '\n! 가상 강조 참고 줄');
   await tab(page, /기본 정보/);
   await page.getByRole('button', { name: '구축형 문구 불러오기' }).first().click();
+  await acceptConfirmModal(page, '바꾸기');
   await page.waitForTimeout(600);
   await uploadSeal(page);
 }
@@ -404,8 +406,8 @@ try {
       const sv = onprem.seal;
       // 촘촘한 머리: 숨김·직인 생략이면 「(인)」+점선 네모 「직인 생략」, 직인 표시(이미지 없음)면 이름만. 3칸 머리는 예전 그대로
       const markHead = head === 'compact';
-      // 점선 네모는 「(인)」 위에 얹힌 레이어: 52×42px(용지 px), z-index 2. 절대 위치라 머리 높이는 그대로다
-      const markOk = v => v.ceo && !v.seal && !v.omit && v.mark && v.boxBorder === 'dashed' && /^직인\s*생략$/.test(v.boxText ?? '') && v.boxSize?.[0] === 52 && v.boxSize?.[1] === 42 && Number(v.boxZ) >= 1;
+      // 점선 네모는 「(인)」 위에 얹힌 레이어: 52×26px(용지 px, 대표이사 줄 안), z-index 2. 절대 위치라 머리 높이는 그대로다
+      const markOk = v => v.ceo && !v.seal && !v.omit && v.mark && v.boxBorder === 'dashed' && /^직인\s*생략$/.test(v.boxText ?? '') && v.boxSize?.[0] === 52 && v.boxSize?.[1] === 26 && Number(v.boxZ) >= 1;
       if (!(markHead ? markOk(sv.hidden) : (sv.hidden.ceo && !sv.hidden.seal && !sv.hidden.omit))) results.failures.push(`${head}: 직인 숨김 ${JSON.stringify(sv.hidden)}`);
       if (!(markHead ? markOk(sv.omitted) : (sv.omitted.omit && !sv.omitted.seal))) results.failures.push(`${head}: 직인 생략 ${JSON.stringify(sv.omitted)}`);
       if (!(sv.stampedNoImage.ceo && !sv.stampedNoImage.seal && !sv.stampedNoImage.omit && !sv.stampedNoImage.mark)) results.failures.push(`${head}: 직인 표시·이미지 없음 ${JSON.stringify(sv.stampedNoImage)}`);
@@ -420,6 +422,7 @@ try {
       }
       await tab(page, /옵션/);
       await page.locator('[data-branding="default"]').click();
+      await acceptConfirmModal(page, '그대로 두고 바꾸기');
       const saas = await measureKind(page, 'saas', head);
       if (head === 'classic') saas.sealVariants = await sealVariants(page, 'classic');
       results.heads[head] = { onprem, saas };

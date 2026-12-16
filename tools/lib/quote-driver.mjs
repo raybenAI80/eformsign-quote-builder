@@ -140,8 +140,9 @@ const setDate = (page, value) =>
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }, value);
 
+// 필수 칸 라벨은 「고객사명*(필수)」처럼 표시 글자가 붙으므로 라벨의 첫 글자 마디로도 찾는다(2026-12-15 필수 칸 표시)
 export const inputAfterLabel = (page, label) =>
-  page.locator(`xpath=//label[normalize-space()="${label}"]/following::input[1]`).first();
+  page.locator(`xpath=//label[normalize-space()="${label}" or normalize-space(text()[1])="${label}"]/following::input[1]`).first();
 
 export async function fillBasic(page, customer = '(주)한빛물산') {
   await page.getByRole('button', { name: /기본 정보/ }).first().click();
@@ -217,4 +218,20 @@ export async function downloadTo(page, trigger, savePath, timeout = 120000) {
   const ms = Date.now() - t0;
   await dl.saveAs(savePath);
   return { name: dl.suggestedFilename(), ms };
+}
+
+/**
+ * 앱 확인창(ConfirmModal, data-testid="confirm-modal")이 뜨면 button 을 누른다. 뜨지 않으면 아무것도 하지 않는다.
+ * 2026-12-15 부터 참고사항 문구 불러오기는 브라우저 confirm 대신 이 창을 쓰고, 견적서 종류를 바꿀 때 맞지 않는 품목이 있으면
+ * 「지우고 바꾸기 / 그대로 두고 바꾸기」를 묻는다. sink 가 있으면 창 글을 넣는다(예전 page.on('dialog') 기록 자리).
+ */
+export async function acceptConfirmModal(page, button, sink) {
+  const m = page.getByTestId('confirm-modal');
+  const shown = await m.waitFor({ state: 'visible', timeout: 700 }).then(() => true, () => false);
+  if (!shown) return null;
+  const text = await m.innerText();
+  if (sink) sink.push(text);
+  await m.getByRole('button', { name: button, exact: true }).click();
+  await m.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+  return text;
 }

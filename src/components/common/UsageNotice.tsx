@@ -6,7 +6,7 @@ import React from 'react';
  */
 export const UsageNotice: React.FC = () => (
   <p
-    className="text-[11px] leading-relaxed text-gray-400 text-center px-4 pt-2 pb-4"
+    className="text-[11px] leading-relaxed text-gray-500 text-center px-4 pt-2 pb-4"
     style={{
       wordBreak: 'keep-all',
       overflowWrap: 'break-word',

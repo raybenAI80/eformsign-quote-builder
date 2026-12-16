@@ -73,7 +73,7 @@ export const LoginPage: React.FC = () => {
                 </div>
 
                 <div className="bg-gray-50 px-8 py-6 text-center">
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-gray-500">
                         © FORCS. All rights reserved.
                     </p>
                 </div>

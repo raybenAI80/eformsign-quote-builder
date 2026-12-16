@@ -3,7 +3,7 @@
 //   base 는 환경변수(.env)를 넣고 띄운 dev 서버. 측정: 네모 크기, 머리 높이, 위아래 줄 글자와 겹치는 글자 상자 목록.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadPlaywright, launchBrowser, dismissOnboarding, fillBasic, fillSales, parseArgs } from './lib/quote-driver.mjs';
+import { loadPlaywright, launchBrowser, dismissOnboarding, fillBasic, fillSales, parseArgs, acceptConfirmModal } from './lib/quote-driver.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2), ['base', 'out']);
 const BASE = String(flags.base ?? 'http://localhost:3041').replace(/\/$/, '');
@@ -21,6 +21,7 @@ try {
   await fillSales(page);
   await page.getByRole('button', { name: /옵션/ }).first().click();
   await page.locator('[data-branding="onprem"]').click();
+  await acceptConfirmModal(page, '그대로 두고 바꾸기');
   await page.waitForTimeout(500);
   const head = page.locator('#preview-panel [data-testid="quote-head-compact"]').first();
   res = await head.evaluate(root => {

@@ -56,7 +56,7 @@
   - 상단 `Header`(PDF·저장 버튼), 그 아래 좌측 편집 영역(`StepBar` + 탭 본문), 우측 실시간 미리보기.
   - 편집:미리보기 폭은 기본 50:50, 구분선 드래그로 30~60%(`MainLayout.tsx:90-93`).
   - 미리보기는 297mm(1122px) 폭 용지를 `transform: scale()`로 줄여 보인다. 배율 0.3~1(`MainLayout.tsx:28-47`). 용지 `.paper`는 `width:297mm; min-height:210mm`(`index.css:46-55`).
-  - 반응형 기준 1024px(`lg`). 1024px 미만이면 헤더 전체가 숨겨지고(`Header.tsx:58` `hidden lg:block`), 미리보기 켜짐 상태에서 편집 영역도 숨겨진다(`MainLayout.tsx:139-146`). 결과: 1024px 미만에서는 미리보기만 보이고 PDF·저장·초기화·미리보기 토글 버튼이 모두 없다. 800px에서 확인했다(`09-narrow-800px.png`, `header` display none, 편집 `main` display none).
+  - 반응형 기준 1024px(`lg`). 1024px 미만이면 헤더 전체가 숨겨지고(`Header.tsx:58` `hidden lg:block`), 미리보기 켜짐 상태에서 편집 영역도 숨겨진다(`MainLayout.tsx:139-146`). 결과: 1024px 미만에서는 미리보기만 보이고 PDF·저장·초기화·미리보기 토글 버튼이 모두 없다. 800px에서 확인했다(`09-narrow-800px.png`, `header` display none, 편집 `main` display none). 2026-12-15부터 미리보기 위에 「편집과 PDF·PNG 저장은 폭 1024px 이상 화면에서 할 수 있습니다.」 안내 띠가 보인다(`MainLayout.tsx` `narrow-screen-notice`). 1024px 이상에서는 편집·미리보기 구분선을 키보드(좌우 화살표 2%, Shift 10%, Home·End)로도 30~60% 안에서 조절한다(`role="separator"`).
 - 숨은 렌더 패널 2개(`App.tsx:379-403`, `419-440`): PDF 내보내기용 `#pdf-preview-panel`(항상 렌더, 화면 밖 `left:-9999px`, 297mm 폭), 병합 PDF용 `#pdf-merge-panel`(병합 중에만 렌더). 둘 다 같은 `PreviewPanel` 컴포넌트다. PDF는 이 컴포넌트를 `html2canvas`로 찍은 이미지다.
 - 인쇄: `Ctrl+P`는 `index.css:57-120` `@media print` 규칙으로 `#preview-panel`만 A4 가로로 인쇄한다. 헤더 PDF 버튼 툴팁이 `PDF / 인쇄`(`Header.tsx:191`)지만 버튼은 PDF 파일 생성만 한다.
 
@@ -120,7 +120,7 @@
 
 ### 3-2. 기본 정보 탭 (`BasicInfoEditor.tsx`)
 
-필수 여부는 `App.tsx:115-140` `validation`이 결정한다. 필수 입력이 하나라도 비면 PDF 내보내기가 첫 번째 오류 토스트로 막힌다(`ensureValid`, `App.tsx:149-154`). 병합 PDF·저장·템플릿 저장은 검증하지 않는다.
+필수 여부는 `src/utils/requiredFields.ts` `missingRequiredFields`가 결정한다(2026-12-15 편집기 점검 4번). 필수 칸은 라벨 옆 빨간 `*`(화면 낭독기는 「(필수)」)로 표시한다. 필수 입력이 하나라도 비면 PDF·PNG 내보내기를 막고, 빈 필수 칸 전부에 빨간 테두리와 「필수 입력 칸입니다.」를 붙이고, 기본 정보 탭으로 옮겨 첫 빈 칸에 초점을 둔다(`ensureValid`). 값을 넣으면 그 칸의 표시가 사라진다. 이메일은 `@` 앞, 휴대전화는 `010-` 뒤, 직통 번호는 `02-6188-` 뒤가 비면 빈 칸으로 본다. 기본 정보 칸은 모두 `label htmlFor`↔`id`(`basic-<필드>`)로 연결한다. 병합 PDF·저장·템플릿 저장은 검증하지 않는다.
 
 견적 정보 카드
 
@@ -193,7 +193,7 @@
 | 할인단가 | `offerUnitPrice` | 입력하면 `discountPct`를 역산(소수 4자리)하고 `offerUnitPrice`도 저장. 단가가 숫자·양수일 때만 활성. 지원사업용에서는 열 전체가 숨김 | `:43-62`, `:200-217` |
 | 할인율 | `discountPct` | 0~100 정수. 칩 30·60·100%. 입력하면 `offerUnitPrice`를 지움 | `:219-256` |
 | 비고 | `notes` | `RichTextEditor`: 굵게, 기울임, 서식 초기화, 색상 6색(검정·빨강·파랑·초록·주황·보라). HTML 문자열로 저장 | `components/RichTextEditor.tsx` |
-| 삭제 | 행 삭제(확인 없음, 토스트 없음) | | `:134-145` |
+| 삭제 | 휴지통 버튼과 Delete 키(행을 누른 뒤, 입력칸 밖에서) 모두 확인창 없이 바로 지우고 「품목 「이름」을 삭제했습니다」 알림에 5초 「되돌리기」를 단다. 되돌리면 같은 자리로 돌아온다(`src/utils/itemUndo.ts`). 초기화·견적서 종류 변경·불러오기·구축형 「구성으로 바꾸기/넣기」·기록 탭 템플릿 적용·저장 견적 불러오기가 실행되면 떠 있던 되돌리기는 무효가 되어 알림이 닫힌다(`invalidateItemUndo`가 알림 id 를 모듈에서 기억해 항목 탭이 화면에 없어도 닫는다). 여러 개를 지울 때 이어 받는 순서도 같은 모듈(`removeItemChained`)에 두므로, 다른 탭에 갔다 와서 ItemEditor 가 다시 생겨도 어떤 순서로 되돌려도 원래 순서가 된다. 알림 id 는 삭제마다 `nextUndoToastId`(품목 id + 증가 번호)로 새로 만든다. 품목 id 만 쓰면 지우기→되돌리기→바로 다시 지우기에서 sonner 가 닫히는 중인 옛 알림과 새 알림을 함께 지워 두 번째 「되돌리기」가 곧 사라졌다. 2026-12-15 전에는 휴지통은 말없이 지우고 Delete 키만 확인창을 띄웠다 | | `ItemEditor.tsx deleteRowWithUndo` |
 
 코드로만 정해지는 필드: `category`(예 `문서 생성`, `문서 충전`, `구독형`, `Professional Services`, `추가 옵션`), `unitLabel`(건·개월·식·회·`-`), `id`(UUID). 항목 행에서 편집할 수 없다. 출력물에는 나오지 않는다. `category`는 `문서 충전` 규칙과 `docsPaidQty` 계산에, `unitLabel`은 `docsPaidQty` 계산에만 쓰인다.
 
@@ -268,11 +268,11 @@
 - **머리(촘촘한 머리, 2026-12-15 사용자 결정 A안)**: 구축형은 SaaS 의 3칸 머리 대신 `preview/QuoteHeadCompact.tsx` 를 그린다(선택은 `preview/headLayout.ts` `resolveHeadLayout`, 구축형만 `compact`). 윗줄 = 로고·제목·견적번호/견적일/견적 기한. 그 아래 「라벨: 값」 표 하나 — 첫 줄 프로젝트명(`meta.projectName`, 고객사명과 같은 크기·굵기, 비면 줄째 숨김), 왼쪽 받는 쪽(고객사·담당자) / 오른쪽 공급자(회사·사업자등록번호·대표이사+직인, 주소·연락처, 영업 담당자), 마지막 줄 견적금액(한글+숫자, VAT 포함, 머리에서 유일한 네이비 강조) | 대금지불조건(`meta.paymentTerms`, 기본 「직불, 원청 기준에 따름」). 이 머리면 총계 아래 견적금액 줄은 그리지 않는다(같은 값 두 번 금지). 머리 높이는 SaaS 3칸 머리보다 40% 이상 낮아야 한다(verify-onprem 검사). SaaS(일반·공공·AI) 머리는 바꾸지 않았다. 개발 서버에서만 `?qdHeader=compact|classic` 로 두 머리를 같은 데이터로 비교한다(`tools/measure-head-fit.mjs`).
 - **비고·구분 참고 문구·인건비**: 구축형 표 끝 열은 비고(품목 `remark`, 여러 줄). 구분 표 아래에 참고 문구(`meta.onpremSectionNotes`, 키가 없으면 라이선스·인건비 기본 문구, 빈 문자열이면 숨김). 인건비 구분에는 열 이름 행(구분·항목·등급·M/M·공급단가·할인율·최종 공급가·비고)이 따로 붙고, 품목 `grade` 가 단위 자리에, M/M(소수 1자리)이 수량 자리에 보인다. 줄 앞 「!」는 빨간 글자(#C62828)로 강조한다(실제 구축형 견적서도 빨간 글자로 강조).
 - **표**: 품목 `section` 이 `License`(라이선스(영구))·`ThirdParty`(3rd Party)·`Labor`(인건비)·`Tenant`(테넌트(연간)) 인 품목을 이 순서로 묶는다. 빈 구분은 숨기고 보이는 구분에만 ①②③ 번호를 붙인다. 구분마다 소계 행이 있고, 행이 모두 「협의 필요」인 구분의 소계는 「협의 필요」로 보인다.
-- **품목 필드**: `division`(구분 칸: 운영계·개발계·DR 등, 직접 입력 가능), `unit`(단위: 4Core·M/M 등), `negotiable`(협의 필요 — 단가 칸은 「-」, 금액 칸은 「협의 필요」, 합계에서 뺀다).
+- **품목 필드**: `division`(구분 칸: 운영계·개발계·재해복구 등, 직접 입력 가능), `unit`(단위: 4Core·M/M 등), `negotiable`(협의 필요 — 단가 칸은 「-」, 금액 칸은 「협의 필요」, 합계에서 뺀다).
 - **빠른 추가**: 항목 탭에서 구축형이면 고객 구분 탭과 SaaS 목록을 숨기고 구축형 목록만 보인다. 「On-premise (4Core)」 운영계·개발계는 표준단가 200,000,000원, 설명에 서버 5종. 나머지(Account·3rd Party·이폼사인 연동 인건비·테넌트)는 이름과 단위만 넣는다. 연동 인건비는 처음부터 「협의 필요」다.
 - **참고사항**: 구축형 기본 문구 5문장(`constants.ts` `ONPREM_REFERENCE_NOTES`)과 사용자 기본값 키 `eformsign_custom_reference_notes_onprem`. 요금제 유형 판별은 category `'구축형'` 으로 `onprem` 이 된다. 자리표시자 `{프로젝트명}`·`{무상유지보수기간}`·`{유지보수요율}`·`{연간유지보수비}` 는 저장 문구에 그대로 두고 미리보기·PDF 에서만 바꾼다(`renderReferenceNote`). 연간 유지보수비 = 라이선스 구분 공급가 × 요율이며 합계에는 넣지 않는다. 2026-12-15 부터 유지보수 기본 문구(`ONPREM_MAINTENANCE_NOTE`)에는 연간 금액이 없고, `{연간유지보수비}` 치환은 PR #29 때 저장한 옛 문구·사용자 문구를 위해 남긴다. 옛 기본 문구와 글자 그대로 같은 줄은 불러올 때 새 문구로 바꾼다(`migrateLegacyOnpremNotes`). 요율이 20% 면 기본 문구가 렌더 때만 `ONPREM_MAINTENANCE_NOTE_UPDATE_INCLUDED`(「업데이트·기능 추가 희망 시 … 연 20% 적용」)로 보인다(`buildOnpremNoteVars` 의 `wholeNote`, 고친 문구는 바뀌지 않음).
 - **종류 전환·복원 때 참고사항 세트(2026-12-15)**: 종류 버튼·앱 로드 복원·템플릿·기록·저장 견적 불러오기·병합 PDF·기록 미리보기가 모두 `withBrandingNotes`(`referenceNoteSets.ts`)를 거친다. 고치지 않은 SaaS 문구는 구축형 세트로(구축형→다른 종류는 반대로) 바뀌고, 고친 문구는 그대로 두고 기본 정보 탭에서 「구축형 견적서인데 … 문장이 남아 있습니다」 경고가 뜬다(품목이 없어도, `notePlanType`). 구분 표 아래 참고 문구(`onpremSectionNotes`)는 값이 없으면 기본 문구를 쓰므로 경로와 상관없이 맞다. 여러 줄 입력칸은 내용만큼 늘어난다(`AutoGrowTextarea`). 검증 `tools/scenario-onprem-notes.mjs`.
-- **저장·초기화**: `projectName` 은 고객 값이라 `RESET_CUSTOMER_META_KEYS` 에 있다(새로고침·초기화에서 비움). `paymentTerms`·`maintenanceRate`·`freeMaintenanceMonths` 는 견적 설정이라 유지된다. 예전에 저장한 견적을 불러오면 `onpremMetaDefaults` 가 빈 값을 기본값으로 채운다.
+- **저장·초기화**: `projectName` 은 고객 값이라 `RESET_CUSTOMER_META_KEYS` 에 있다(새로고침·초기화에서 비움). 새로고침은 `paymentTerms`·`maintenanceRate`·`freeMaintenanceMonths` 를 유지한다. 초기화는 `maintenanceRate`·`freeMaintenanceMonths` 를 유지하고(`RESET_SETTINGS_META_KEYS`) `paymentTerms` 는 기본값으로 돌린다. 구축형 편집 화면은 고객 구분 배지 대신 「구축형 견적서」를 보이고, 끝전 절사 버튼은 이유 문구와 함께 비활성이다. 항목 행의 두 칸은 「항목 설명 (항목명 아래)」·「비고 칸 (표 오른쪽 끝 열)」으로 찍히는 자리를 이름에 적고, 「!」 강조 도움말은 목록 위에 한 번만 보인다. 견적서 종류를 바꿀 때 새 종류에 맞지 않는 품목이 있으면 「지우고 바꾸기 / 그대로 두고 바꾸기 / 취소」를 묻는다(`src/utils/brandingSwitch.ts`). 예전에 저장한 견적을 불러오면 `onpremMetaDefaults` 가 빈 값을 기본값으로 채운다.
 - **저장 검사**: 구축형인데 프로젝트명이 비면 PDF·PNG 저장 전에 「[견적 정보] 구축형 견적서의 프로젝트명을 입력해 주세요.」로 막는다.
 - **검증**: `tools/verify-onprem.mjs`(`verify:export` 12번째 단계).
 
@@ -403,7 +403,7 @@
 |---|---|---|---|---|
 | 자동 저장 | `DATA_KEY` | 현재 작업 1건 | 새로고침 복원 | 없음 |
 | 템플릿(`presets`) | `DATA_KEY` 안 | 10건 | 자주 쓰는 양식을 시작점으로 | 이름 필수 |
-| 이력(`history`) | `DATA_KEY` 안 | 10건 | 작업 중 버전 비교·복원 | 메모 선택 |
+| 이력(`history`) | `DATA_KEY` 안(앱 로드 때 각 스냅샷 품목을 `normalizeItems` 로 정리: 옛 구분 「DR」→「재해복구」) | 10건 | 작업 중 버전 비교·복원 | 메모 선택 |
 | 저장 견적(`SavedQuote`) | `eq_saved_quotes` | 50건 | 여러 견적을 모아 병합 PDF | 이름 필수 |
 
 템플릿·이력은 `meta`와 `items`와 합계 요약만 저장한다. `categoryLabels`는 저장하지 않는다(`types.ts:96-120`).
@@ -414,8 +414,8 @@
 
 | 경로 | 진입점 | meta 담당자(9필드)¹ | meta 고객사(4필드)² | 견적일자·견적번호 | meta 설정(섹터·브랜딩·할인·절사·직인·링크·참조사항) | items | presets | history | categoryLabels | savedQuotes |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 앱 로드·새로고침 | `useQuote.ts:386-399` → `normalizeRestoredMeta` | 복원 | 비움 | 일자 = 오늘, 번호 = 이니셜·순번으로 재계산 | 복원(없는 필드는 `ensureMetaDefaults`) | 복원 | 복원 | 복원 | 복원 | 별도 키라 영향 없음 |
-| 초기화 버튼(확인 모달) | `App.tsx:260-270` → `resetQuote` → `buildResetMeta` | 유지 | 비움 | 일자 = 오늘, 번호·순번 비움 | 모두 `createEmptyMeta` 기본값으로 비움(브랜딩 ai, 섹터 general, 직인 omitted, 이미지·절사·지원율 해제, 링크·참조사항 기본값, 제목 빈 값) | 비움 | 유지 | 비움 | 유지 | 유지 |
+| 앱 로드·새로고침 | `useQuote.ts:386-399` → `normalizeRestoredMeta`(저장본을 복원했으면 이어 도는 품목 없는 `ensureMetaDefaults` 는 건너뛴다. `restoredOnMountRef`. 건너뛰지 않으면 참고사항 세트 판정이 「품목 없음=충전형」으로 뒤집힌다) | 복원 | 비움 | 일자 = 오늘, 번호 = 이니셜·순번으로 재계산 | 복원(없는 필드는 `ensureMetaDefaults`) | 복원 | 복원 | 복원 | 복원 | 별도 키라 영향 없음 |
+| 초기화 버튼(확인 모달) | `App.tsx:260-270` → `resetQuote` → `buildResetMeta` | 유지 | 비움 | 일자 = 오늘, 번호·순번 비움 | `RESET_SETTINGS_META_KEYS`(견적서 종류·직인 모드·이미지·크기·위치·할인율 열·구축형 유지보수·링크)는 유지, 참조사항은 그 종류의 기본 문구, 나머지(섹터·지원율·끝전 절사·대금지불조건·제목)는 `createEmptyMeta` 기본값 (2026-12-15 변경) | 비움 | 유지 | 비움 | 유지 | 유지 |
 | 템플릿 이어서 작성(옵션 탭 모달·기록 탭 `적용`) | `applyPreset` | 템플릿 값 | 템플릿 값 | 템플릿 값 | 템플릿 값 | 템플릿 값 | 유지 | 유지 | 유지 | 유지 |
 | 템플릿 새로 작성 | `applyPresetAsNew` | 템플릿 값 | 템플릿 값(비우지 않음) | 일자 = 오늘, 번호 = 비움, 순번 비움, `validityDays` = 30 | 템플릿 값(`validityMonths`는 템플릿 값 유지) | 템플릿 값 | 유지 | 유지 | 유지 | 유지 |
 | 이력 불러오기 | `restoreSnapshot` | 스냅샷 값 | 스냅샷 값 | 스냅샷 값 | 스냅샷 값 | 스냅샷 값 | 유지 | 유지 | 유지 | 유지 |
@@ -429,7 +429,7 @@
 표에서 비직관적인 점:
 
 - 저장 견적 불러오기는 `ensureMetaDefaults`를 거치지 않는다. 옛 저장본에 `validityMonths`가 없으면 미리보기가 1개월로 폴백한다. 구 `aiBranding` 불리언 필드도 변환되지 않는다.
-- 초기화는 직인 이미지, 링크 커스텀, 절사 설정, 브랜딩, 섹터까지 지운다. 담당자 정보만 남는다. `localStorage.removeItem(DATA_KEY)`를 호출하지만 상태가 바뀌어 저장 effect가 곧 빈 상태를 다시 쓴다.
+- 초기화는 2026-12-15부터 직인(이미지·크기·위치)·링크·견적서 종류·할인율 열·구축형 유지보수를 남긴다(`RESET_SETTINGS_META_KEYS`). 섹터·지원율·끝전 절사·대금지불조건·제목은 기본값으로 돌아간다(절사는 섹터에 따라 적용 여부가 달라서 섹터와 함께 비운다 — 지원사업용에서 무시되던 절사가 초기화 뒤 적용되던 문제, 같은 날 수정). 그 전에는 담당자 정보만 남았다. `localStorage.removeItem(DATA_KEY)`를 호출하지만 상태가 바뀌어 저장 effect가 곧 빈 상태를 다시 쓴다.
 - 템플릿 새로 작성은 고객사 정보를 비우지 않는다. 앱 로드·초기화와 다르다. `SKILL.md`는 "의도된 동작이므로 요구를 먼저 확인"이라고 적었다.
 - `meta.supplier`는 `ensureMetaDefaults`가 항상 `SUPPLIER_PROFILE.companyName`으로 덮는다(`useQuote.ts:243`).
 
@@ -516,7 +516,7 @@
 | 투어 | `react-joyride` 8스텝: 환영 → 작업 단계(탭 4개 설명) → 기본 정보 → 항목(고객 구분·충전형 단가·할인단가/할인율·단가 글자·비고 서식·지원사업) → 실시간 미리보기 → 저장과 내보내기 → 멀티 견적(`data-tour="multi-quote"`, 헤더 멀티 견적 버튼) → 완료. 첫 방문 1초 뒤 자동 시작, 헤더 `사용가이드`로 재시작(완료 키를 지움). 2번째 스텝에서 다음을 누르면 basic, 3번째 스텝에서 다음을 누르면 items 탭으로 자동 이동(되돌리면 basic). 검사 `node tools/verify-onboarding-tour.mjs --base http://localhost:3001`(1366x768에서 단계 순서·대상·말풍선 화면 안·탭 전환·완료 키, 단계별 화면 저장. 로컬에 playwright-core 가 없으면 `PLAYWRIGHT_CORE` 로 위치를 준다) | `OnboardingTour.tsx`, `App.tsx:52-70`, `Header.tsx`(`data-tour`) |
 | 투어 문구 | 2026-12-15 현재 기능에 맞춰 다시 씀. 저장과 내보내기 스텝은 PDF(▾ 저장 방식 기억)·PNG·필수 항목 확인·초기화·미리보기를 설명한다(`임시저장` 버튼은 2026-12-15 삭제). 멀티 견적 스텝은 50개 한도·가득 참/저장 공간 부족 안내·검색·페이지 순서·병합 PDF, 미리보기 스텝은 요약 할인율의 크레딧 제외와 결제 정보 Enterprise 조건, 완료 스텝은 사용 기록 안내(`UsageNotice` 와 같은 문구). 기능이 바뀌면 이 문구와 검사의 기대 제목(`EXPECTED`)도 함께 고친다 | `OnboardingTour.tsx` |
 | 토스트 | `sonner`, 상단 중앙, `richColors`. 저장·삭제·추가·오류 알림 전부 | `App.tsx:322` |
-| 확인 모달 | `ConfirmModal`(Esc로 닫기, 파괴적 동작은 빨강). 사용처: 초기화, 행 삭제, 템플릿·이력 삭제·불러오기 | `components/ConfirmModal.tsx`, `App.tsx:82-113` |
+| 확인 모달 | `ConfirmModal`(Esc로 닫기, 파괴적 동작은 빨강, 가운데 보조 버튼 선택). 사용처: 초기화, 견적서 종류 변경(맞지 않는 품목), 같은 이름 템플릿 저장(덮어쓰기/새로 저장), 참고사항 문구 불러오기, 템플릿·이력 삭제·불러오기. 모든 창(확인창·항목 라벨 편집·템플릿 불러오기·멀티 견적)은 `useModalDialog` 로 Esc 닫기·Tab 가두기·닫으면 초점 복귀·`role=dialog`/`aria-modal`/제목 연결을 공유한다. Esc 는 버블 단계에서 받아 창 안 요소가 먼저 쓴 Esc(preventDefault)는 건너뛴다(멀티 견적 검색칸: 첫 Esc 는 검색어만 지운다). 테스트 `useModalDialog.test.tsx` | `components/ConfirmModal.tsx`, `App.tsx:82-113` |
 | 항목 라벨 편집 모달 | 3-3절 | |
 | 템플릿 불러오기 모달 | 3-1절 | |
 | 멀티 견적 패널 | 9-3절 | |

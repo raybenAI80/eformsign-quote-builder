@@ -256,11 +256,11 @@ describe('라이선스 구성 프리셋 — applyOnpremLayout', () => {
   let n = 0;
   const makeId = () => `new-${++n}`;
   const summary = (list: QuoteItem[]) => list.filter(isOnpremLayoutRow).map(i => `${i.division}x${i.qty}`);
-  it('빈 목록에 단일·이중화·이중화+DR 을 넣는다(단가 2억, 할인 0)', () => {
+  it('빈 목록에 단일·이중화·이중화+재해복구 을 넣는다(단가 2억, 할인 0)', () => {
     expect(summary(applyOnpremLayout([], 'single', makeId))).toEqual(['운영계x1', '개발계x1']);
     expect(summary(applyOnpremLayout([], 'redundant', makeId))).toEqual(['운영계x2', '개발계x1']);
     const dr = applyOnpremLayout([], 'redundantDr', makeId);
-    expect(summary(dr)).toEqual(['운영계x2', '개발계x1', 'DRx1']);
+    expect(summary(dr)).toEqual(['운영계x2', '개발계x1', '재해복구x1']);
     expect(dr.every(i => i.unitPrice === 200000000 && i.discountPct === 0 && i.section === 'License')).toBe(true);
   });
   it('기존 On-premise 행만 바꾸고 다른 품목과 순서는 그대로 둔다', () => {
@@ -271,7 +271,7 @@ describe('라이선스 구성 프리셋 — applyOnpremLayout', () => {
     expect(out.map(i => i.id === 'acc' || i.id === 'lab' ? i.id : i.division)).toEqual(['acc', '운영계', '개발계', 'lab']);
     expect(out.some(i => i.id === 'old')).toBe(false);
   });
-  it('하위 구성 5줄은 운영계 행에만 넣고, 개발계·DR 행 비고는 한 줄이다', () => {
+  it('하위 구성 5줄은 운영계 행에만 넣고, 개발계·재해복구 행 비고는 한 줄이다', () => {
     const dr = applyOnpremLayout([], 'redundantDr', makeId);
     expect(dr[0].division).toBe('운영계');
     expect(dr[0].notes.split('\n')).toHaveLength(5);

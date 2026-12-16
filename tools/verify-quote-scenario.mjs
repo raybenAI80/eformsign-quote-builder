@@ -51,7 +51,7 @@ const setDate = (page, value) =>
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }, value);
 
-const inputAfterLabel = (page, label) => page.locator(`xpath=//label[normalize-space()="${label}"]/following::input[1]`).first();
+const inputAfterLabel = (page, label) => page.locator(`xpath=//label[normalize-space()="${label}" or normalize-space(text()[1])="${label}"]/following::input[1]`).first();
 
 async function fillBasic(page) {
   await page.getByRole('button', { name: /기본 정보/ }).first().click();

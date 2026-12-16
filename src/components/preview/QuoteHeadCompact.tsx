@@ -1,3 +1,4 @@
+import { KeepTogether } from './KeepTogether';
 import React from 'react';
 import type { QuoteMeta } from '../../types';
 import { SUPPLIER_PROFILE } from '../../constants';
@@ -148,7 +149,7 @@ export const QuoteHeadCompact: React.FC<QuoteHeadCompactProps> = ({
         <PairGrid
           left={[
             <Row label={LABELS.billTo}>
-              <span className="qd-hd-nm">{meta.customerName || '고객사명'}</span>
+              <span className="qd-hd-nm"><KeepTogether text={meta.customerName || '고객사명'} /></span>
             </Row>,
             customerLine.length > 0 && (
               <Row label="담당자">

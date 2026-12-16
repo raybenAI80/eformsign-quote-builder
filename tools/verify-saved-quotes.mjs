@@ -178,7 +178,7 @@ try {
         await page.addStyleTag({ content: '[data-sonner-toaster]{pointer-events:none}' });
         const setSaasLabel = async value => {
           await page.getByRole('button', { name: /항목/ }).first().click();
-          await page.locator('button[title="카테고리 라벨 편집"]').click();
+          await page.locator('button[title="항목 라벨 편집"]').click();
           await page.locator('input[placeholder="라벨 입력"]').first().fill(value);
           await page.mouse.click(5, 5); // 바깥을 눌러 편집창을 닫는다
           await page.waitForTimeout(300);

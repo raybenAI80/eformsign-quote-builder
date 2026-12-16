@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Icon } from '../common/Icon';
+import { ConfirmModal } from '../ConfirmModal';
+import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
+import { basicFieldId, isRequiredField, type RequiredField } from '../../utils/requiredFields';
 import {
     DndContext,
     closestCenter,
@@ -61,9 +63,41 @@ interface BasicInfoEditorProps {
     items: QuoteItem[];
     setMeta: React.Dispatch<React.SetStateAction<QuoteMeta>>;
     isEditing: boolean;
+    /** 저장이 막혔을 때 빨간 테두리로 보일 빈 필수 칸(App 이 계산한다). 값을 넣으면 목록에서 빠진다 */
+    invalidFields?: ReadonlySet<RequiredField>;
 }
 
-export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, setMeta, isEditing }) => {
+/** 필수 칸 표시: 눈에는 「*」, 화면 낭독기에는 「(필수)」 */
+const RequiredMark: React.FC = () => (
+    <>
+        <span aria-hidden="true" className="ml-0.5 text-red-600">*</span>
+        <span className="sr-only">(필수)</span>
+    </>
+);
+
+const EMPTY_INVALID: ReadonlySet<RequiredField> = new Set();
+
+export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, setMeta, isEditing, invalidFields = EMPTY_INVALID }) => {
+    /** 필수 칸 공통 속성: id(라벨 연결·초점 이동), aria-required, 빈 칸이면 aria-invalid + 오류 문구 연결 */
+    const fieldProps = (field: RequiredField) => {
+        const invalid = invalidFields.has(field);
+        return {
+            id: basicFieldId(field),
+            'aria-required': isRequiredField(field, meta) ? true : undefined,
+            'aria-invalid': invalid ? true : undefined,
+            'aria-describedby': invalid ? `${basicFieldId(field)}-error` : undefined,
+        };
+    };
+    /** 빈 필수 칸이면 빨간 테두리 */
+    const invalidClass = (field: RequiredField) =>
+        invalidFields.has(field) ? ' !border-red-500 ring-1 ring-red-500' : '';
+    const FieldError: React.FC<{ field: RequiredField }> = ({ field }) =>
+        invalidFields.has(field) ? (
+            <p id={`${basicFieldId(field)}-error`} className="mt-1.5 text-xs font-semibold text-red-700" data-testid={`required-error-${field}`}>
+                필수 입력 칸입니다.
+            </p>
+        ) : null;
+    const labelClass = 'mb-1.5 block text-xs font-semibold text-gray-700';
     // Drag and drop sensors for reference notes
     const sensors = useSensors(
         useSensor(PointerSensor),
@@ -202,11 +236,13 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                 otherType => sameNotes(notes, notesForType(otherType)) || sameNotes(notes, builtInNotes(otherType))
             );
         if (!pristineOther) {
-            const label = PLAN_TYPE_LABEL[type];
-            if (!window.confirm(`현재 참고사항 ${notes.length}줄이 모두 ${label} 문구로 바뀝니다. 계속할까요?`)) return;
+            setNotesConfirm({ type, target });
+            return;
         }
         setMeta(m => ({ ...m, referenceNotes: target }));
     };
+    // 「○○ 문구 불러오기」 확인창(앱의 다른 확인창과 같은 ConfirmModal)
+    const [notesConfirm, setNotesConfirm] = useState<{ type: NoteSetType; target: string[] } | null>(null);
 
     const saveNotesAsDefault = (type: NoteSetType) => {
         setSaveChoiceOpen(false);
@@ -241,7 +277,16 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                     </div>
                     <h2 className="text-lg font-semibold text-gray-900 tracking-tight">견적 정보</h2>
 
-                    {/* 현재 sector 배지 (모드 변경은 '항목' 탭에서) */}
+                    {/* 현재 sector 배지 (모드 변경은 '항목' 탭에서). 구축형은 고객 구분을 쓰지 않으므로 견적서 종류를 보인다 */}
+                    {isOnprem ? (
+                        <div
+                            className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700 ring-1 ring-gray-300"
+                            data-testid="basic-onprem-badge"
+                        >
+                            <span className="h-1.5 w-1.5 rounded-full bg-gray-500"></span>
+                            <span>구축형 견적서</span>
+                        </div>
+                    ) : (
                     <div
                         className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${sectorBadge.bg} ${sectorBadge.text} ring-1 ${sectorBadge.ring}`}
                         title="모드는 '항목' 탭의 상단에서 변경할 수 있습니다"
@@ -252,30 +297,34 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             <span className="font-black">· 지원율 {subsidyRatePct}%</span>
                         )}
                     </div>
+                    )}
                 </div>
 
                 <fieldset disabled={!isEditing} className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2">
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                            견적 일자
+                        <label htmlFor={basicFieldId('quoteDate')} className={labelClass}>
+                            견적 일자<RequiredMark />
                         </label>
                         <input
+                            {...fieldProps('quoteDate')}
                             type="date"
-                            className="input-field w-full bg-gray-50/50"
+                            className={`input-field w-full bg-gray-50/50${invalidClass('quoteDate')}`}
                             value={meta.quoteDate}
                             onChange={e => applyMetaPatch({ quoteDate: e.target.value })}
                         />
+                        <FieldError field="quoteDate" />
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                        <span id={basicFieldId('validityMonths')} className={labelClass}>
                             견적 기한
-                        </label>
+                        </span>
                         <div className="flex items-center gap-2">
-                            <div className="flex gap-1">
+                            <div className="flex gap-1" role="group" aria-labelledby={basicFieldId('validityMonths')}>
                                 {[1, 2, 3, 6].map(m => (
                                     <button
                                         key={m}
                                         type="button"
+                                        aria-pressed={(meta.validityMonths ?? 1) === m}
                                         onClick={() => applyMetaPatch({ validityMonths: m })}
                                         className={`rounded-lg border px-3 py-2 text-sm font-semibold transition ${
                                             (meta.validityMonths ?? 1) === m
@@ -295,52 +344,57 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         )}
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                            담당자 이니셜
+                        <label htmlFor={basicFieldId('contactInitials')} className={labelClass}>
+                            담당자 이니셜<RequiredMark />
                         </label>
                         <input
+                            {...fieldProps('contactInitials')}
                             type="text"
-                            className="input-field w-full uppercase placeholder:normal-case bg-gray-50/50"
+                            className={`input-field w-full uppercase placeholder:normal-case bg-gray-50/50${invalidClass('contactInitials')}`}
                             value={meta.contactInitials}
                             onChange={e => handleInitialsChange(e.target.value)}
                             placeholder="예: KD (영문 2~4자)"
                             maxLength={4}
                         />
-                        <p className="mt-1.5 text-[11px] text-gray-400 font-medium">견적 번호 생성에 사용됩니다.</p>
+                        <FieldError field="contactInitials" />
+                        <p className="mt-1.5 text-[11px] text-gray-500 font-medium">견적 번호 생성에 사용됩니다.</p>
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                            발행 순번
+                        <label htmlFor={basicFieldId('issueSequence')} className={labelClass}>
+                            발행 순번<RequiredMark />
                         </label>
                         <input
+                            {...fieldProps('issueSequence')}
                             type="text"
-                            className="input-field w-full bg-gray-50/50"
+                            className={`input-field w-full bg-gray-50/50${invalidClass('issueSequence')}`}
                             value={meta.issueSequence}
                             onChange={e => handleSequenceChange(e.target.value)}
                         />
+                        <FieldError field="issueSequence" />
                     </div>
                     {isOnprem && (
                         <>
                             <div className="col-span-2" data-testid="onprem-project-field">
-                                <label htmlFor="onprem-project-name" className="mb-1.5 block text-xs font-semibold text-gray-700">
-                                    프로젝트명 <span className="font-medium text-gray-400">(구축형)</span>
+                                <label htmlFor={basicFieldId('projectName')} className={labelClass}>
+                                    프로젝트명<RequiredMark /> <span className="font-medium text-gray-500">(구축형)</span>
                                 </label>
                                 <input
-                                    id="onprem-project-name"
+                                    {...fieldProps('projectName')}
                                     type="text"
-                                    className="input-field w-full bg-gray-50/50"
+                                    className={`input-field w-full bg-gray-50/50${invalidClass('projectName')}`}
                                     value={meta.projectName ?? ''}
                                     onChange={e => applyMetaPatch({ projectName: e.target.value })}
                                     placeholder="예: 전자계약 시스템 구축 사업"
                                 />
-                                <p className="mt-1.5 text-[11px] text-gray-400 font-medium">견적서 머리와 참고사항의 {'{프로젝트명}'} 자리에 들어갑니다.</p>
+                                <FieldError field="projectName" />
+                                <p className="mt-1.5 text-[11px] text-gray-500 font-medium">견적서 머리와 참고사항의 {'{프로젝트명}'} 자리에 들어갑니다.</p>
                             </div>
                             <div className="col-span-2" data-testid="onprem-payment-field">
-                                <label htmlFor="onprem-payment-terms" className="mb-1.5 block text-xs font-semibold text-gray-700">
-                                    대금지불조건 <span className="font-medium text-gray-400">(구축형)</span>
+                                <label htmlFor={basicFieldId('paymentTerms')} className={labelClass}>
+                                    대금지불조건 <span className="font-medium text-gray-500">(구축형)</span>
                                 </label>
                                 <input
-                                    id="onprem-payment-terms"
+                                    id={basicFieldId('paymentTerms')}
                                     type="text"
                                     className="input-field w-full bg-gray-50/50"
                                     value={meta.paymentTerms ?? ''}
@@ -361,7 +415,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                         </button>
                                     ))}
                                 </div>
-                                <p className="mt-1.5 text-[11px] text-gray-400 font-medium">목록에서 고르거나 입력칸에 직접 씁니다.</p>
+                                <p className="mt-1.5 text-[11px] text-gray-500 font-medium">목록에서 고르거나 입력칸에 직접 씁니다.</p>
                             </div>
                         </>
                     )}
@@ -382,34 +436,39 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
 
                 <fieldset disabled={!isEditing} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                            고객사명
+                        <label htmlFor={basicFieldId('customerName')} className={labelClass}>
+                            고객사명<RequiredMark />
                         </label>
                         <input
+                            {...fieldProps('customerName')}
                             type="text"
-                            className="input-field w-full bg-gray-50/50"
+                            className={`input-field w-full bg-gray-50/50${invalidClass('customerName')}`}
                             value={meta.customerName}
                             onChange={e => setMeta(m => ({ ...m, customerName: e.target.value }))}
                             placeholder="예: (주)포시에스"
                         />
+                        <FieldError field="customerName" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                            고객사 담당자 이름
+                        <label htmlFor={basicFieldId('customerManager')} className={labelClass}>
+                            고객사 담당자 이름<RequiredMark />
                         </label>
                         <input
+                            {...fieldProps('customerManager')}
                             type="text"
-                            className="input-field w-full bg-gray-50/50"
+                            className={`input-field w-full bg-gray-50/50${invalidClass('customerManager')}`}
                             value={meta.customerManager}
                             onChange={e => setMeta(m => ({ ...m, customerManager: e.target.value }))}
                             placeholder="예: 홍길동 팀장"
                         />
+                        <FieldError field="customerManager" />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                        <label htmlFor={basicFieldId('customerEmail')} className={labelClass}>
                             고객사 이메일
                         </label>
                         <input
+                            id={basicFieldId('customerEmail')}
                             type="text"
                             className="input-field w-full bg-gray-50/50"
                             value={meta.customerEmail || ''}
@@ -418,10 +477,11 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                        <label htmlFor={basicFieldId('customerContact')} className={labelClass}>
                             고객사 연락처
                         </label>
                         <input
+                            id={basicFieldId('customerContact')}
                             type="text"
                             className="input-field w-full bg-gray-50/50"
                             value={meta.customerContact || ''}
@@ -448,22 +508,25 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
 
                 <fieldset disabled={!isEditing} className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2">
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                            영업 담당자 이름
+                        <label htmlFor={basicFieldId('contactName')} className={labelClass}>
+                            영업 담당자 이름<RequiredMark />
                         </label>
                         <input
+                            {...fieldProps('contactName')}
                             type="text"
-                            className="input-field w-full bg-gray-50/50"
+                            className={`input-field w-full bg-gray-50/50${invalidClass('contactName')}`}
                             value={meta.contactName}
                             onChange={e => setMeta(m => ({ ...m, contactName: e.target.value }))}
                             placeholder="이름 입력"
                         />
+                        <FieldError field="contactName" />
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                        <label htmlFor={basicFieldId('contactTitle')} className={labelClass}>
                             직책
                         </label>
                         <input
+                            id={basicFieldId('contactTitle')}
                             type="text"
                             className="input-field w-full bg-gray-50/50"
                             value={meta.contactTitle || ''}
@@ -472,13 +535,14 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                         />
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                            이메일
+                        <label htmlFor={basicFieldId('contactEmail')} className={labelClass}>
+                            이메일<RequiredMark />
                         </label>
                         <div className="flex items-center gap-2">
                             <input
+                                {...fieldProps('contactEmail')}
                                 type="text"
-                                className="input-field flex-1 bg-gray-50/50"
+                                className={`input-field flex-1 bg-gray-50/50${invalidClass('contactEmail')}`}
                                 value={meta.contactEmail.replace(/@forcs\.com$/, '')}
                                 onChange={e => {
                                     const localPart = e.target.value.replace(/@.*$/, '');
@@ -488,16 +552,18 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                             />
                             <span className="text-sm font-medium text-gray-500">@forcs.com</span>
                         </div>
+                        <FieldError field="contactEmail" />
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                            휴대전화
+                        <label htmlFor={basicFieldId('contactMobile')} className={labelClass}>
+                            휴대전화<RequiredMark />
                         </label>
                         <div className="flex items-center gap-2">
                             <span className="text-sm font-medium text-gray-500">010-</span>
                             <input
+                                {...fieldProps('contactMobile')}
                                 type="tel"
-                                className="input-field flex-1 bg-gray-50/50"
+                                className={`input-field flex-1 bg-gray-50/50${invalidClass('contactMobile')}`}
                                 value={meta.contactMobile.replace(/^010-/, '')}
                                 onChange={e => {
                                     const digits = e.target.value.replace(/\D/g, '').slice(0, 8);
@@ -510,16 +576,18 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                 placeholder="0000-0000"
                             />
                         </div>
+                        <FieldError field="contactMobile" />
                     </div>
                     <div className="col-span-2 sm:col-span-1">
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                            직통 번호
+                        <label htmlFor={basicFieldId('contactDirect')} className={labelClass}>
+                            직통 번호<RequiredMark />
                         </label>
                         <div className="flex items-center gap-2">
                             <span className="text-sm font-medium text-gray-500">02-6188-</span>
                             <input
+                                {...fieldProps('contactDirect')}
                                 type="tel"
-                                className="input-field flex-1 bg-gray-50/50"
+                                className={`input-field flex-1 bg-gray-50/50${invalidClass('contactDirect')}`}
                                 value={meta.contactDirect.replace(/^02-6188-/, '')}
                                 onChange={e => {
                                     const rest = e.target.value.replace(/^02-6188-/, '');
@@ -528,6 +596,7 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                                 placeholder="0000"
                             />
                         </div>
+                        <FieldError field="contactDirect" />
                     </div>
                 </fieldset>
             </section>
@@ -816,6 +885,20 @@ export const BasicInfoEditor: React.FC<BasicInfoEditorProps> = ({ meta, items, s
                 <p className="mb-1 flex items-center gap-1.5 font-semibold text-gray-600"><Icon name="info" />참고</p>
                 <p>공급사 기본 정보(상호, 대표자, 사업자번호, 주소 등)는 eformsign 표준 값이 자동으로 적용됩니다.</p>
             </div>
+
+            <ConfirmModal
+                isOpen={notesConfirm !== null}
+                title={notesConfirm ? `${PLAN_TYPE_LABEL[notesConfirm.type]} 문구 불러오기` : ''}
+                message={notesConfirm ? `지금 참고사항 ${notes.length}줄이 모두 ${PLAN_TYPE_LABEL[notesConfirm.type]} 문구로 바뀝니다. 고친 문장은 남지 않습니다. 계속할까요?` : ''}
+                confirmLabel="바꾸기"
+                isDestructive
+                onConfirm={() => {
+                    const pending = notesConfirm;
+                    setNotesConfirm(null);
+                    if (pending) setMeta(m => ({ ...m, referenceNotes: pending.target }));
+                }}
+                onCancel={() => setNotesConfirm(null)}
+            />
         </div>
     );
 };
@@ -890,7 +973,9 @@ const SortableNoteItem: React.FC<SortableNoteItemProps> = ({
             <div className="flex items-center gap-2 flex-1 p-2">
                 <span className={`text-sm font-semibold min-w-[24px] ${flag ? 'text-amber-700' : 'text-blue-500'}`}>{index + 1}.</span>
                 <div className="flex-1 min-w-0 space-y-1">
+                    {/* 칸 높이를 내용에 맞춘다(입력·불러오기·초기화·창 폭·글꼴 늦은 적용). 예전에는 2줄 고정이라 3줄부터 가려졌다 */}
                     <AutoGrowTextarea
+                        aria-label={`참조 사항 ${index + 1}`}
                         className={`input-field w-full text-sm resize-none ${flag ? 'bg-white border-amber-200' : 'bg-gray-50/50'}`}
                         minRows={2}
                         value={editableValue}
@@ -923,8 +1008,9 @@ const SortableNoteItem: React.FC<SortableNoteItemProps> = ({
                 <button
                     type="button"
                     onClick={onRemove}
-                    className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                    className="p-1.5 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
                     title="삭제"
+                    aria-label={`참조 사항 ${index + 1} 삭제`}
                 >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <polyline points="3 6 5 6 21 6" />
@@ -945,6 +1031,7 @@ interface LinkEditRowProps {
 }
 
 const LinkEditRow: React.FC<LinkEditRowProps> = ({ label, value, onChange, isEditing }) => {
+    const inputId = useId();
     const [isEditMode, setIsEditMode] = useState(false);
     const [tempValue, setTempValue] = useState(value);
 
@@ -966,7 +1053,11 @@ const LinkEditRow: React.FC<LinkEditRowProps> = ({ label, value, onChange, isEdi
     return (
         <div className="border border-gray-100 rounded-lg p-3 bg-gray-50/50">
             <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-gray-700">{label}</span>
+                {isEditMode ? (
+                    <label htmlFor={inputId} className="text-xs font-semibold text-gray-700">{label} 링크</label>
+                ) : (
+                    <span className="text-xs font-semibold text-gray-700">{label}</span>
+                )}
                 {isEditing && !isEditMode && (
                     <button
                         type="button"
@@ -988,6 +1079,7 @@ const LinkEditRow: React.FC<LinkEditRowProps> = ({ label, value, onChange, isEdi
             {isEditMode ? (
                 <div className="space-y-2">
                     <input
+                        id={inputId}
                         type="url"
                         className="input-field w-full bg-white text-sm"
                         value={tempValue}

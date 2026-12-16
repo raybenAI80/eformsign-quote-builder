@@ -65,14 +65,14 @@ export const StepBar: React.FC<StepBarProps> = ({
                             onClick={() => onTabChange(step.id as TabId)}
                             title={!shouldShowLabel ? step.label : undefined}
                         >
-                            <span className={`text-xs font-semibold tabular-nums ${active ? 'text-white/70' : 'text-gray-400'}`}>
+                            <span className={`text-xs font-semibold tabular-nums ${active ? 'text-white/70' : 'text-gray-500'}`}>
                                 {step.num}
                             </span>
                             {shouldShowLabel && (
                                 <span className="whitespace-nowrap text-[13px] font-semibold">{step.label}</span>
                             )}
                             {step.badge && showBadge && shouldShowLabel && (
-                                <span className={`whitespace-nowrap text-xs tabular-nums ${active ? 'text-white/70' : 'text-gray-400'}`}>
+                                <span className={`whitespace-nowrap text-xs tabular-nums ${active ? 'text-white/70' : 'text-gray-500'}`}>
                                     {step.badge}
                                 </span>
                             )}

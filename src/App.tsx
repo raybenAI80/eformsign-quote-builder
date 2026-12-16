@@ -26,6 +26,9 @@ import { HistoryEditor } from './components/editors/HistoryEditor';
 import { ConfirmModal } from './components/ConfirmModal';
 import { NotesMismatchModal } from './components/NotesMismatchModal';
 import { findMismatchedNotes, notePlanType } from './utils/planType';
+import { basicFieldId, missingRequiredFields, type RequiredField } from './utils/requiredFields';
+import { itemsNotFittingBranding } from './utils/brandingSwitch';
+import { invalidateItemUndo } from './utils/itemUndo';
 import { OnboardingTour, hasCompletedOnboarding, resetOnboarding } from './components/OnboardingTour';
 
 // Auth
@@ -103,6 +106,9 @@ function QuoteBuilder() {
     message: string;
     onConfirm: () => void;
     isDestructive?: boolean;
+    confirmLabel?: string;
+    secondaryLabel?: string;
+    onSecondary?: () => void;
   }>({
     isOpen: false,
     title: '',
@@ -115,7 +121,14 @@ function QuoteBuilder() {
   }, []);
 
   const openConfirm = useCallback(
-    (title: string, message: string, onConfirm: () => void, isDestructive = false) => {
+    (
+      title: string,
+      message: string,
+      onConfirm: () => void,
+      isDestructive = false,
+      options?: { confirmLabel?: string; secondary?: { label: string; onClick: () => void } }
+    ) => {
+      const secondary = options?.secondary;
       setConfirmModal({
         isOpen: true,
         title,
@@ -125,23 +138,23 @@ function QuoteBuilder() {
           closeConfirmModal();
         },
         isDestructive,
+        confirmLabel: options?.confirmLabel,
+        secondaryLabel: secondary?.label,
+        onSecondary: secondary
+          ? () => {
+              secondary.onClick();
+              closeConfirmModal();
+            }
+          : undefined,
       });
     },
     [closeConfirmModal]
   );
 
   const validation = useMemo(() => {
-    const metaErrors: string[] = [];
-    if (!meta.quoteDate) metaErrors.push('[견적 정보] 견적 일자를 입력해 주세요.');
-    if (!meta.contactInitials || meta.contactInitials.trim().length < 2) metaErrors.push('[견적 정보] 담당자 이니셜을 2자 이상 입력해 주세요.');
-    if (!meta.issueSequence) metaErrors.push('[견적 정보] 발행 순번을 입력해 주세요.');
-    if (!meta.customerName?.trim()) metaErrors.push('[고객사] 고객사명을 입력해 주세요.');
-    if (!meta.customerManager?.trim()) metaErrors.push('[고객사] 고객사 담당자를 입력해 주세요.');
-    if (meta.brandingMode === 'onprem' && !meta.projectName?.trim()) metaErrors.push('[견적 정보] 구축형 견적서의 프로젝트명을 입력해 주세요.');
-    if (!meta.contactName?.trim()) metaErrors.push('[영업 담당자 정보] 영업 담당자 이름을 입력해 주세요.');
-    if (!meta.contactEmail?.trim()) metaErrors.push('[영업 담당자 정보] 이메일을 입력해 주세요.');
-    if (!meta.contactMobile?.trim()) metaErrors.push('[영업 담당자 정보] 휴대전화 번호를 입력해 주세요.');
-    if (!meta.contactDirect?.trim()) metaErrors.push('[영업 담당자 정보] 직통 번호를 입력해 주세요.');
+    // 필수 칸 목록과 문구는 utils/requiredFields.ts 하나에 있다(편집기의 필수 표시·빈 칸 강조와 같은 목록)
+    const missingFields = missingRequiredFields(meta);
+    const metaErrors: string[] = missingFields.map(m => m.message);
 
     const itemErrors: string[] = [];
     if (items.length === 0) itemErrors.push('[항목 탭] 항목을 1개 이상 추가해 주세요.');
@@ -155,7 +168,7 @@ function QuoteBuilder() {
     if (!meta.brandingMode) optionErrors.push('[옵션 탭] 브랜딩 모드를 선택해 주세요.');
 
     const ok = metaErrors.length === 0 && itemErrors.length === 0 && optionErrors.length === 0;
-    return { ok, metaErrors, itemErrors, optionErrors };
+    return { ok, metaErrors, missingFields: missingFields.map(m => m.field), itemErrors, optionErrors };
   }, [meta, items]);
 
   const stepStates: Record<TabId, 'ok' | 'pending' | 'error'> = {
@@ -165,12 +178,46 @@ function QuoteBuilder() {
     history: history.length > 0 ? 'ok' : 'pending',
   };
 
+  // 저장이 한 번 막힌 뒤부터 기본 정보 탭의 빈 필수 칸을 빨간 테두리로 보인다. 값을 넣으면 그 칸은 바로 풀린다.
+  const [showRequiredErrors, setShowRequiredErrors] = useState(false);
+  const invalidFields = useMemo<ReadonlySet<RequiredField>>(
+    () => new Set(showRequiredErrors ? validation.missingFields : []),
+    [showRequiredErrors, validation.missingFields]
+  );
+
+  /** 탭이 그려진 뒤 그 id 의 칸으로 이동하고 초점을 둔다 */
+  const focusFieldWhenReady = useCallback((id: string) => {
+    const go = (tries: number) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.focus({ preventScroll: true });
+      } else if (tries > 0) {
+        setTimeout(() => go(tries - 1), 50);
+      }
+    };
+    requestAnimationFrame(() => go(10));
+  }, []);
+
   const ensureValid = useCallback(() => {
     if (validation.ok) return true;
-    const msg = validation.metaErrors[0] || validation.itemErrors[0] || validation.optionErrors[0] || '필수 항목을 모두 입력해 주세요.';
-    toast.error(msg);
+    const missing = validation.missingFields;
+    if (missing.length > 0) {
+      // 빈 필수 칸 모두 강조 + 기본 정보 탭으로 이동 + 첫 빈 칸 초점
+      setShowRequiredErrors(true);
+      setActiveTab('basic');
+      focusFieldWhenReady(basicFieldId(missing[0]));
+      toast.error(
+        missing.length > 1
+          ? `필수 칸 ${missing.length}개가 비어 있습니다. 빨간 테두리 칸을 채워 주세요.`
+          : validation.metaErrors[0]
+      );
+      return false;
+    }
+    if (validation.itemErrors.length > 0) setActiveTab('items');
+    toast.error(validation.itemErrors[0] || validation.optionErrors[0] || '필수 항목을 모두 입력해 주세요.');
     return false;
-  }, [validation]);
+  }, [validation, focusFieldWhenReady]);
 
   // PDF·PNG 저장 직전 확인: 참고사항에 요금제와 맞지 않는 문장이 있으면 한 번 묻는다 (저장을 막지 않는다).
   const planType = useMemo(() => notePlanType(items, meta.brandingMode), [items, meta.brandingMode]);
@@ -319,6 +366,7 @@ function QuoteBuilder() {
 
   const handleLoadSavedQuote = useCallback(
     (quote: SavedQuote) => {
+      invalidateItemUndo();
       // Notes saved by the old editor may have the customer name baked in; restore the placeholder.
       // 견적서 종류와 어긋난, 고치지 않은 참고사항 세트(예: 구축형인데 충전형 문구)는 그 종류의 세트로 바꾼다.
       actions.setMeta(() =>
@@ -348,7 +396,11 @@ function QuoteBuilder() {
         const dateStr = getLocalToday();
         const filename = `이폼사인_병합견적서_${selected.length}건_${dateStr}`;
         const ok = await exportMergedPdf(
-          selected.map(q => ({ name: q.name, meta: withBrandingNotes(q.meta, q.items), items: q.items, categoryLabels: q.categoryLabels })),
+          selected.map(q => {
+            // 저장된 「DR」 구분은 「재해복구」로 바꾼 뒤(normalizeItems), 그 품목으로 참고사항 세트를 맞춘다(withBrandingNotes)
+            const items = normalizeItems(q.items);
+            return { name: q.name, meta: withBrandingNotes(q.meta, items), items, categoryLabels: q.categoryLabels };
+          }),
           filename,
           setMergeRenderData,
           'pdf-merge-panel',
@@ -366,19 +418,53 @@ function QuoteBuilder() {
   const handleReset = () => {
     openConfirm(
       '견적 초기화',
-      '고객사 정보와 견적 항목이 초기화되고 견적일자는 오늘 날짜로 바뀝니다. 담당자 이니셜과 영업 담당자 정보는 유지됩니다. 계속할까요?',
+      '고객사 정보, 견적 항목, 기록 탭의 버전이 지워지고 견적일자는 오늘로 바뀝니다. 참고사항은 지금 견적서 종류의 기본 문구로 돌아갑니다. 끝전 절사는 고객 구분과 함께 「사용 안 함」으로 돌아갑니다. 영업 담당자 정보와 옵션 설정(견적서 종류, 직인, 할인율 열, 구축형 유지보수)은 그대로 둡니다. 계속할까요?',
       () => {
         actions.resetQuote();
+        setShowRequiredErrors(false);
         toast.success('견적이 초기화되었습니다.');
       },
       true
     );
   };
 
+  // 견적서 종류를 바꿀 때 새 종류에 맞지 않는 품목(SaaS↔구축형)이 있으면 먼저 묻는다
+  const handleBrandingChange = useCallback(
+    (next: QuoteMeta['brandingMode']) => {
+      // 종류를 바꾸면 떠 있는 품목 삭제 되돌리기는 무효(지운 품목이 새 종류 견적에 끼어들지 않게)
+      // 고치지 않은 참고사항 세트는 새 종류의 세트로 바꾼다(withBrandingNotes). keptItems = 바꾼 뒤 남는 품목(충전형·구독형 세트 고를 때 씀)
+      const apply = (keptItems: QuoteItem[] = items) => {
+        if (next !== meta.brandingMode) invalidateItemUndo();
+        actions.setMeta(prev => withBrandingNotes({ ...prev, brandingMode: next }, keptItems));
+      };
+      const misfits = itemsNotFittingBranding(items, meta.brandingMode, next);
+      if (misfits.length === 0) {
+        apply();
+        return;
+      }
+      const toOnprem = next === 'onprem';
+      const misfitIds = new Set(misfits.map(i => i.id));
+      openConfirm(
+        toOnprem ? '구축형 견적서로 바꾸기' : 'SaaS 견적서로 바꾸기',
+        toOnprem
+          ? `구축형에 맞지 않는 SaaS 품목 ${misfits.length}건이 있습니다. 그대로 두면 구축형 표와 합계에 함께 들어갑니다. 어떻게 할까요?`
+          : `SaaS 견적서에 맞지 않는 구축형 품목 ${misfits.length}건이 있습니다. 그대로 두면 SaaS 표와 합계에 함께 들어갑니다. 어떻게 할까요?`,
+        () => {
+          actions.setItems(prev => prev.filter(i => !misfitIds.has(i.id)));
+          apply(items.filter(i => !misfitIds.has(i.id)));
+          toast.success(`품목 ${misfits.length}건을 지우고 견적서 종류를 바꿨습니다.`);
+        },
+        true,
+        { confirmLabel: '지우고 바꾸기', secondary: { label: '그대로 두고 바꾸기', onClick: () => apply() } }
+      );
+    },
+    [actions, items, meta.brandingMode, openConfirm]
+  );
+
   const renderWorkspace = () => {
     switch (activeTab) {
       case 'basic':
-        return <BasicInfoEditor meta={meta} items={items} setMeta={actions.setMeta} isEditing={true} />;
+        return <BasicInfoEditor meta={meta} items={items} setMeta={actions.setMeta} isEditing={true} invalidFields={invalidFields} />;
       case 'items':
         return (
           <ItemEditor
@@ -411,6 +497,7 @@ function QuoteBuilder() {
             isEditing={true}
             openConfirm={openConfirm}
             onTabChange={setActiveTab}
+            onBrandingChange={handleBrandingChange}
           />
         );
       case 'history':
@@ -583,6 +670,9 @@ function QuoteBuilder() {
         onConfirm={confirmModal.onConfirm}
         onCancel={closeConfirmModal}
         isDestructive={confirmModal.isDestructive}
+        confirmLabel={confirmModal.confirmLabel}
+        secondaryLabel={confirmModal.secondaryLabel}
+        onSecondary={confirmModal.onSecondary}
       />
 
       <NotesMismatchModal

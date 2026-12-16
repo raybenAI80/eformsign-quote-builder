@@ -150,12 +150,14 @@ function checkSeal(dir) {
   if (hid?.stamp !== 0 || hid?.omitText !== 0) f.push('숨김을 골랐는데 직인 영역이 남음');
   for (const k of ['hidden', 'omitted']) {
     const o = r.onprem?.[k];
-    if (!(o?.mark && o.text === '(인)직인생략' && o.border === 'dashed' && o.guide === 1 && o.size?.[0] === 52 && o.size?.[1] === 42 && Number(o.z) >= 1)) f.push(`구축형 ${k}: 「(인)」+점선 「직인 생략」 레이어(52×42, 위에 얹힘) 또는 안내가 없음 ${JSON.stringify(o)}`);
+    if (!(o?.mark && o.text === '(인)직인생략' && o.border === 'dashed' && o.guide === 1 && o.size?.[0] === 52 && o.size?.[1] === 26 && Number(o.z) >= 1)) f.push(`구축형 ${k}: 「(인)」+점선 「직인 생략」 레이어(52×26, 위에 얹힘) 또는 안내가 없음 ${JSON.stringify(o)}`);
   }
   const ost = r.onprem?.stamped;
   if (ost?.mark || ost?.guide) f.push('구축형 직인 표시(이미지 없음)인데 직인 생략 표시·안내가 남음');
   for (const k of ['hidden', 'omitted', 'stamped']) if (r.onprem?.[k]?.fake) f.push(`구축형 ${k}: 가짜 도장 그림이 그려짐`);
-  if (!r.afterReset?.cards?.[0]?.selected) f.push('초기화 후 기본값이 숨김으로 돌아오지 않음');
+  // 초기화는 회사·옵션 설정(직인 표시 방식·이미지)을 유지한다(2026-12-15 편집기 점검 1번)
+  if (!r.afterReset?.cards?.[2]?.selected) f.push('초기화 뒤 직인 표시 선택이 유지되지 않음');
+  if (!(r.afterReset?.preview?.stamp >= 1)) f.push('초기화 뒤 직인 이미지가 유지되지 않음');
   return f;
 }
 

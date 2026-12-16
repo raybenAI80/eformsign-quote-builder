@@ -1,10 +1,15 @@
-import { describe, it, expect } from 'vitest';
-import { calculateQuote, buildQuoteNo, formatSequence, createDefaultMeta, buildResetMeta, getLocalToday, normalizeRestoredMeta, parseLocalDate, addDaysLocal, addMonthsLocal, addValidityEndLocal, normalizeItems, quoteCalcOptions, onpremMetaDefaults } from './useQuote';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { writeCustomNotes } from '../utils/referenceNoteSets';
+import { calculateQuote, buildQuoteNo, formatSequence, createDefaultMeta, buildResetMeta, getLocalToday, normalizeRestoredMeta, useQuote, parseLocalDate, addDaysLocal, addMonthsLocal, addValidityEndLocal, normalizeItems, quoteCalcOptions, onpremMetaDefaults } from './useQuote';
 import { QuoteItem } from '../types';
+import { isOnpremLayoutRow } from '../utils/onpremQuote';
 import {
     DEFAULT_REFERENCE_NOTES,
     DEFAULT_CATEGORY_LABELS,
     ONPREM_REFERENCE_NOTES,
+    SUBSCRIPTION_REFERENCE_NOTES,
+    DATA_KEY,
     ONPREM_LEGACY_MAINTENANCE_NOTE,
     ONPREM_MAINTENANCE_NOTE,
     ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS,
@@ -506,8 +511,56 @@ describe('buildResetMeta (새 견적서 초기화)', () => {
         salesContact: '02-000-0000',
     };
 
-    it('직인 표시는 직전 선택과 무관하게 기본값(숨김)으로 돌아간다', () => {
-        expect(buildResetMeta({ ...prev, sealMode: 'stamped' }).sealMode).toBe('hidden');
+    it('직인 설정(표시 방식·이미지·크기·위치)은 회사 설정이라 유지된다', () => {
+        const next = buildResetMeta({ ...prev, sealMode: 'stamped', sealImage: 'data:image/png;base64,AAAA', sealSize: 64, sealOffsetX: -6, sealOffsetY: 4 });
+        expect(next.sealMode).toBe('stamped');
+        expect(next.sealImage).toBe('data:image/png;base64,AAAA');
+        expect(next.sealSize).toBe(64);
+        expect(next.sealOffsetX).toBe(-6);
+        expect(next.sealOffsetY).toBe(4);
+    });
+
+    it('견적서 종류·할인율 열·첨부 링크·구축형 유지보수 설정은 유지된다', () => {
+        const next = buildResetMeta({
+            ...prev,
+            brandingMode: 'onprem',
+            showDiscount: false,
+            roundingUnit: 100000,
+            bizNoLink: 'https://example.com/biz',
+            bankAccountLink: 'https://example.com/bank',
+            maintenanceRate: 20,
+            freeMaintenanceMonths: 24,
+        });
+        expect(next.brandingMode).toBe('onprem');
+        expect(next.showDiscount).toBe(false);
+        expect(next.bizNoLink).toBe('https://example.com/biz');
+        expect(next.bankAccountLink).toBe('https://example.com/bank');
+        expect(next.maintenanceRate).toBe(20);
+        expect(next.freeMaintenanceMonths).toBe(24);
+    });
+
+    it('끝전 절사 단위는 고객 구분과 함께 기본값으로 돌아간다(지원사업용에서 무시되던 절사가 초기화 뒤 적용되지 않게)', () => {
+        const before = { ...prev, sector: 'subsidy' as const, subsidyRate: 50, roundingUnit: 10000 };
+        const items: QuoteItem[] = [{ id: 'a', section: 'SaaS', category: '구독형', item: 'a', unitLabel: '', qty: 1, unitPrice: 1234567, discountPct: 0, notes: '' }];
+        const next = buildResetMeta(before);
+        expect(next.roundingUnit).toBe(createDefaultMeta().roundingUnit ?? 0);
+        expect(calculateQuote(items, 10, quoteCalcOptions(before)).roundingCut).toBe(0);
+        expect(calculateQuote(items, 10, quoteCalcOptions(next)).roundingCut).toBe(0);
+    });
+
+    it('견적 내용 설정(고객 구분·지원율·대금지불조건)은 기본값으로 돌아간다', () => {
+        const next = buildResetMeta({ ...prev, sector: 'subsidy', subsidyRate: 70, paymentTerms: '현금 결제' });
+        expect(next.sector).toBe('general');
+        expect(next.subsidyRate).toBe(0);
+        expect(next.paymentTerms).toBe(ONPREM_DEFAULT_PAYMENT_TERMS);
+    });
+
+    it('참고사항은 유지한 견적서 종류의 기본 문구로 돌아간다', () => {
+        expect(buildResetMeta({ ...prev, brandingMode: 'onprem', referenceNotes: ['고친 문구'] }).referenceNotes).toEqual([...ONPREM_REFERENCE_NOTES]);
+        expect(buildResetMeta({ ...prev, brandingMode: 'public', referenceNotes: ['고친 문구'] }).referenceNotes).toEqual([...DEFAULT_REFERENCE_NOTES]);
+        // 훅은 사용자가 저장한 기본값을 쓰도록 notesFor 를 넘긴다
+        const custom = buildResetMeta({ ...prev, brandingMode: 'onprem' }, type => [`${type} 기본값`]);
+        expect(custom.referenceNotes).toEqual(['onprem 기본값']);
     });
 
     it('견적일자는 오늘(로컬)로 바뀐다', () => {
@@ -639,6 +692,28 @@ describe('깨진 단가 문자열 정리', () => {
     });
 });
 
+describe('저장된 구분값 DR 이전(재해복구)', () => {
+    const base = { id: 'a', section: 'License', category: '라이선스', item: 'On-premise (4Core)', unitLabel: '4Core', qty: 1, unitPrice: 200000000, discountPct: 50 } as QuoteItem;
+
+    it('복원 경로(normalizeItems)가 구분 DR 을 재해복구로 바꾼다', () => {
+        const [fixed] = normalizeItems([{ ...base, division: 'DR' }]);
+        expect(fixed.division).toBe('재해복구');
+    });
+
+    it('앞뒤 공백이 있는 DR 도 바꾸고, 다른 구분값·직접 입력값은 그대로 둔다', () => {
+        const out = normalizeItems([{ ...base, division: ' DR ' }, { ...base, division: '운영계' }, { ...base, division: 'DR 센터' }, { ...base }]);
+        expect(out[0].division).toBe('재해복구');
+        expect(out[1].division).toBe('운영계');
+        expect(out[2].division).toBe('DR 센터');
+        expect(out[3].division).toBeUndefined();
+    });
+
+    it('이전된 행도 여전히 구성 행으로 인식된다', () => {
+        const [fixed] = normalizeItems([{ ...base, division: 'DR' }]);
+        expect(isOnpremLayoutRow(fixed)).toBe(true);
+    });
+});
+
 describe('구축형(onprem) 계산·meta', () => {
     const license = (overrides: Partial<QuoteItem> = {}): QuoteItem => ({
         id: 'l1', section: 'License', category: '구축형', division: '운영계', item: 'On-premise (4Core)',
@@ -678,11 +753,13 @@ describe('구축형(onprem) 계산·meta', () => {
         expect(m.freeMaintenanceMonths).toBe(ONPREM_DEFAULT_FREE_MAINTENANCE_MONTHS);
     });
 
-    it('프로젝트명은 고객 값이라 초기화·앱 로드 복원 때 비우고, 대금지불조건·유지보수는 견적 설정이라 복원 때 유지한다', () => {
+    it('프로젝트명은 고객 값이라 초기화·앱 로드 복원 때 비우고, 유지보수 설정은 초기화·복원 모두 유지, 대금지불조건은 복원 때만 유지한다', () => {
         const prev = { ...createDefaultMeta(), projectName: '가상 전자계약 구축', paymentTerms: '현금 결제', maintenanceRate: 20, freeMaintenanceMonths: 24 };
         const reset = buildResetMeta(prev);
         expect(reset.projectName).toBe('');
-        expect(reset.maintenanceRate).toBe(ONPREM_DEFAULT_MAINTENANCE_RATE);
+        expect(reset.maintenanceRate).toBe(20);
+        expect(reset.freeMaintenanceMonths).toBe(24);
+        expect(reset.paymentTerms).toBe(ONPREM_DEFAULT_PAYMENT_TERMS);
         const restored = normalizeRestoredMeta(prev);
         expect(restored.projectName).toBe('');
         expect(restored.paymentTerms).toBe('현금 결제');
@@ -773,6 +850,16 @@ describe('구축형 구분별 참고 문구(onpremSectionNotes) 분류', () => {
     });
 });
 
+describe('hadCustomerInfo', () => {
+  it('비워질 고객사 칸에 값이 있었을 때만 true', async () => {
+    const { hadCustomerInfo } = await import('./useQuote');
+    expect(hadCustomerInfo({ customerName: '(주)가나' })).toBe(true);
+    expect(hadCustomerInfo({ projectName: '구축 사업' })).toBe(true);
+    expect(hadCustomerInfo({ customerName: '  ', contactName: '홍길동' })).toBe(false);
+    expect(hadCustomerInfo({})).toBe(false);
+  });
+});
+
 // 2026-12-15 사용자 보고: 구축형 견적 하단에 SaaS 문구 8줄. 앱 로드 복원(템플릿·기록도 같은 ensureMetaDefaults)에서 구축형 세트로 맞춘다.
 describe('normalizeRestoredMeta 구축형 참고사항', () => {
     const SAAS_ONLY = /문서 사용기한|문서 소진|클라우드 서비스 업데이트|Trial|이용약관|계약기간|전자계약 서비스 eformsign 도입/;
@@ -803,5 +890,34 @@ describe('normalizeRestoredMeta 구축형 참고사항', () => {
     it('일반용 + 고치지 않은 구축형 문구는 SaaS 세트로 바뀐다', () => {
         const restored = normalizeRestoredMeta({ ...createDefaultMeta(), brandingMode: 'default', referenceNotes: [...ONPREM_REFERENCE_NOTES] }, []);
         expect(restored.referenceNotes).toEqual([...DEFAULT_REFERENCE_NOTES]);
+    });
+});
+
+describe('앱 로드 복원은 품목 기준 참고사항을 마운트 뒤에도 유지한다', () => {
+    beforeEach(() => localStorage.clear());
+    const subItem = { id: 's1', section: 'SaaS', category: '구독형', item: '구독형 Business', unitLabel: '월', qty: 1, unitPrice: 1000, discountPct: 0, notes: '' };
+
+    it('대조군: 사용자 기본값이 없으면 훅 결과가 normalizeRestoredMeta(meta, items)와 같다', () => {
+        const meta = { ...createDefaultMeta(), brandingMode: 'default' as const, referenceNotes: [...ONPREM_REFERENCE_NOTES] };
+        localStorage.setItem(DATA_KEY, JSON.stringify({ meta, items: [subItem] }));
+        const expected = normalizeRestoredMeta(meta, [subItem as unknown as QuoteItem]).referenceNotes;
+        const { result } = renderHook(() => useQuote());
+        expect(expected).toEqual([...SUBSCRIPTION_REFERENCE_NOTES]);
+        expect(result.current.meta.referenceNotes).toEqual(expected);
+    });
+
+    it('구독형 사용자 기본값 + 구독형 품목뿐인 일반용 견적을 다시 열어도 구독형 기본값이 유지된다', () => {
+        writeCustomNotes('subscription', [...ONPREM_REFERENCE_NOTES]);
+        const meta = { ...createDefaultMeta(), brandingMode: 'default' as const, referenceNotes: [...ONPREM_REFERENCE_NOTES] };
+        localStorage.setItem(DATA_KEY, JSON.stringify({ meta, items: [subItem] }));
+        const expected = normalizeRestoredMeta(meta, [subItem as unknown as QuoteItem]).referenceNotes;
+        const { result } = renderHook(() => useQuote());
+        expect(result.current.meta.referenceNotes).toEqual(expected);
+    });
+
+    it('저장본이 없는 첫 사용은 기본 참고사항으로 시작한다', () => {
+        const { result } = renderHook(() => useQuote());
+        expect(result.current.meta.referenceNotes.length).toBeGreaterThan(0);
+        expect(result.current.meta.brandingMode).toBeDefined();
     });
 });

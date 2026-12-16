@@ -1,5 +1,5 @@
 // 구축형 견적서 추가 기능(2026-12-15) 브라우저 시나리오와 측정.
-// 전체(--mode full): 구축형 → 유지보수 12% → 대금지불조건 선택 → 「이중화+DR」 → 인건비 1행 → 테넌트 1행 → 3rd Party 1행
+// 전체(--mode full): 구축형 → 유지보수 12% → 대금지불조건 선택 → 「이중화+재해복구」 → 인건비 1행 → 테넌트 1행 → 3rd Party 1행
 //   → 구축형 참고사항 + 가견적 문구 → PDF(정가 합계 끔) → 정가 합계 켜기 → PDF(켬) → 멀티 견적 저장 → 정가 합계 끄기 → 불러오기(켜짐 복원)
 //   → 새로고침(설정 유지) → 3rd Party 행 삭제 → PDF(3rd Party 없음). 직인은 숨김, 정가 합계 끔 상태에서 PNG 도 저장한다.
 //   인건비 구분 참고 머리표(「-」)·인건비 열 이름 행과 표 머리의 열 위치·콘솔 오류 0 도 본다. 캡처와 PDF 는 <출력 폴더>에, 측정값은 results.json 에.
@@ -9,7 +9,7 @@
 //   base 는 환경변수(.env)를 넣고 띄운 dev 서버여야 한다. 견적 값은 모두 가상 값이다.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadPlaywright, launchBrowser, dismissOnboarding, fillBasic, fillSales, downloadTo, runPython, parseArgs } from './lib/quote-driver.mjs';
+import { loadPlaywright, launchBrowser, dismissOnboarding, fillBasic, fillSales, downloadTo, runPython, parseArgs, acceptConfirmModal } from './lib/quote-driver.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2), ['base', 'out', 'mode']);
 const BASE = String(flags.base ?? 'http://localhost:3041').replace(/\/$/, '');
@@ -113,6 +113,7 @@ try {
 
   await tab(page, /옵션/);
   await page.locator('[data-branding="onprem"]').click();
+  await acceptConfirmModal(page, '그대로 두고 바꾸기');
   await page.waitForTimeout(400);
   await tab(page, /기본 정보/);
   await page.locator('#onprem-project-name').fill('가상 전자계약 플랫폼 구축');
@@ -126,6 +127,7 @@ try {
     await qtyInputs(page).first().fill('2');
     await tab(page, /기본 정보/);
     await page.getByRole('button', { name: '구축형 문구 불러오기' }).first().click();
+    await acceptConfirmModal(page, '바꾸기');
     await page.waitForTimeout(600);
     results.steps.compare = await measure(page);
     results.steps.comparePdf = await savePdf(page, 'compare.pdf');
@@ -139,7 +141,7 @@ try {
     results.steps.payment = await page.locator('#onprem-payment-terms').inputValue();
     expect('payment', results.steps.payment === '현금 또는 원청 결제조건', results.steps.payment);
     await page.getByTestId('onprem-payment-field').screenshot({ path: join(OUT, '01-payment-options.png') });
-    // 3. 구성 한 번에 넣기: 이중화+DR
+    // 3. 구성 한 번에 넣기: 이중화+재해복구
     await tab(page, /항목/);
     await page.locator('[data-onprem-layout="redundantDr"]').click();
     await page.waitForTimeout(400);
@@ -169,6 +171,7 @@ try {
     // 7. 참고사항: 구축형 문구 + 가견적 문구
     await tab(page, /기본 정보/);
     await page.getByRole('button', { name: '구축형 문구 불러오기' }).first().click();
+    await acceptConfirmModal(page, '바꾸기');
     await page.waitForTimeout(400);
     await page.locator('[data-optional-note="estimate"]').click();
     await page.waitForTimeout(400);
@@ -250,7 +253,7 @@ try {
 
     const S = results.steps;
     expect('off', S.off?.listTotal === null && S.off?.annual === '연간 테넌트 사용료 (VAT 별도) 15,000,000원 / 매년', `끔: ${S.off?.listTotal} / ${S.off?.annual}`);
-    // 운영계 2억×2×50%=2억, 개발계 2억×15%=3천만, DR 2억×50%=1억 → 3.3억, 3rd Party 1.5천만, 인건비 3천만 → 합계 3.75억, 총계 4.125억
+    // 운영계 2억×2×50%=2억, 개발계 2억×15%=3천만, 재해복구 2억×50%=1억 → 3.3억, 3rd Party 1.5천만, 인건비 3천만 → 합계 3.75억, 총계 4.125억
     expect('off', S.off?.grand === '412,500,000원', `총계 ${S.off?.grand}`);
     expect('on', S.on?.listTotal === '정가 합계 845,000,000원', `정가 합계 ${S.on?.listTotal}`);
     expect('on', S.on?.listDiscount === '할인 금액 (56%) -470,000,000원', `할인 금액 ${S.on?.listDiscount}`);
@@ -258,10 +261,10 @@ try {
     expect('load', S.beforeLoad === null, `불러오기 전에 끈 정가 합계가 보임 ${S.beforeLoad}`);
     expect('load', S.afterLoad?.listTotal === S.on?.listTotal, `불러오기 뒤 정가 합계 ${S.afterLoad?.listTotal}`);
     expect('reload', S.afterReload.stored.listTotal === true && S.afterReload.stored.rate === 12 && S.afterReload.stored.branding === 'onprem', JSON.stringify(S.afterReload.stored));
-    // 구성 버튼: 하위 구성 5줄은 운영계 행에만, 개발계·DR 은 「운영계와 같은 구성」 한 줄
+    // 구성 버튼: 하위 구성 5줄은 운영계 행에만, 개발계·재해복구 은 「운영계와 같은 구성」 한 줄
     const lic = S.off?.licenseRows ?? [];
     expect('layout', lic.length === 3 && lic[0].div === '운영계' && lic[0].note.includes('HTML5 Viewer'), `운영계 행 ${JSON.stringify(lic[0])}`);
-    expect('layout', lic.slice(1).every(r => r.note === '운영계와 같은 구성') && lic.slice(1).map(r => r.div).join() === '개발계,DR', `개발계·DR 행 ${JSON.stringify(lic.slice(1))}`);
+    expect('layout', lic.slice(1).every(r => r.note === '운영계와 같은 구성') && lic.slice(1).map(r => r.div).join() === '개발계,재해복구', `개발계·재해복구 행 ${JSON.stringify(lic.slice(1))}`);
     // 비고가 하나도 없으면 비고 열을 숨긴다(머리글·인건비 열 이름 행 모두)
     expect('remark', !S.off?.headers.includes('비고') && S.off?.headers.length === 7, `표 머리 ${S.off?.headers}`);
     expect('remark', S.off?.laborHeadCells === 7, `인건비 열 이름 행 칸 수 ${S.off?.laborHeadCells}`);

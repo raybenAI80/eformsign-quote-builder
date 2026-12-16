@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useId, useRef } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -21,6 +21,9 @@ import { generateId } from '../../hooks/useQuote';
 import { ONPREM_LAYOUTS, ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection, type OnpremLayoutId } from '../../constants';
 import { toKRW } from '../../utils/formatters';
 import { SortableItemRow } from './SortableItemRow';
+import { removeItemChained, restoreRemovedItem, isItemUndoValid, invalidateItemUndo, trackUndoToast, forgetUndoToast, nextUndoToastId } from '../../utils/itemUndo';
+import { withObjectParticle } from '../../utils/josa';
+import { useModalDialog } from '../common/useModalDialog';
 import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
 
 /** 구분 키를 사람이 읽는 이름으로 (라벨 편집 창의 왼쪽 글자) */
@@ -100,6 +103,45 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
   const activeSector = isOnprem ? 'general' : (sector ?? 'general');
   const setActiveSector = (s: 'general' | 'public' | 'subsidy') => onSectorChange?.(s);
   const [showCategoryEditor, setShowCategoryEditor] = useState(false);
+  const closeCategoryEditor = useCallback(() => setShowCategoryEditor(false), []);
+  const categoryTitleId = useId();
+  const categoryDialogRef = useModalDialog<HTMLDivElement>({ isOpen: showCategoryEditor, onClose: closeCategoryEditor });
+
+  // 품목 삭제: 확인창 없이 바로 지우고, 5초 동안 「되돌리기」로 같은 자리에 그대로 되돌릴 수 있다.
+  // 휴지통 버튼과 Delete 키가 같은 동작을 쓴다(예전에는 Delete 키만 확인창이 떴다).
+  // 최신 목록은 ref 로 읽는다(같은 프레임에 두 번 지워도 각자 자기 자리를 기억한다).
+  // 여러 개를 지우면 앞서 지운 품목의 자리까지 담은 순서(itemUndo.ts 모듈에 기억, 탭을 옮겨 이 화면이 사라졌다 돌아와도 유지)를 이어 받아, 어떤 순서로 되돌려도 원래 순서가 된다.
+  // 초기화·견적서 종류 변경·불러오기·구축형 구성 바꾸기(invalidateItemUndo)가 오면 떠 있는 되돌리기 알림을 닫고, 눌러도 아무것도 하지 않는다.
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  // 알림 닫기와 이어 받던 순서 비우기는 모두 itemUndo.ts 가 처리한다(항목 탭이 안 보여도 동작).
+  const deleteRowWithUndo = useCallback(
+    (rowId: string) => {
+      const { items: next, removed } = removeItemChained(itemsRef.current, rowId);
+      if (!removed) return;
+      actions.setItems(next);
+      const name = removed.item.item.trim();
+      const shown = name.length > 20 ? `${name.slice(0, 20)}…` : name;
+      const toastId = nextUndoToastId(removed.item.id);
+      trackUndoToast(toastId);
+      toast(name ? `${withObjectParticle(`품목 「${shown}」`)} 삭제했습니다.` : '품목을 삭제했습니다.', {
+        id: toastId,
+        duration: 5000,
+        onDismiss: () => forgetUndoToast(toastId),
+        onAutoClose: () => forgetUndoToast(toastId),
+        action: {
+          label: '되돌리기',
+          onClick: () => {
+            forgetUndoToast(toastId);
+            if (!isItemUndoValid(removed)) return;
+            actions.setItems(prev => restoreRemovedItem(prev, removed));
+            toast.success('삭제한 품목을 되돌렸습니다.');
+          },
+        },
+      });
+    },
+    [actions]
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -124,23 +166,24 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
         actions.duplicateRow(lastFocusedRow);
         toast.success('행이 복제되었습니다.');
       } else if (e.key === 'Delete') {
-        const target = e.target as HTMLElement;
-        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+        const target = e.target;
+        if (target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+        // 창(확인창 등)이 떠 있으면 그 창의 키 입력이다
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
 
         e.preventDefault();
-        openConfirm('행 삭제', '선택한 행을 삭제하시겠습니까?', () => {
-          actions.removeRow(lastFocusedRow);
-          toast.success('행이 삭제되었습니다.');
-        }, true);
+        deleteRowWithUndo(lastFocusedRow);
+        setLastFocusedRow(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lastFocusedRow, actions, openConfirm]);
+  }, [lastFocusedRow, actions, deleteRowWithUndo]);
 
   // 구축형 구성 프리셋: 이미 On-premise (4Core) 행이 있으면 바꾸기 전에 확인한다
   const applyLayout = (layout: OnpremLayoutId, label: string) => {
     const run = () => {
+      invalidateItemUndo(); // 품목 목록이 통째로 바뀌므로 떠 있는 삭제 되돌리기는 무효
       actions.setItems(prev => applyOnpremLayout(prev, layout, generateId));
       toast.success(`라이선스를 ${label} 구성으로 넣었습니다.`);
     };
@@ -153,6 +196,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
       `${label} 구성으로 바꾸기`,
       `지금 있는 On-premise (4Core) 라이선스 ${existing}행을 ${label} 구성으로 바꿉니다. 그 행에 입력한 수량·할인율·비고는 사라집니다. 계속할까요?`,
       run,
+      true,
     );
   };
 
@@ -180,8 +224,8 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
           </svg>
         </div>
         <h2 className="text-lg font-semibold text-gray-900">항목 관리</h2>
-        <span className="ml-auto text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
-          총 {items.length}개
+        <span className="ml-auto text-xs font-medium text-gray-600 bg-gray-100 px-2 py-1 rounded-full">
+          총 {items.length}건
         </span>
       </div>
 
@@ -193,11 +237,14 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
               <div className="flex items-center gap-2">
                                 <h3 className="text-sm font-semibold text-[var(--forcs-text)]">항목 편집</h3>
                 <button
+                  type="button"
                   onClick={() => setShowCategoryEditor(true)}
-                  className="ml-2 text-[10px] font-medium text-gray-400 hover:text-[var(--forcs-blue)] transition-colors flex items-center gap-1"
-                  title="카테고리 라벨 편집"
+                  className="ml-2 rounded p-1 text-[10px] font-medium text-gray-500 hover:text-[var(--forcs-blue)] transition-colors flex items-center gap-1"
+                  title="항목 라벨 편집"
+                  aria-label="항목 라벨 편집"
+                  aria-haspopup="dialog"
                 >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                     <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                   </svg>
@@ -211,7 +258,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                   onClick={() => setActiveSector('general')}
                   className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${activeSector === 'general'
                     ? 'bg-white text-[var(--forcs-blue)]'
-                    : 'text-gray-500 hover:text-gray-700'
+                    : 'text-gray-600 hover:text-gray-800'
                     }`}
                 >
                   일반 기업용
@@ -220,7 +267,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                   onClick={() => setActiveSector('public')}
                   className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${activeSector === 'public'
                     ? 'bg-white text-[var(--forcs-blue)]'
-                    : 'text-gray-500 hover:text-gray-700'
+                    : 'text-gray-600 hover:text-gray-800'
                     }`}
                 >
                   정부·공공기관용
@@ -229,7 +276,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                   onClick={() => setActiveSector('subsidy')}
                   className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${activeSector === 'subsidy'
                     ? 'bg-white text-[var(--forcs-blue)]'
-                    : 'text-gray-500 hover:text-gray-700'
+                    : 'text-gray-600 hover:text-gray-800'
                     }`}
                 >
                   지원사업용
@@ -266,12 +313,20 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
 
             {/* Category Editor Modal */}
             {showCategoryEditor && (
-              <div className="editor-kr fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setShowCategoryEditor(false)}>
-                <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm" onClick={e => e.stopPropagation()}>
+              <div className="editor-kr fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={closeCategoryEditor}>
+                <div
+                  ref={categoryDialogRef}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby={categoryTitleId}
+                  data-testid="category-label-dialog"
+                  className="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm"
+                  onClick={e => e.stopPropagation()}
+                >
                   <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-semibold text-gray-900">항목 라벨 편집</h3>
-                    <button onClick={() => setShowCategoryEditor(false)} className="text-gray-400 hover:text-gray-600">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <h3 id={categoryTitleId} className="text-lg font-semibold text-gray-900">항목 라벨 편집</h3>
+                    <button type="button" onClick={closeCategoryEditor} aria-label="항목 라벨 편집 닫기" className="rounded-lg p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                         <path d="M18 6L6 18M6 6l12 12" />
                       </svg>
                     </button>
@@ -279,8 +334,9 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                   <div className="space-y-3">
                     {categoryLabels.filter(cat => isEditableSection(cat.section, isOnprem)).map((cat) => (
                       <div key={cat.section} className="flex items-center gap-3">
-                        <span className="text-xs text-gray-400 w-24 shrink-0">{SECTION_KEY_LABEL[cat.section] ?? cat.section}</span>
+                        <label htmlFor={`${categoryTitleId}-${cat.section}`} className="text-xs text-gray-600 w-24 shrink-0">{SECTION_KEY_LABEL[cat.section] ?? cat.section}</label>
                         <input
+                          id={`${categoryTitleId}-${cat.section}`}
                           type="text"
                           className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-[var(--forcs-blue)] focus:ring-1 focus:ring-[var(--forcs-blue)] outline-none"
                           value={cat.label}
@@ -301,9 +357,10 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                       기본값 복원
                     </button>
                     <button
+                      type="button"
                       onClick={() => {
                         setShowCategoryEditor(false);
-                        toast.success('카테고리 라벨이 저장되었습니다.');
+                        toast.success('항목 라벨을 저장했습니다.');
                       }}
                       className="inline-flex h-9 items-center rounded-lg bg-[var(--forcs-navy)] px-5 text-sm font-semibold text-white hover:bg-[var(--forcs-navy-dark)] transition-colors"
                     >
@@ -318,7 +375,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
               <div className="space-y-6" data-testid="onprem-quick-add">
                 <div data-testid="onprem-layouts">
                   <h4 className="mb-1 text-xs font-semibold text-gray-500">구성 한 번에 넣기</h4>
-                  <p className="mb-3 text-[11px] text-gray-400">On-premise (4Core) 라이선스 행을 고른 구성으로 바꿉니다. 할인율은 비워 두니 견적에 맞게 넣어 주세요.</p>
+                  <p className="mb-3 text-[11px] text-gray-500">On-premise (4Core) 라이선스 행을 고른 구성으로 바꿉니다. 할인율은 비워 두니 견적에 맞게 넣어 주세요.</p>
                   <div className="flex flex-wrap gap-2">
                     {ONPREM_LAYOUTS.map(layout => (
                       <button
@@ -375,7 +432,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                         />
                       </label>
                     ))}
-                    <p className="text-[11px] text-gray-400">줄 앞에 ! 를 붙이면 견적서에서 빨간 글자로 강조합니다.</p>
+                    <p className="text-[11px] text-gray-500">줄 앞에 ! 를 붙이면 견적서에서 빨간 글자로 강조합니다.</p>
                   </div>
                 )}
               </div>
@@ -396,7 +453,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                         key={key}
                         onClick={() => {
                           actions.addManyRows(item.factory, 1);
-                          toast.success(`${item.label}을 추가했습니다.`);
+                          toast.success(`${withObjectParticle(item.label)} 추가했습니다.`);
                         }}
                         className="inline-flex h-8 items-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-50"
                       >
@@ -419,7 +476,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                         key={key}
                         onClick={() => {
                           actions.addManyRows(item.factory, 1);
-                          toast.success(`${item.label}을 추가했습니다.`);
+                          toast.success(`${withObjectParticle(item.label)} 추가했습니다.`);
                         }}
                         className="inline-flex h-8 items-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-50"
                       >
@@ -445,7 +502,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                         key={key}
                         onClick={() => {
                           actions.addManyRows(item.factory, 1);
-                          toast.success(`${item.label}을 추가했습니다.`);
+                          toast.success(`${withObjectParticle(item.label)} 추가했습니다.`);
                         }}
                         className="inline-flex h-8 items-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-50"
                       >
@@ -505,7 +562,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                         key={key}
                         onClick={() => {
                           actions.addManyRows(item.factory, 1);
-                          toast.success(`${item.label}을 추가했습니다.`);
+                          toast.success(`${withObjectParticle(item.label)} 추가했습니다.`);
                         }}
                         className="inline-flex h-8 items-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-50"
                       >
@@ -518,6 +575,13 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
             </div>
             )}
           </div>
+
+          {/* 구축형 비고 칸 도움말: 행마다 되풀이하지 않고 목록 위에 한 번만 보인다 */}
+          {isOnprem && items.length > 0 && (
+            <p className="text-xs text-gray-600" data-testid="onprem-remark-help">
+              비고 칸에서 줄 앞에 <b className="font-semibold text-red-700">!</b> 를 붙이면 견적서에서 그 줄을 빨간 글자로 강조합니다.
+            </p>
+          )}
 
           {/* Items List */}
           < div className="space-y-4 min-h-[200px]" >
@@ -532,7 +596,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
                         index={index}
                         categoryLabels={categoryLabels}
                         onUpdate={patch => actions.updateRow(item.id, patch)}
-                        onRemove={() => actions.removeRow(item.id)}
+                        onRemove={() => deleteRowWithUndo(item.id)}
                         onFocus={() => setLastFocusedRow(item.id)}
                         isFocused={lastFocusedRow === item.id}
                         showDiscount={activeSector === 'subsidy' ? false : showDiscount}
@@ -546,7 +610,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
 
             {
               items.length === 0 && (
-                <div className="flex h-48 flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 text-sm text-gray-400 transition-colors hover:bg-gray-50 hover:border-gray-300">
+                <div className="flex h-48 flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 text-sm text-gray-500 transition-colors hover:bg-gray-50 hover:border-gray-300">
                   <div className="rounded-full bg-white p-4 ring-1 ring-gray-100">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-300">
                       <path d="M12 5v14M5 12h14" />
@@ -571,7 +635,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
             <div className="flex items-baseline gap-2">
               <span className="text-lg font-semibold tabular-nums text-[var(--forcs-navy)]">{toKRW(calculation.grand)}</span>
               {showDiscount !== false && calculation.discountAmount > 0 && (
-                <span className="text-xs text-gray-400 line-through">
+                <span className="text-xs text-gray-500 line-through">
                   정가 {toKRW(calculation.msrpSum)}
                 </span>
               )}
