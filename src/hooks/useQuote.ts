@@ -519,7 +519,8 @@ export const useQuote = () => {
       }
       setItems(normalizeItems(parsed.items));
       if (parsed.presets) setPresets(parsed.presets);
-      if (parsed.history) setHistory(parsed.history);
+      // 기록 탭 미리보기(App 의 previewSnapshot)는 스냅샷 품목을 그대로 그리므로 불러올 때 한 번 정리한다(옛 구분 「DR」 등)
+      if (parsed.history) setHistory(parsed.history.map(snap => ({ ...snap, items: normalizeItems(snap.items ?? []) })));
       if (parsed.categoryLabels) setCategoryLabels(mergeCategoryLabels(parsed.categoryLabels));
     }
   }, []);
