@@ -109,7 +109,7 @@
 | 유지보수 설정(구축형만) | `meta.maintenanceRate`, `meta.freeMaintenanceMonths` | 요율 15%(기본)·20%(업데이트 포함)·직접 입력(0~100), 무상 유지보수 개월(기본 12, 0~120) | 15, 12 | `OptionEditor.tsx` `OnpremMaintenanceSettings` |
 | 할인율 컬럼 표시 토글 | `meta.showDiscount` | on/off. 끄면 할인율 열을 숨기고 계산은 그대로 | on | `:105-122` |
 | 끝전 절사 4버튼 | `meta.roundingUnit` | 0(사용 안 함), 10000(만원), 100000(십만원), 1000000(백만원) | 0 | `:133-152` |
-| 직인 표시 3버튼 | `meta.sealMode` | `stamped`(직인 표시), `omitted`(직인 생략), `hidden`(숨김) | `omitted` | `:168-187` |
+| 직인 표시 3버튼 | `meta.sealMode` | `hidden`(숨김), `omitted`(직인 생략), `stamped`(직인 표시) 순서. 숨김·직인 생략이면 견적서 종류와 상관없이 아래에 안내 「숨김이나 직인 생략을 고르면 대표이사명 뒤에 「(인)」과 점선 네모의 「직인 생략」 표시가 나옵니다.」(`data-testid="seal-omit-guide"`, 2026-12-16 전에는 구축형만) | `hidden`(`createEmptyMeta`·`createDefaultMeta`) | `:211-246` |
 | 직인 이미지 업로드 | `meta.sealImage` | PNG·JPG·WebP(SVG 불가), 원본 10MB 이하. 브라우저 안에서 긴 변 512px 로 줄이고, 「흰 배경 지우기」(기본 켬, 채도 없는 흰·연회색만 투명, 인주색 유지)를 하고, 바깥 투명 여백을 잘라 PNG data URL 로 `meta`에 저장(`utils/sealImage.ts` `processSealFile`, 2026-12-15). `stamped`일 때만 노출, 이미지가 없으면 업로드 안내 문구 | 없음 | `:190-265` |
 | 직인 크기·가로·세로 슬라이더 | `sealSize` 20~120(2단위) = 직인 상자 **높이**(가로는 이미지 비율대로, 최대 높이의 2.5배. 넘으면 비율 유지하며 높이를 줄임 — `fitSealBox`, `preview/SealImage.tsx` 가 너비·높이를 직접 계산해 PDF 에서도 찌그러지지 않음), `sealOffsetX` ±40, `sealOffsetY` ±40. 정사각 이미지는 예전 저장값과 똑같이 보인다 | 이미지가 있을 때만 | 48, 0, 0 | `:209-228` |
 | 직인 삭제 버튼 | sealImage·크기·오프셋 비움 | | | `:200-206` |
@@ -249,7 +249,7 @@
 | 브랜딩 public | | | `공공용 이폼사인 견적서` | | `:263` |
 | 구축형 | `brandingMode === 'onprem'` | 고객 구분·지원율·끝전 절사를 쓰지 않는다(`quoteCalcOptions`). 「협의 필요」 행은 0원으로 계산해 합계에서 뺀다 | 열: 구분·항목·단위·수량·표준단가·할인율·제안금액. 구분(섹션)별 「① 라이선스(영구)」 행과 소계 행 | 「①+② 합계 (VAT 별도)」, 「총계 (VAT 포함)」. 결제 정보 없음 | `QuotePreviewD.tsx`, `utils/onpremQuote.ts` |
 | 결제 정보 | 품목 중 `section==='SaaS'`이고 항목명에 `Enterprise` 포함 | | 좌측 파란 패널에 은행·계좌·예금주·대금지불조건·사업자등록증·통장사본 링크 | | `:75-77`, `:207-236` |
-| 직인 | `sealMode` | | `stamped`: 업로드한 이미지(`meta.sealImage`)만. 이미지가 없으면 아무것도 그리지 않고 대표이사명만(2026-12-15 사용자 지시: 가짜 도장 그림 삭제. 편집기는 업로드 칸과 안내 「직인 이미지를 올리면 견적서에 표시됩니다…」를 보인다), `omitted`: `(직인 생략)`, `hidden`: 아무것도 없음 | | `:141-169` |
+| 직인 | `sealMode` | | `stamped`: 업로드한 이미지(`meta.sealImage`)만. 이미지가 없으면 아무것도 그리지 않고 대표이사명만(2026-12-15 사용자 지시: 가짜 도장 그림 삭제. 편집기는 업로드 칸과 안내 「직인 이미지를 올리면 견적서에 표시됩니다…」를 보인다), `omitted`·`hidden`: 대표이사명 뒤에 「(인)」과 그 위에 겹친 회색 점선 네모 「직인 생략」(`preview/SealOmitMark.tsx`, 52×26px, 절대 위치라 줄 높이 그대로, CSS `.qd-hd-in`·`.qd-hd-omit`). 조건은 `previewModel` `showSealOmitMark`(= `sealMode !== 'stamped'`)이고 견적서 종류(일반·공공·AI·구축형)와 상관없이 같다. 3칸 머리는 `.qd-ceo` 줄, 구축형 촘촘한 머리는 대표이사 줄에 그린다. 미리보기·PDF·PNG 가 같은 DOM 을 쓰므로 출력도 같다(PDF 글자 층에 「직인」「생략」이 남는다). 2026-12-16 사용자 지시 「기존 견적서도 날인생략은 온프레미스처럼」으로 일반 견적서의 예전 글자 `(직인 생략)`(`omitted`)·빈칸(`hidden`)을 바꿨다. 시험 `preview/sealOmitMark.test.ts`, 화면 `tools/shot-seal-omit-heads.mjs`, `verify:export` 의 seal 단계 | | `QuotePreviewD.tsx` `renderSeal` |
 
 항목 탭 하단 합계 바도 같은 규칙으로 문구를 바꾼다(지원 금액 vs 할인 금액, `ItemEditor.tsx:446-460`).
 

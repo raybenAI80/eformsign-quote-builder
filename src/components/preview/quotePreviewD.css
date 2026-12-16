@@ -196,12 +196,6 @@
   margin-top: 6px;
   font-size: 13px;
 }
-.qd-ceo-omit {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--qd-g);
-  white-space: nowrap;
-}
 .qd-seal-img {
   object-fit: contain;
   flex: none;
@@ -1001,6 +995,10 @@
   word-break: keep-all;
   margin-left: 10px;
   color: #c4c4c4; /* 「(인)」은 연하게 두어 겹친 「직인 생략」 글자가 읽히게 한다 */
+}
+/* 3칸 머리(일반·공공·AI 견적서) 대표이사 줄: .qd-ceo 의 gap 10px 이 이미 있으므로 이름과의 간격을 구축형(gap 6px + 10px)과 같은 16px 로 맞춘다(2026-12-16) */
+.qd-paper .qd-ceo .qd-hd-in {
+  margin-left: 6px;
 }
 .qd-paper .qd-hd-omit {
   position: absolute;

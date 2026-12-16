@@ -82,6 +82,7 @@
 | 헤더 PNG 버튼·PNG 저장을 바꿨을 때 | `tools/verify-png-button.mjs` | 버튼 표시·파일명·이미지 크기·미리보기 끈 상태 |
 | 하단 강점 칸 문구·정렬을 바꿨을 때 | `tools/verify-footer-copy.mjs` | F1·F2 문구 줄·칸 높이 같음, 스크린샷·PDF |
 | PDF 저장 메뉴 문구를 바꿨을 때 | `tools/verify-pdf-menu-copy.mjs` | 1건·26건 메뉴 문구, 가로 넘침 없음, 스크린샷 |
+| 직인 생략 표시(「(인)」+점선 네모)를 바꿨을 때 | `tools/shot-seal-omit-heads.mjs` | 일반·공공·AI·구축형 머리 확대 캡처, 상자와 다른 글자 겹침·칸 밖 잘림·이름 간격, 숨김·직인 표시 전환, 일반 견적서 PDF 1쪽 머리 렌더와 글자 층. 조건은 `previewModel` `showSealOmitMark` |
 | Business 구독형 초과 단가 문구(견적일 기준 600→800원)를 바꿨을 때 | `tools/verify-business-overage.mjs` | 견적일 2026-12-15·12-31·2027-01-01 의 미리보기·PDF 글자·줄 수. 문구 규칙은 `preview/overageNotice.ts` |
 | `html2canvas` 호출·CSS 로드 방식(index.html, vite 설정)을 바꿨을 때 | `tools/verify-pdf-styles.mjs` | CSS 파일 요청이 404 인 상태에서 저장한 PDF 한 장·여러 쪽·PNG 가 정상 저장본과 픽셀 차 2% 미만(`tools/compare-raster.py`). `verify:export` 8번째 단계. `tools/repro-pdf-paths.mjs` 는 경로별(PDF 버튼·여러 쪽·병합·인쇄) 재현용 |
 | `html2canvas` 복제 처리·글꼴·합계 영역 CSS 를 바꿨을 때 | `tools/verify-sum-area.mjs` | 링크 CSS 상태의 PDF 한 장·PNG 합계 영역이 화면 DOM 크롭과 같음(diff<0.06). 「원」 겹침을 잡는다. `verify:export` 10번째 단계 |
