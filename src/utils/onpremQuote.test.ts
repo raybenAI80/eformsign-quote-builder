@@ -2,7 +2,13 @@ import { describe, it, expect } from 'vitest';
 import type { QuoteItem } from '../types';
 import { calculateQuote, quoteCalcOptions, createDefaultMeta } from '../hooks/useQuote';
 import { renderReferenceNote } from './referenceNotes';
-import { ONPREM_REFERENCE_NOTES, ONPREM_SAME_AS_PROD_NOTE, QUICK_ADD_CATALOG } from '../constants';
+import {
+  ONPREM_LEGACY_MAINTENANCE_NOTE,
+  ONPREM_MAINTENANCE_NOTE,
+  ONPREM_REFERENCE_NOTES,
+  ONPREM_SAME_AS_PROD_NOTE,
+  QUICK_ADD_CATALOG,
+} from '../constants';
 import {
   annualMaintenanceAmount,
   emphasizeHtmlLines,
@@ -112,7 +118,7 @@ describe('유지보수와 참고사항 자리표시자', () => {
     expect(rendered).toContain('『가상 플랫폼 구축』');
     expect(rendered).toContain('검수 후 12개월');
     expect(rendered).toContain('연 15%');
-    expect(rendered).toContain('약 34,500,000원');
+    expect(rendered).not.toContain('약 34,500,000원'); // 기본 문구에는 연간 금액이 없다(2026-12-15)
     expect(renderReferenceNote('{프로젝트명}/{프로젝트명}', '', vars)).toBe('가상 플랫폼 구축/가상 플랫폼 구축');
   });
 
@@ -120,6 +126,34 @@ describe('유지보수와 참고사항 자리표시자', () => {
     const vars = buildOnpremNoteVars({}, 0);
     expect(vars.projectName).toBe('프로젝트명');
     expect(vars.annualMaintenance).toBe('금액 별도 협의');
+  });
+
+  it('요율 15% — 유지보수 기본 문구는 「연 15% 적용 (… 기능 추가 희망 시 별도 협의)」', () => {
+    const vars = buildOnpremNoteVars({ maintenanceRate: 15 }, 230000000);
+    expect(renderReferenceNote(ONPREM_MAINTENANCE_NOTE, '가상고객', vars)).toBe(
+      '유상 유지보수 요율: 라이선스 품목 공급가의 연 15% 적용 (업그레이드 및 정기 점검, 기능 추가 희망 시 별도 협의)'
+    );
+  });
+
+  it('요율 20% — 기능 추가를 포함한 요율이라 「별도 협의」 없이 앞뒤가 맞는 문장으로 보인다', () => {
+    const vars = buildOnpremNoteVars({ maintenanceRate: 20 }, 230000000);
+    const out = renderReferenceNote(ONPREM_MAINTENANCE_NOTE, '가상고객', vars);
+    expect(out).toBe('유상 유지보수 요율: 업데이트·기능 추가 희망 시 라이선스 품목 공급가의 연 20% 적용');
+    expect(out).not.toContain('별도 협의');
+    // 저장 문구(기본 세트)는 그대로다 — 렌더 때만 바뀐다
+    expect(ONPREM_REFERENCE_NOTES).toContain(ONPREM_MAINTENANCE_NOTE);
+  });
+
+  it('요율 20% 라도 사용자가 고친 유지보수 문구는 줄 전체를 바꾸지 않고 자리표시자만 바꾼다', () => {
+    const vars = buildOnpremNoteVars({ maintenanceRate: 20 }, 230000000);
+    expect(renderReferenceNote('유지보수: 연 {유지보수요율}, 가상 조건', '', vars)).toBe('유지보수: 연 20%(업데이트 포함), 가상 조건');
+  });
+
+  it('옛 저장 문구의 {연간유지보수비} 는 계속 금액으로 바뀐다', () => {
+    const vars = buildOnpremNoteVars({ maintenanceRate: 15 }, 230000000);
+    const out = renderReferenceNote(ONPREM_LEGACY_MAINTENANCE_NOTE, '', vars);
+    expect(out).toContain('연간 약 34,500,000원');
+    expect(out).not.toMatch(/\{[^}]+\}/);
   });
 
   it('vars 없이 부르면 구축형 자리표시자는 그대로 둔다(SaaS 견적)', () => {
@@ -285,5 +319,10 @@ describe('참고사항과 구분 참고의 나눔', () => {
     expect(splitNoteLines(lic)[0].text).toContain('영구 라이선스이며, 사용권은 End-User에게');
     expect(splitNoteLines(lic)).toHaveLength(3);
     for (const want of ['직접 계약', 'NHN Cloud를 권장', '공동인증서 툴킷', '한컴 컨버터']) expect(third).toContain(want);
+    const tenant = splitNoteLines(onpremSectionNote(undefined, 'Tenant')).map(l => l.text);
+    expect(tenant).toEqual([
+      '- 테넌트 라이선스는 매년 갱신하는 연간 라이선스이며, 활성 구매사 수를 기준으로 산정합니다.',
+      '- 테넌트 사용료는 초기 도입 비용 및 서버 라이선스 유지보수 비용과 별도입니다.',
+    ]);
   });
 });

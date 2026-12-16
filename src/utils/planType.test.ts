@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { detectPlanType, detectSubscriptionTiers, findMismatchedNotes, isPersonalOnlySubscription, mismatchBelongsLabel, mixedPlanLabel, planBadgeLabel, referenceNoteTierMode } from './planType';
-import { ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
+import { notePlanType, detectPlanType, detectSubscriptionTiers, findMismatchedNotes, isPersonalOnlySubscription, mismatchBelongsLabel, mixedPlanLabel, planBadgeLabel, referenceNoteTierMode } from './planType';
+import { ONPREM_MAINTENANCE_NOTE, ONPREM_REFERENCE_NOTES, PREPAID_REFERENCE_NOTES, SUBSCRIPTION_REFERENCE_NOTES } from '../constants';
 
 const item = (category: string) => ({ category });
 
@@ -120,6 +120,11 @@ describe('구축형(onprem) 요금제 유형', () => {
     expect(findMismatchedNotes(ONPREM_REFERENCE_NOTES, 'onprem')).toEqual([]);
   });
 
+  it('새 유지보수 기본 문구는 SaaS 견적에서 구축형 문장으로 잡힌다', () => {
+    const found = findMismatchedNotes([ONPREM_MAINTENANCE_NOTE], 'prepaid');
+    expect(found.map(f => f.belongs)).toEqual(['구축형']);
+  });
+
   it('구축형 견적에 남은 충전형 세트 문장은 유형별 이름이 붙는다(충전형·SaaS)', () => {
     const found = findMismatchedNotes(PREPAID_REFERENCE_NOTES, 'onprem');
     expect(found.map(f => f.belongs)).toEqual(['SaaS', '충전형', '충전형', '충전형', 'SaaS', 'SaaS', 'SaaS']);
@@ -151,5 +156,23 @@ describe('mixedPlanLabel', () => {
   });
   it('세 유형이면 쉼표로 잇는다', () => {
     expect(mixedPlanLabel([{ category: '문서 충전' }, { category: '구독형' }, { category: '구축형' }])).toBe('충전형, 구독형, 구축형');
+  });
+});
+
+describe('notePlanType (견적서 종류 + 품목)', () => {
+  it('구축형 견적서는 품목이 없어도 구축형이고, SaaS 문구를 경고한다', () => {
+    expect(notePlanType([], 'onprem')).toBe('onprem');
+    expect(notePlanType([{ category: '문서 충전' }], 'onprem')).toBe('onprem');
+    const flagged = findMismatchedNotes([...PREPAID_REFERENCE_NOTES], notePlanType([], 'onprem'));
+    // 8줄 중 상호 신뢰 문장만 공통이다
+    expect(flagged).toHaveLength(7);
+  });
+
+  it('SaaS 견적서는 품목으로 정하고, 남은 구축형 품목은 보지 않는다', () => {
+    expect(notePlanType([], 'default')).toBe('none');
+    expect(notePlanType([{ category: '구독형' }], 'public')).toBe('subscription');
+    expect(notePlanType([{ category: '구축형' }], 'default')).toBe('none');
+    expect(notePlanType([{ category: '구축형' }, { category: '문서 충전' }], 'ai')).toBe('prepaid');
+    expect(findMismatchedNotes([...ONPREM_REFERENCE_NOTES], notePlanType([{ category: '문서 충전' }], 'default')).length).toBeGreaterThan(0);
   });
 });

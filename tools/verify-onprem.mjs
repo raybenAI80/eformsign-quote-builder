@@ -41,7 +41,10 @@ const PAYMENT_ALT = '현금 또는 원청 결제조건';
 const REMARK_EM = '이중화 서버 기준'; // 「! 이중화 서버 기준」으로 넣어 강조
 const SECTION_EM = '가상 강조 참고 줄';
 const EM_COLOR = 'rgb(198, 40, 40)';
-const ANNUAL = '약 27,600,000원'; // 라이선스 공급가 2.3억 × 12%(요율 칩 12%)
+// 유지보수 기본 문구(요율 칩 12%). 2026-12-15 실제 견적 문구로 바꾸며 연간 금액(약 27,600,000원)은 기본 문구에서 뺐다.
+const MAINT_LINE = '라이선스 품목 공급가의 연 12% 적용 (업그레이드 및 정기 점검, 기능 추가 희망 시 별도 협의)';
+const OLD_ANNUAL = '약 27,600,000원';
+const TENANT_NOTE = '테넌트 사용료는 초기 도입 비용 및 서버 라이선스 유지보수 비용과 별도입니다.';
 
 function pdfText(file) {
   const py = 'import sys,json,fitz;d=fitz.open(sys.argv[1]);print(json.dumps([p.get_text() for p in d]))';
@@ -265,7 +268,9 @@ try {
       expect(key, v.footer !== null && v.footer !== 'general', `하단 ${v.footer} (F1 이어야 함)`);
       const notes = v.notes.join('\n');
       expect(key, notes.includes(`『${PROJECT}』`), '참고사항에 프로젝트명이 없음');
-      expect(key, notes.includes(ANNUAL), `참고사항에 연간 유지보수비 ${ANNUAL} 없음`);
+      expect(key, notes.includes(MAINT_LINE), `참고사항에 유지보수 문구(${MAINT_LINE}) 없음`);
+      expect(key, !notes.includes(OLD_ANNUAL), `참고사항에 옛 연간 유지보수비 ${OLD_ANNUAL} 가 남음`);
+      expect(key, v.sectionNotes.join('\n').includes(TENANT_NOTE), '테넌트 구분 참고에 별도 비용 안내가 없음');
       expect(key, !/\{[^}]+\}/.test(notes), '참고사항에 바뀌지 않은 자리표시자가 남음');
       expect(key, notes.includes('가견적'), '참고사항에 가견적 문구가 없음');
       // 라이선스 성격·3rd Party 안내는 구분 참고로 옮겼다: 아래 참고사항에 다시 나오면 안 되고, 구분 참고에 한 번씩만 있어야 한다
@@ -318,7 +323,7 @@ try {
     const text = norm(pdfText(pdfFile).join('\n'));
     results.steps.pdf = { name: dl.name, pages };
     expect('pdf', dl.name.includes('구축형 견적서'), `PDF 파일 이름 ${dl.name}`);
-    for (const want of ['이폼사인 구축형 견적서', '이억구천칠백만', GRAND, SUPPLY, '협의 필요', PROJECT, '총계 (VAT 포함)', ANNUAL, REMARK_EM, SECTION_EM, '특급', '최종 공급가',
+    for (const want of ['이폼사인 구축형 견적서', '이억구천칠백만', GRAND, SUPPLY, '협의 필요', PROJECT, '총계 (VAT 포함)', '연 12% 적용', REMARK_EM, SECTION_EM, '특급', '최종 공급가',
       '연간 테넌트 사용료', TENANT_SUB, '매년', '정가 합계', '640,000,000', '370,000,000', '가견적', 'NICE평가정보']) {
       expect('pdf', text.includes(want), `PDF 글자에 ${want} 없음`);
     }

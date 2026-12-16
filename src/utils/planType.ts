@@ -48,6 +48,20 @@ export const detectPlanType = (items: ReadonlyArray<CategoryItem> | undefined): 
   return types[0];
 };
 
+/** 구축형 품목을 뺀 품목(SaaS 견적서에 남은 구축형 품목은 요금제 판정에 쓰지 않는다) */
+export const saasPlanItems = <T extends CategoryItem>(items: ReadonlyArray<T> | undefined): T[] =>
+  (items ?? []).filter(i => String(i?.category ?? '').trim() !== ONPREM_CATEGORY);
+
+/**
+ * 참고사항 안내에 쓰는 요금제 유형. 구축형인지는 견적서 종류(brandingMode)가 정하고(출력도 그것으로 정해진다),
+ * SaaS 견적서 안의 충전형·구독형은 품목으로 정한다. 구축형 견적서는 품목이 없어도 'onprem' 이다
+ * (2026-12-15: 품목 없는 구축형 견적에 SaaS 문구가 남아도 경고가 없었다).
+ */
+export const notePlanType = (
+  items: ReadonlyArray<CategoryItem> | undefined,
+  brandingMode: string | undefined
+): PlanType => (brandingMode === 'onprem' ? 'onprem' : detectPlanType(saasPlanItems(items)));
+
 export interface MismatchedNote {
   /** 0-based index in referenceNotes */
   index: number;

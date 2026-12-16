@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { restoreCustomerPlaceholders } from '../utils/referenceNotes';
+import { alignNotesWithBranding, notesForType } from '../utils/referenceNoteSets';
 import {
   QuoteItem,
   QuoteMeta,
@@ -241,8 +242,8 @@ export const buildResetMeta = (prev: QuoteMeta): QuoteMeta => {
 // Meta restored from local storage on app load = a new quote: quoteDate becomes today (local),
 // customer fields are cleared, sales-contact and other fields are kept.
 // quoteNo is re-derived by the initials/date/sequence effect in useQuote. Presets/history are not routed here.
-export const normalizeRestoredMeta = (meta: QuoteMeta & { aiBranding?: boolean }): QuoteMeta => {
-  const next: QuoteMeta = { ...ensureMetaDefaults(meta), quoteDate: getLocalToday() };
+export const normalizeRestoredMeta = (meta: QuoteMeta & { aiBranding?: boolean }, items?: QuoteItem[]): QuoteMeta => {
+  const next: QuoteMeta = { ...ensureMetaDefaults(meta, items), quoteDate: getLocalToday() };
   for (const key of RESET_CUSTOMER_META_KEYS) {
     next[key] = '';
   }
@@ -256,21 +257,29 @@ export const normalizeItems = (items: QuoteItem[]): QuoteItem[] =>
 
 const cloneItems = (items: QuoteItem[]): QuoteItem[] => normalizeItems(items);
 
-const ensureMetaDefaults = (meta: QuoteMeta & { aiBranding?: boolean }): QuoteMeta => {
+/**
+ * 저장된 meta(앱 로드 복원·템플릿·기록)를 지금 형식으로 맞춘다. items 를 주면 SaaS 참고사항 세트(충전형·구독형)를 고를 때 쓴다.
+ * 견적서 종류와 어긋난, 고치지 않은 참고사항 세트는 그 종류의 세트로 바꾼다(withBrandingNotes, 2026-12-15).
+ */
+const ensureMetaDefaults = (meta: QuoteMeta & { aiBranding?: boolean }, items?: QuoteItem[]): QuoteMeta => {
   const legacyAi = typeof meta.aiBranding === 'boolean' ? meta.aiBranding : undefined;
-  const defaultNotes = [...DEFAULT_REFERENCE_NOTES];
+  const brandingMode: QuoteMeta['brandingMode'] =
+    typeof legacyAi === 'boolean' ? (legacyAi ? 'ai' : 'default') : meta.brandingMode ?? 'ai';
+  // 비어 있으면 기본 문구. 구축형은 구축형 세트(예전에는 종류와 상관없이 충전형 문구를 넣었다)
+  const defaultNotes = brandingMode === 'onprem' ? notesForType('onprem') : [...DEFAULT_REFERENCE_NOTES];
+  // Notes saved by the old editor may have the customer name baked in; restore the placeholder
+  // (uses this meta's own customerName, so it runs before normalizeRestoredMeta clears it).
+  // PR #29 의 옛 유지보수 기본 문구(연간 금액 포함)는 아래 alignNotesWithBranding 이 지금 기본 문구로 바꾼다(2026-12-15).
+  const referenceNotes = meta.referenceNotes?.length
+    ? restoreCustomerPlaceholders(meta.referenceNotes, meta.customerName) ?? meta.referenceNotes
+    : defaultNotes;
   return {
     ...meta,
     supplier: SUPPLIER_PROFILE.companyName,
     customerName: meta.customerName ?? '',
     customerManager: meta.customerManager ?? '',
-    brandingMode:
-      (typeof legacyAi === 'boolean' ? (legacyAi ? 'ai' : 'default') : meta.brandingMode ?? 'ai'),
-    // Notes saved by the old editor may have the customer name baked in; restore the placeholder
-    // (uses this meta's own customerName, so it runs before normalizeRestoredMeta clears it).
-    referenceNotes: meta.referenceNotes?.length
-      ? restoreCustomerPlaceholders(meta.referenceNotes, meta.customerName) ?? meta.referenceNotes
-      : defaultNotes,
+    brandingMode,
+    referenceNotes: alignNotesWithBranding({ brandingMode, referenceNotes, customerName: meta.customerName }, items) ?? referenceNotes,
     showDiscount: meta.showDiscount !== false,
     sector: meta.sector ?? 'general',
     subsidyRate: typeof meta.subsidyRate === 'number' ? meta.subsidyRate : 0,
@@ -455,7 +464,7 @@ export const useQuote = () => {
 
     const parsed = safeParse<StoredQuoteData | null>(raw, null);
     if (parsed?.meta && parsed?.items) {
-      setMeta(normalizeRestoredMeta(parsed.meta));
+      setMeta(normalizeRestoredMeta(parsed.meta, parsed.items));
       setItems(normalizeItems(parsed.items));
       if (parsed.presets) setPresets(parsed.presets);
       if (parsed.history) setHistory(parsed.history);
@@ -561,7 +570,7 @@ export const useQuote = () => {
     (id: string) => {
       const preset = presets.find(p => p.id === id);
       if (!preset) return;
-      setMeta(ensureMetaDefaults(cloneMeta(preset.meta)));
+      setMeta(ensureMetaDefaults(cloneMeta(preset.meta), preset.items));
       setItems(cloneItems(preset.items));
     },
     [presets]
@@ -573,7 +582,7 @@ export const useQuote = () => {
       if (!preset) return;
 
       // Load meta but reset key fields for a "new" quote
-      const newMeta = ensureMetaDefaults(cloneMeta(preset.meta));
+      const newMeta = ensureMetaDefaults(cloneMeta(preset.meta), preset.items);
       const defaults = createDefaultMeta();
 
       newMeta.quoteNo = defaults.quoteNo;
@@ -618,7 +627,7 @@ export const useQuote = () => {
     (id: string) => {
       const snapshot = history.find(h => h.id === id);
       if (!snapshot) return;
-      setMeta(ensureMetaDefaults(cloneMeta(snapshot.meta)));
+      setMeta(ensureMetaDefaults(cloneMeta(snapshot.meta), snapshot.items));
       setItems(cloneItems(snapshot.items));
     },
     [history]
