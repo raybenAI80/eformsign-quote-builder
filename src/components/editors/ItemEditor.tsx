@@ -21,7 +21,7 @@ import { generateId } from '../../hooks/useQuote';
 import { ONPREM_LAYOUTS, ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection, type OnpremLayoutId } from '../../constants';
 import { toKRW } from '../../utils/formatters';
 import { SortableItemRow } from './SortableItemRow';
-import { removeItemById, restoreRemovedItem, isItemUndoValid, onItemUndoInvalidated, invalidateItemUndo, trackUndoToast, forgetUndoToast } from '../../utils/itemUndo';
+import { removeItemChained, restoreRemovedItem, isItemUndoValid, invalidateItemUndo, trackUndoToast, forgetUndoToast } from '../../utils/itemUndo';
 import { withObjectParticle } from '../../utils/josa';
 import { useModalDialog } from '../common/useModalDialog';
 import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
@@ -110,24 +110,15 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
   // 품목 삭제: 확인창 없이 바로 지우고, 5초 동안 「되돌리기」로 같은 자리에 그대로 되돌릴 수 있다.
   // 휴지통 버튼과 Delete 키가 같은 동작을 쓴다(예전에는 Delete 키만 확인창이 떴다).
   // 최신 목록은 ref 로 읽는다(같은 프레임에 두 번 지워도 각자 자기 자리를 기억한다).
-  // 여러 개를 지우면 앞서 지운 품목의 자리까지 담은 순서(lastUndoOrderRef)를 이어 받아, 어떤 순서로 되돌려도 원래 순서가 된다.
+  // 여러 개를 지우면 앞서 지운 품목의 자리까지 담은 순서(itemUndo.ts 모듈에 기억, 탭을 옮겨 이 화면이 사라졌다 돌아와도 유지)를 이어 받아, 어떤 순서로 되돌려도 원래 순서가 된다.
   // 초기화·견적서 종류 변경·불러오기·구축형 구성 바꾸기(invalidateItemUndo)가 오면 떠 있는 되돌리기 알림을 닫고, 눌러도 아무것도 하지 않는다.
   const itemsRef = useRef(items);
   itemsRef.current = items;
-  const lastUndoOrderRef = useRef<readonly string[] | undefined>(undefined);
-  // 알림 닫기는 itemUndo.ts 가 id 를 기억해 처리한다(항목 탭이 안 보여도 닫힘). 여기서는 이어 받던 순서만 비운다.
-  useEffect(
-    () =>
-      onItemUndoInvalidated(() => {
-        lastUndoOrderRef.current = undefined;
-      }),
-    []
-  );
+  // 알림 닫기와 이어 받던 순서 비우기는 모두 itemUndo.ts 가 처리한다(항목 탭이 안 보여도 동작).
   const deleteRowWithUndo = useCallback(
     (rowId: string) => {
-      const { items: next, removed } = removeItemById(itemsRef.current, rowId, lastUndoOrderRef.current);
+      const { items: next, removed } = removeItemChained(itemsRef.current, rowId);
       if (!removed) return;
-      lastUndoOrderRef.current = removed.order;
       actions.setItems(next);
       const name = removed.item.item.trim();
       const shown = name.length > 20 ? `${name.slice(0, 20)}…` : name;

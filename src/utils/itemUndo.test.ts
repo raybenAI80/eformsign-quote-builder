@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { toast } from 'sonner';
 import type { QuoteItem } from '../types';
-import { removeItemById, restoreRemovedItem, invalidateItemUndo, trackUndoToast, forgetUndoToast, type RemovedItem } from './itemUndo';
+import { removeItemById, removeItemChained, restoreRemovedItem, invalidateItemUndo, trackUndoToast, forgetUndoToast, type RemovedItem } from './itemUndo';
 
 vi.mock('sonner', () => ({ toast: { dismiss: vi.fn() } }));
 
@@ -103,5 +103,26 @@ describe('되돌리기 알림 닫기(컴포넌트 없이)', () => {
     forgetUndoToast('item-deleted-c');
     invalidateItemUndo();
     expect(toast.dismiss).not.toHaveBeenCalled();
+  });
+});
+
+describe('removeItemChained — 컴포넌트 상태 없이 이어지는 순서(항목 탭을 떠났다 돌아와도 유지)', () => {
+  beforeEach(() => invalidateItemUndo());
+  it('A 삭제 → (탭 이동으로 ItemEditor 가 사라졌다 다시 생김) → B 삭제 → A, B 순서로 되돌리면 ABC', () => {
+    const abc = ['a', 'b', 'c'].map(item);
+    const first = removeItemChained(abc, 'a');
+    // 여기서 ItemEditor 가 unmount/mount 되어도 순서는 모듈에 남는다(컴포넌트 ref 를 쓰지 않는다)
+    const second = removeItemChained(first.items, 'b');
+    let cur = second.items;
+    cur = restoreRemovedItem(cur, first.removed!);
+    cur = restoreRemovedItem(cur, second.removed!);
+    expect(ids(cur)).toBe('abc');
+  });
+  it('invalidateItemUndo 가 오면 이어 받던 순서를 비운다', () => {
+    const abc = ['a', 'b', 'c'].map(item);
+    removeItemChained(abc, 'a');
+    invalidateItemUndo();
+    const next = removeItemChained(['b', 'c'].map(item), 'b');
+    expect(next.removed!.order).toEqual(['b', 'c']);
   });
 });

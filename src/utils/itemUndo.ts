@@ -16,9 +16,10 @@ export interface RemovedItem {
 
 // 견적 세대. 초기화·견적서 종류 변경·템플릿/저장 견적 불러오기·구축형 구성 바꾸기 때 올린다(invalidateItemUndo)
 let undoEpoch = 0;
-const listeners = new Set<() => void>();
 // 떠 있는 「되돌리기」 알림 id. 항목 탭이 화면에 없어도(기록 탭에서 템플릿 적용 등) 무효 때 닫으려고 모듈에서 기억한다
 const undoToastIds = new Set<string>();
+// 바로 앞에 지운 품목의 전체 순서. 항목 탭이 다른 탭으로 바뀌어 ItemEditor 가 사라졌다 다시 생겨도 이어 받도록 컴포넌트 밖(모듈)에 둔다
+let lastUndoOrder: readonly string[] | undefined;
 
 /** 되돌리기 알림을 띄운 직후 id 를 등록한다(무효가 되면 컴포넌트 없이도 닫힌다) */
 export const trackUndoToast = (id: string): void => {
@@ -33,17 +34,9 @@ export const forgetUndoToast = (id: string): void => {
 /** 떠 있는 품목 삭제 되돌리기를 모두 무효로 만든다(견적 내용이 통째로 바뀌는 동작에서 부른다) */
 export const invalidateItemUndo = (): void => {
   undoEpoch += 1;
+  lastUndoOrder = undefined;
   undoToastIds.forEach(id => toast.dismiss(id));
   undoToastIds.clear();
-  listeners.forEach(fn => fn());
-};
-
-/** invalidateItemUndo 가 불릴 때 알림을 받는다(되돌리기 알림 닫기용). 해제 함수를 돌려준다 */
-export const onItemUndoInvalidated = (fn: () => void): (() => void) => {
-  listeners.add(fn);
-  return () => {
-    listeners.delete(fn);
-  };
 };
 
 /** 앞서 기억한 전체 순서(prev)에 있는데 지금 목록(current)에 없는 id 를, prev 에서 바로 앞에 있던 id 뒤에 끼워 넣는다 */
@@ -80,6 +73,19 @@ export const removeItemById = (
   if (index === -1) return { items: [...items], removed: null };
   const order = mergeOrder(previousOrder, items.map(i => i.id));
   return { items: items.filter((_, i) => i !== index), removed: { item: items[index], order, epoch: undoEpoch } };
+};
+
+/**
+ * removeItemById 와 같되, 앞서 지운 품목의 순서(모듈에 기억한 값)를 자동으로 이어 받고 이번 순서를 기억한다.
+ * invalidateItemUndo 가 오면 기억을 비운다.
+ */
+export const removeItemChained = (
+  items: readonly QuoteItem[],
+  id: string
+): { items: QuoteItem[]; removed: RemovedItem | null } => {
+  const result = removeItemById(items, id, lastUndoOrder);
+  if (result.removed) lastUndoOrder = result.removed.order;
+  return result;
 };
 
 /** 이 되돌리기가 아직 유효한지(그사이 초기화·종류 변경·불러오기가 없었는지) */
