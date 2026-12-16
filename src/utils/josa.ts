@@ -1,32 +1,34 @@
 /**
- * 받침에 따라 목적격 조사 「을/를」을 붙인다(알림 문구용).
- * 마지막 글자가 한글이면 받침으로 고르고, 숫자면 읽는 소리로 고른다. 영문 알파벳은 읽는 소리를 알 수 없어 「을(를)」.
- * 닫는 괄호·따옴표·공백은 건너뛰고 그 앞 글자를 본다(예: 「추가 문서 (100건)」 → 「건」).
- * 판단할 수 없으면 「을(를)」.
+ * 알림 문구용 목적격 조사 「을/를」.
+ * 마지막 글자가 한글이면 받침으로 고른다. 한글이 아니면(영문·숫자·기호) 읽는 소리를 알 수 없으므로
+ * 조사를 붙이지 않는 문장으로 바꾼다(「구독형 Business 항목을」). 「을(를)」처럼 둘 다 적지 않는다.
+ * 닫는 괄호·낫표·따옴표·마침표·공백은 건너뛰고 그 앞 글자를 본다(예: 「품목 「추가 문서」」 → 「서」).
  */
 
-// 숫자 끝소리: 0 영, 1 일, 2 이, 3 삼, 4 사, 5 오, 6 육, 7 칠, 8 팔, 9 구
-const DIGIT_HAS_FINAL: Record<string, boolean> = {
-  '0': true, '1': true, '2': false, '3': true, '4': false, '5': false, '6': true, '7': true, '8': true, '9': false,
-};
+export type ObjectParticle = '을' | '를';
 
-const hasFinalConsonant = (word: string): boolean | null => {
+// 마지막 글자를 볼 때 건너뛰는 닫는 기호와 공백
+const SKIPPED_TRAILING = /[\s)\]」』"'”’.,]/u;
+
+/** 마지막 글자가 한글이면 「을」·「를」, 아니면 null */
+export const objectParticleOf = (word: string): ObjectParticle | null => {
   const chars = [...word.trim()];
   for (let i = chars.length - 1; i >= 0; i--) {
     const ch = chars[i];
-    if (/[\s)\]」』"'”’.,]/u.test(ch)) continue;
+    if (SKIPPED_TRAILING.test(ch)) continue;
     const code = ch.charCodeAt(0);
-    if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 !== 0;
-    if (ch in DIGIT_HAS_FINAL) return DIGIT_HAS_FINAL[ch];
-    // 영문 알파벳은 단어로 읽힐 수도(Google=구글) 글자로 읽힐 수도(1H=에이치) 있어 받침을 알 수 없다
-    if (/[a-z]/i.test(ch)) return null;
+    if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 !== 0 ? '을' : '를';
     return null;
   }
   return null;
 };
 
-/** word 뒤에 「을」·「를」(모르면 「을(를)」)을 붙여 돌려준다 */
-export const withObjectParticle = (word: string): string => {
-  const f = hasFinalConsonant(word);
-  return `${word}${f === null ? '을(를)' : f ? '을' : '를'}`;
+/**
+ * word 뒤에 「을」·「를」을 붙인다. 마지막 글자가 한글이 아니면 「word 항목을」처럼
+ * 받침을 아는 이름(fallbackNoun)을 덧붙여 조사를 고른다.
+ */
+export const withObjectParticle = (word: string, fallbackNoun = '항목'): string => {
+  const p = objectParticleOf(word);
+  if (p) return `${word}${p}`;
+  return `${word} ${fallbackNoun}${objectParticleOf(fallbackNoun) ?? '을'}`;
 };

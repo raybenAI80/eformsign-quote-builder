@@ -21,8 +21,8 @@ import { generateId } from '../../hooks/useQuote';
 import { ONPREM_LAYOUTS, ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection, type OnpremLayoutId } from '../../constants';
 import { toKRW } from '../../utils/formatters';
 import { SortableItemRow } from './SortableItemRow';
-import { removeItemChained, restoreRemovedItem, isItemUndoValid, invalidateItemUndo, trackUndoToast, forgetUndoToast, nextUndoToastId } from '../../utils/itemUndo';
-import { withObjectParticle } from '../../utils/josa';
+import { removeItemChained, restoreRemovedItem, isItemUndoValid, invalidateItemUndo, trackUndoToast, forgetUndoToast, nextUndoToastId, UNDO_TOAST_DURATION_MS } from '../../utils/itemUndo';
+import { objectParticleOf, withObjectParticle } from '../../utils/josa';
 import { useModalDialog } from '../common/useModalDialog';
 import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
 
@@ -107,7 +107,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
   const categoryTitleId = useId();
   const categoryDialogRef = useModalDialog<HTMLDivElement>({ isOpen: showCategoryEditor, onClose: closeCategoryEditor });
 
-  // 품목 삭제: 확인창 없이 바로 지우고, 5초 동안 「되돌리기」로 같은 자리에 그대로 되돌릴 수 있다.
+  // 품목 삭제: 확인창 없이 바로 지우고, 10초 동안(마우스를 올리거나 초점이 알림 안에 있으면 멈춤) 「되돌리기」로 같은 자리에 그대로 되돌릴 수 있다.
   // 휴지통 버튼과 Delete 키가 같은 동작을 쓴다(예전에는 Delete 키만 확인창이 떴다).
   // 최신 목록은 ref 로 읽는다(같은 프레임에 두 번 지워도 각자 자기 자리를 기억한다).
   // 여러 개를 지우면 앞서 지운 품목의 자리까지 담은 순서(itemUndo.ts 모듈에 기억, 탭을 옮겨 이 화면이 사라졌다 돌아와도 유지)를 이어 받아, 어떤 순서로 되돌려도 원래 순서가 된다.
@@ -123,10 +123,18 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
       const name = removed.item.item.trim();
       const shown = name.length > 20 ? `${name.slice(0, 20)}…` : name;
       const toastId = nextUndoToastId(removed.item.id);
-      trackUndoToast(toastId);
-      toast(name ? `${withObjectParticle(`품목 「${shown}」`)} 삭제했습니다.` : '품목을 삭제했습니다.', {
+      // 이름이 한글로 끝나면 「품목 「계정 구성」을」, 영문·숫자로 끝나면 「「Business」 품목을」(「을(를)」을 쓰지 않는다)
+      const particle = objectParticleOf(shown);
+      const message = !name
+        ? '품목을 삭제했습니다.'
+        : particle
+          ? `품목 「${shown}」${particle} 삭제했습니다.`
+          : `「${shown}」 품목을 삭제했습니다.`;
+      trackUndoToast(toastId, message);
+      toast(message, {
         id: toastId,
-        duration: 5000,
+        testId: toastId, // 초점 감시(itemUndo.ts)가 알림 li 의 data-testid 로 이 알림을 찾는다
+        duration: UNDO_TOAST_DURATION_MS,
         onDismiss: () => forgetUndoToast(toastId),
         onAutoClose: () => forgetUndoToast(toastId),
         action: {
