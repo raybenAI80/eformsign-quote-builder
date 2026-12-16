@@ -77,8 +77,11 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
     }, [previewScale]);
 
     // ... (Handlers remain same) ...
-    const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+        // preventDefault 는 끌 때 글자가 선택되는 것을 막지만 초점 이동도 막는다. 그래서 막대에 직접 초점을 준다
+        // (클릭한 뒤 바로 좌우 화살표로 조절할 수 있게, 2026-12-16)
         e.preventDefault();
+        e.currentTarget.focus({ preventScroll: true });
         setIsDragging(true);
     }, []);
 

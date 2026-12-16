@@ -31,14 +31,72 @@ export const nextUndoToastId = (itemId: string): string => {
   return `item-deleted-${itemId}-${undoToastSeq}`;
 };
 
-/** 되돌리기 알림을 띄운 직후 id 를 등록한다(무효가 되면 컴포넌트 없이도 닫힌다) */
-export const trackUndoToast = (id: string): void => {
+/**
+ * 「되돌리기」처럼 동작 버튼이 있는 알림이 보이는 시간. 일반 알림(sonner 기본 4초)보다 길게 둔다.
+ * 5초였을 때 처음 1~2초는 알림이 올라오는 중이라 누를 시간이 짧았다(2026-12-16 운영 화면 확인).
+ * 마우스를 올린 동안은 sonner 가 스스로 멈추고, 키보드 초점이 알림 안에 있는 동안은 아래 초점 감시가 멈춘다.
+ */
+export const UNDO_TOAST_DURATION_MS = 10_000;
+
+// 떠 있는 되돌리기 알림의 문구. 초점이 들어오고 나갈 때 같은 id 로 알림을 고쳐 쓰려면 문구가 필요하다
+const undoToastMessages = new Map<string, string>();
+// 지금 초점 때문에 멈춰 둔 알림 id
+const pausedByFocus = new Set<string>();
+let focusWatchInstalled = false;
+
+// 이벤트 대상이 떠 있는 되돌리기 알림 안이면 그 알림 id. sonner 는 testId 를 알림 li 의 data-testid 로 단다
+const undoToastIdOf = (target: EventTarget | null): string | null => {
+  if (!(target instanceof Element)) return null;
+  const li = target.closest('[data-sonner-toast]');
+  if (!li || li.getAttribute('data-removed') === 'true') return null;
+  const id = li.getAttribute('data-testid');
+  return id !== null && undoToastMessages.has(id) ? id : null;
+};
+
+// 같은 id 로 다시 부르면 sonner 는 새 알림을 만들지 않고 기존 알림의 값만 바꾼다(duration 이 바뀌면 남은 시간도 새로 잡는다).
+// 이미 닫힌 id 로 부르면 새 알림이 생기므로 undoToastMessages 에 남아 있는 id 만 고친다.
+const setUndoToastDuration = (id: string, duration: number): void => {
+  const message = undoToastMessages.get(id);
+  if (message === undefined) return;
+  toast(message, { id, duration });
+};
+
+const installFocusWatch = (): void => {
+  if (focusWatchInstalled || typeof document === 'undefined') return;
+  focusWatchInstalled = true;
+  document.addEventListener('focusin', e => {
+    const id = undoToastIdOf(e.target);
+    if (id === null || pausedByFocus.has(id)) return;
+    pausedByFocus.add(id);
+    setUndoToastDuration(id, Infinity);
+  });
+  document.addEventListener('focusout', e => {
+    const id = undoToastIdOf(e.target);
+    if (id === null || !pausedByFocus.has(id)) return;
+    // 같은 알림 안에서 초점만 옮겨 간 경우(알림 → 되돌리기 버튼)는 계속 멈춘다
+    if (undoToastIdOf(e.relatedTarget) === id) return;
+    pausedByFocus.delete(id);
+    setUndoToastDuration(id, UNDO_TOAST_DURATION_MS);
+  });
+};
+
+/**
+ * 되돌리기 알림을 띄운 직후 id 를 등록한다(무효가 되면 컴포넌트 없이도 닫힌다).
+ * message 를 주면 키보드 초점이 그 알림 안에 있는 동안 사라지지 않게 한다(알림을 띄울 때 testId 를 id 와 같게 줘야 한다).
+ */
+export const trackUndoToast = (id: string, message?: string): void => {
   undoToastIds.add(id);
+  if (message !== undefined) {
+    undoToastMessages.set(id, message);
+    installFocusWatch();
+  }
 };
 
 /** 알림이 닫혔거나 눌렸을 때 등록을 푼다 */
 export const forgetUndoToast = (id: string): void => {
   undoToastIds.delete(id);
+  undoToastMessages.delete(id);
+  pausedByFocus.delete(id);
 };
 
 /** 떠 있는 품목 삭제 되돌리기를 모두 무효로 만든다(견적 내용이 통째로 바뀌는 동작에서 부른다) */
@@ -47,6 +105,8 @@ export const invalidateItemUndo = (): void => {
   lastUndoOrder = undefined;
   undoToastIds.forEach(id => toast.dismiss(id));
   undoToastIds.clear();
+  undoToastMessages.clear();
+  pausedByFocus.clear();
 };
 
 /** 앞서 기억한 전체 순서(prev)에 있는데 지금 목록(current)에 없는 id 를, prev 에서 바로 앞에 있던 id 뒤에 끼워 넣는다 */
