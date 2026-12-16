@@ -21,7 +21,7 @@ import { generateId } from '../../hooks/useQuote';
 import { ONPREM_LAYOUTS, ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection, type OnpremLayoutId } from '../../constants';
 import { toKRW } from '../../utils/formatters';
 import { SortableItemRow } from './SortableItemRow';
-import { removeItemChained, restoreRemovedItem, isItemUndoValid, invalidateItemUndo, trackUndoToast, forgetUndoToast } from '../../utils/itemUndo';
+import { removeItemChained, restoreRemovedItem, isItemUndoValid, invalidateItemUndo, trackUndoToast, forgetUndoToast, nextUndoToastId } from '../../utils/itemUndo';
 import { withObjectParticle } from '../../utils/josa';
 import { useModalDialog } from '../common/useModalDialog';
 import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
@@ -122,7 +122,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
       actions.setItems(next);
       const name = removed.item.item.trim();
       const shown = name.length > 20 ? `${name.slice(0, 20)}…` : name;
-      const toastId = `item-deleted-${removed.item.id}`;
+      const toastId = nextUndoToastId(removed.item.id);
       trackUndoToast(toastId);
       toast(name ? `${withObjectParticle(`품목 「${shown}」`)} 삭제했습니다.` : '품목을 삭제했습니다.', {
         id: toastId,

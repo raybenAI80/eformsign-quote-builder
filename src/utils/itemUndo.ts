@@ -21,6 +21,16 @@ const undoToastIds = new Set<string>();
 // 바로 앞에 지운 품목의 전체 순서. 항목 탭이 다른 탭으로 바뀌어 ItemEditor 가 사라졌다 다시 생겨도 이어 받도록 컴포넌트 밖(모듈)에 둔다
 let lastUndoOrder: readonly string[] | undefined;
 
+// 알림 id 에 붙이는 증가 번호. 같은 품목을 지우고 되돌리고 바로 다시 지우면 sonner 가 닫히는 중인 옛 알림과
+// 같은 id 의 새 알림을 함께 지워 두 번째 「되돌리기」가 곧바로 사라졌다. 삭제마다 id 를 새로 만들어 막는다.
+let undoToastSeq = 0;
+
+/** 품목 삭제 알림용 id. 같은 품목이어도 삭제할 때마다 다른 값이다 */
+export const nextUndoToastId = (itemId: string): string => {
+  undoToastSeq += 1;
+  return `item-deleted-${itemId}-${undoToastSeq}`;
+};
+
 /** 되돌리기 알림을 띄운 직후 id 를 등록한다(무효가 되면 컴포넌트 없이도 닫힌다) */
 export const trackUndoToast = (id: string): void => {
   undoToastIds.add(id);
