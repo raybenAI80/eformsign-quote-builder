@@ -175,7 +175,7 @@ const QuotePaper: React.FC<QuotePaperProps> = ({
   );
 
   // 직인은 업로드한 이미지로만 보인다(2026-12-15 사용자 지시: 가짜 도장 그림 금지). 「직인 표시」인데 이미지가 없으면 대표이사명만.
-  // 숨김·직인 생략이면 견적서 종류와 상관없이 「(인)」+점선 네모 「직인 생략」(SealOmitMark)을 그린다(2026-12-16, 구축형과 같게).
+  // 숨김·직인 생략이면 견적서 종류와 상관없이 점선 네모 「직인 생략」(SealOmitMark)을 그린다(2026-12-16 구축형과 같게, 2026-12-17 부터 「(인)」 글자 없음).
   const renderSeal = () => {
     if (showSealOmitMark) return <SealOmitMark />;
     if (isStamped) {

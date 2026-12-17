@@ -176,7 +176,7 @@ try {
     await page.locator('[data-optional-note="estimate"]').click();
     await page.waitForTimeout(400);
     await page.locator('[data-optional-note="estimate"]').screenshot({ path: join(OUT, '04-estimate-note-button.png') });
-    // 7-1. 직인 숨김(기본값이지만 명시적으로 고른다): 머리에 「(인)」+점선 「직인 생략」 표시
+    // 7-1. 직인 숨김(기본값이지만 명시적으로 고른다): 머리에 점선 「직인 생략」 표시
     await tab(page, /옵션/);
     await page.locator('div.mt-5', { hasText: '대표이사명 옆 직인 영역' }).first().locator('button', { hasText: '숨김' }).click();
     await page.waitForTimeout(300);
@@ -278,7 +278,7 @@ try {
     expect('split', (S.off?.refNotes ?? []).some(n => n.includes('가견적')), '참고사항에 가견적 문구 없음');
     expect('pdf', S.offPdf.pages === 1 && S.onPdf.pages === 1, `쪽 수 ${S.offPdf.pages}/${S.onPdf.pages}`);
     expect('png', /\.png$/i.test(S.offPng ?? ''), `PNG ${S.offPng}`);
-    expect('seal', S.sealMark === '(인)직인생략', `직인 숨김 표시 ${S.sealMark}`);
+    expect('seal', S.sealMark === '직인생략', `직인 숨김 표시 ${S.sealMark}`);
     // 인건비 구분 참고도 다른 구분처럼 「-」로 시작한다
     expect('copy', (S.off?.secNotes[2] ?? '').startsWith('- 본 용역비'), `인건비 구분 참고 ${S.off?.secNotes[2]}`);
     // 인건비 열 이름 행의 각 칸이 표 머리 같은 칸과 같은 열 위치(왼쪽 글은 왼쪽 끝, 오른쪽 글은 오른쪽 끝 0.5px 안)

@@ -404,9 +404,9 @@ try {
       const onprem = await measureKind(page, 'onprem', head);
       onprem.seal = await sealShots(page, head);
       const sv = onprem.seal;
-      // 두 머리 모두: 숨김·직인 생략이면 「(인)」+점선 네모 「직인 생략」, 직인 표시(이미지 없음)면 이름만(3칸 머리도 2026-12-16 부터 같다)
+      // 두 머리 모두: 숨김·직인 생략이면 점선 네모 「직인 생략」(「(인)」 없음, 2026-12-17), 직인 표시(이미지 없음)면 이름만(3칸 머리도 2026-12-16 부터 같다)
       const markHead = true;
-      // 점선 네모는 「(인)」 위에 얹힌 레이어: 52×26px(용지 px, 대표이사 줄 안), z-index 2. 절대 위치라 머리 높이는 그대로다
+      // 점선 네모는 대표이사명 뒤 레이어: 52×26px(용지 px, 대표이사 줄 안), z-index 2. 절대 위치라 머리 높이는 그대로다
       const markOk = v => v.ceo && !v.seal && !v.omit && v.mark && v.boxBorder === 'dashed' && /^직인\s*생략$/.test(v.boxText ?? '') && v.boxSize?.[0] === 52 && v.boxSize?.[1] === 26 && Number(v.boxZ) >= 1;
       if (!(markHead ? markOk(sv.hidden) : (sv.hidden.ceo && !sv.hidden.seal && !sv.hidden.omit))) results.failures.push(`${head}: 직인 숨김 ${JSON.stringify(sv.hidden)}`);
       if (!(markHead ? markOk(sv.omitted) : (sv.omitted.omit && !sv.omitted.seal))) results.failures.push(`${head}: 직인 생략 ${JSON.stringify(sv.omitted)}`);

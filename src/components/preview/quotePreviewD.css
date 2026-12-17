@@ -983,33 +983,34 @@
 }
 
 /*
- * 직인 생략 표시(구축형 compact 머리 대표이사 줄). 「(인)」 위에 도장처럼 얹힌 레이어: 회색 점선 네모와 두 줄 글자 「직인 생략」.
- * 크기는 42×52px(업로드 직인 기본 높이 48px 에서 사용자 요청으로 조금 줄임, 2026-12-15). 줄 높이에 맞추지 않고 위아래 줄 경계를 넘어 겹친다.
- * 절대 위치라 머리 높이는 그대로다. 배경은 투명이라 겹친 표 선·글자가 비친다. 가짜 도장 그림(빨간 원 등)은 그리지 않는다(2026-12-15 사용자 지시).
+ * 직인 생략 표시(대표이사 줄, 구축형 compact 머리와 3칸 머리 공통): 대표이사명 뒤 회색 점선 네모와 두 줄 글자 「직인 생략」.
+ * 「(인)」 글자는 그리지 않는다. 예전에는 「(인)」 위에 네모를 얹었는데 두 글자가 섞여 읽기 어려웠다(2026-12-17 사용자 결정).
+ * .qd-hd-in 은 네모 너비(52px)만큼 자리를 잡는 높이 0 의 flex 항목이다. 부모(.qd-hd-ceo·.qd-ceo)가 align-items:center 라
+ * 줄 세로 가운데에 놓이고, 네모는 그 자리에서 절대 위치로 위아래 13px 씩 펼친다. 그래서 줄 높이·머리 높이는 그대로이고
+ * 네모 높이 26px 은 대표이사 줄(약 26.7px) 안에 들어가 윗줄(이메일·전화)과 아랫줄을 덮지 않는다(PR #31 목적 유지).
+ * 배경은 투명. 가짜 도장 그림(빨간 원 등)은 그리지 않는다(2026-12-15 사용자 지시).
  */
 .qd-paper .qd-hd-in {
   position: relative;
   z-index: 2;
   display: inline-block;
-  white-space: nowrap;
-  word-break: keep-all;
-  margin-left: 10px;
-  color: #c4c4c4; /* 「(인)」은 연하게 두어 겹친 「직인 생략」 글자가 읽히게 한다 */
+  flex: none;
+  width: 52px;
+  height: 0;
+  margin-left: 4px; /* 구축형: 부모 gap 6px + 4px = 이름 끝에서 10px 떨어진 곳에 네모 왼쪽 점선 */
 }
-/* 3칸 머리(일반·공공·AI 견적서) 대표이사 줄: .qd-ceo 의 gap 10px 이 이미 있으므로 이름과의 간격을 구축형(gap 6px + 10px)과 같은 16px 로 맞춘다(2026-12-16) */
+/* 3칸 머리(일반·공공·AI 견적서) 대표이사 줄: .qd-ceo 의 gap 10px 이 이미 있으므로 따로 띄우지 않는다(구축형과 같은 10px) */
 .qd-paper .qd-ceo .qd-hd-in {
-  margin-left: 6px;
+  margin-left: 0;
 }
 .qd-paper .qd-hd-omit {
   position: absolute;
   z-index: 2;
-  left: 50%;
+  left: 0;
   top: 50%;
   width: 52px;
-  /* 높이는 대표이사 줄(약 26.7px) 안에 들어가게 한다. 42px 일 때는 아랫줄 주소 글자를 가로질렀다(2026-12-15 편집기 점검 11번).
-     「(인)」 위에 겹치는 것은 도장 자리 표시라는 의도(47e923c·94561e4)라 그대로 둔다 */
+  /* 높이는 대표이사 줄(약 26.7px) 안에 들어가게 한다. 42px 일 때는 아랫줄 주소 글자를 가로질렀다(2026-12-15 편집기 점검 11번) */
   height: 26px;
-  margin-left: -18px; /* 가운데보다 8px 오른쪽: 왼쪽 점선이 대표이사 이름 끝 글자에 닿지 않게 한다. 네모는 여전히 「(인)」을 덮는다 */
   margin-top: -13px;
   box-sizing: border-box;
   border: 1.5px dashed #8c8c8c;
@@ -1020,6 +1021,7 @@
   line-height: 11px;
   text-align: center;
   white-space: nowrap;
+  word-break: keep-all;
   pointer-events: none;
   display: flex;
   flex-direction: column;
