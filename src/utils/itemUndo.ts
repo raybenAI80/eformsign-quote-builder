@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
 import type { QuoteItem } from '../types';
+import { objectParticleOf } from './josa';
 
 /**
  * 지운 품목과 그때의 품목 순서. 「되돌리기」가 원래 자리에 되돌려 놓는 데 쓴다.
@@ -24,6 +25,18 @@ let lastUndoOrder: readonly string[] | undefined;
 // 알림 id 에 붙이는 증가 번호. 같은 품목을 지우고 되돌리고 바로 다시 지우면 sonner 가 닫히는 중인 옛 알림과
 // 같은 id 의 새 알림을 함께 지워 두 번째 「되돌리기」가 곧바로 사라졌다. 삭제마다 id 를 새로 만들어 막는다.
 let undoToastSeq = 0;
+
+/**
+ * 품목 삭제 알림 문구. 이름이 한글·숫자로 끝나면 「품목 「서버 10」을 삭제했습니다.」,
+ * 영문·기호로 끝나면 「「Business」 품목을 삭제했습니다.」(「을(를)」을 쓰지 않는다). 이름이 길면 20자에서 줄인다.
+ */
+export const itemDeletedMessage = (itemName: string): string => {
+  const name = itemName.trim();
+  if (!name) return '품목을 삭제했습니다.';
+  const shown = name.length > 20 ? `${name.slice(0, 20)}…` : name;
+  const particle = objectParticleOf(shown);
+  return particle ? `품목 「${shown}」${particle} 삭제했습니다.` : `「${shown}」 품목을 삭제했습니다.`;
+};
 
 /** 품목 삭제 알림용 id. 같은 품목이어도 삭제할 때마다 다른 값이다 */
 export const nextUndoToastId = (itemId: string): string => {

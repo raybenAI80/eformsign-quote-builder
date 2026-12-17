@@ -21,8 +21,8 @@ import { generateId } from '../../hooks/useQuote';
 import { ONPREM_LAYOUTS, ONPREM_SECTIONS, QUICK_ADD_CATALOG, SAAS_SECTIONS, type CategorySection, type OnpremLayoutId } from '../../constants';
 import { toKRW } from '../../utils/formatters';
 import { SortableItemRow } from './SortableItemRow';
-import { removeItemChained, restoreRemovedItem, isItemUndoValid, invalidateItemUndo, trackUndoToast, forgetUndoToast, nextUndoToastId, UNDO_TOAST_DURATION_MS } from '../../utils/itemUndo';
-import { objectParticleOf, withObjectParticle } from '../../utils/josa';
+import { removeItemChained, restoreRemovedItem, isItemUndoValid, invalidateItemUndo, trackUndoToast, forgetUndoToast, nextUndoToastId, itemDeletedMessage, UNDO_TOAST_DURATION_MS } from '../../utils/itemUndo';
+import { withObjectParticle } from '../../utils/josa';
 import { useModalDialog } from '../common/useModalDialog';
 import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
 
@@ -120,16 +120,9 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({
       const { items: next, removed } = removeItemChained(itemsRef.current, rowId);
       if (!removed) return;
       actions.setItems(next);
-      const name = removed.item.item.trim();
-      const shown = name.length > 20 ? `${name.slice(0, 20)}…` : name;
       const toastId = nextUndoToastId(removed.item.id);
-      // 이름이 한글로 끝나면 「품목 「계정 구성」을」, 영문·숫자로 끝나면 「「Business」 품목을」(「을(를)」을 쓰지 않는다)
-      const particle = objectParticleOf(shown);
-      const message = !name
-        ? '품목을 삭제했습니다.'
-        : particle
-          ? `품목 「${shown}」${particle} 삭제했습니다.`
-          : `「${shown}」 품목을 삭제했습니다.`;
+      // 이름이 한글·숫자로 끝나면 「품목 「서버 10」을」, 영문·기호로 끝나면 「「Business」 품목을」(「을(를)」을 쓰지 않는다)
+      const message = itemDeletedMessage(removed.item.item);
       trackUndoToast(toastId, message);
       toast(message, {
         id: toastId,
