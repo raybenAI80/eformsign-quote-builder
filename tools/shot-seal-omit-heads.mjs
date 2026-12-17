@@ -1,4 +1,4 @@
-// 견적서 종류별(일반·공공·AI·구축형) 머리의 「(인)」+점선 「직인 생략」 표시를 확대 캡처하고 겹침·잘림을 잰다(2026-12-16).
+// 견적서 종류별(일반·공공·AI·구축형) 머리의 점선 「직인 생략」 표시를 확대 캡처하고 겹침·잘림을 잰다(2026-12-16).
 // 일반 견적서 PDF 1쪽 머리도 렌더해 저장한다. 실패 조건이 있으면 exit 1.
 // 실행: QB_PORT=<포트> node --env-file=<.env> tools/shot-seal-omit-heads.mjs <출력 폴더>
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -73,7 +73,7 @@ try {
       await page.locator('#preview-panel [data-testid="seal-omit-mark"]').first().evaluate(el => el.scrollIntoView({ block: 'center' }));
       const r = await measure(page, sel);
       results[file] = r;
-      if (!(r.mark && r.text === '(인)직인생략' && r.border === 'dashed' && r.overlap.length === 0 && !r.clipped && r.nameGap > 0)) failures.push(`${file}: ${JSON.stringify(r)}`);
+      if (!(r.mark && r.text === '직인생략' && r.border === 'dashed' && r.overlap.length === 0 && !r.clipped && r.nameGap > 0)) failures.push(`${file}: ${JSON.stringify(r)}`);
       // 숨김도 같은 표시, 직인 표시(이미지 없음)면 없음
       for (const [label, want] of [['숨김', true], ['직인 표시', false]]) {
         await sealSection.locator('button', { hasText: label }).click();

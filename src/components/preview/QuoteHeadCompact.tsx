@@ -17,7 +17,7 @@ interface QuoteHeadCompactProps {
   hasContactPhone: boolean;
   /** 대표이사 이름 옆에 둘 직인 이미지(직인 표시이고 이미지가 있을 때). 그 밖에는 null */
   seal: React.ReactNode;
-  /** true 면 이름 뒤에 「(인)」과 그 위에 겹친 점선 네모 「직인 생략」(도장 자리 표시). 숨김·직인 생략 상태에서 켠다. 도장 그림은 그리지 않는다 */
+  /** true 면 이름 뒤에 점선 네모 「직인 생략」(도장 자리 표시, 「(인)」 글자 없음). 숨김·직인 생략 상태에서 켠다. 도장 그림은 그리지 않는다 */
   omitMark?: boolean;
   /** 구축형만 넘긴다. 빈 값이면 그 줄을 숨긴다 */
   projectName?: string;
