@@ -1,7 +1,9 @@
 -- usage_events: shared usage-count table for internal tools
 -- (quote-builder = 견적서 빌더, gmail-designer = Gmail extension, template-copy = 템플릿 복제 웹,
--- sales-portal = 영업 단계 기준, platform-demo = 플랫폼 데모, sales-kpi = 영업 KPI 리포트).
--- Databases created before these four tools were added: also run usage_events_more_tools.sql.
+-- sales-portal = 영업 단계 기준, platform-demo = 플랫폼 데모, sales-kpi = 영업 KPI 리포트,
+-- meeting-briefing = 미팅 브리핑 앱).
+-- Databases created before these tools were added: also run usage_events_more_tools.sql
+-- and usage_events_meeting_briefing.sql.
 --
 -- HOW TO APPLY: run this whole file in the Supabase SQL editor of the shared project.
 -- Nothing is recorded until this file has been applied. Clients fail silently before that.
@@ -13,7 +15,7 @@
 create table if not exists public.usage_events (
   id             bigint generated always as identity primary key,
   created_at     timestamptz not null default now(),
-  tool           text not null check (tool in ('quote-builder', 'gmail-designer', 'template-copy', 'sales-portal', 'platform-demo', 'sales-kpi')),
+  tool           text not null check (tool in ('quote-builder', 'gmail-designer', 'template-copy', 'sales-portal', 'platform-demo', 'sales-kpi', 'meeting-briefing')),
   action         text not null check (length(action) <= 40 and action ~ '^[a-z0-9_]+$'),
   user_email     text null check (user_email is null or user_email ~* '@forcs\.com$'),
   client_version text null check (client_version is null or length(client_version) <= 20),
@@ -40,6 +42,19 @@ create policy usage_events_insert_anon
   for insert
   to anon
   with check (tool = 'gmail-designer');
+
+-- The meeting briefing app has no login either: anonymous inserts only for that tool,
+-- with no email and only its two actions.
+drop policy if exists usage_events_insert_anon_briefing on public.usage_events;
+create policy usage_events_insert_anon_briefing
+  on public.usage_events
+  for insert
+  to anon
+  with check (
+    tool = 'meeting-briefing'
+    and user_email is null
+    and action in ('briefing_generate', 'closure_lookup')
+  );
 
 -- No one reads through the API: only the project owner reads, in the Supabase dashboard
 -- (the dashboard's postgres role bypasses RLS). Drop the earlier read policy if it exists.
